@@ -1,3 +1,3 @@
 # 遊戲工程
 
-目前尚未初始化。第一個實作目標為 [桌機與手機網頁試玩版](../docs/browser-prototype.md)，後續與 Steam Windows 版共用 Godot 4 工程。詳見[AI 開發首週任務](../docs/production.md)。
+尚未初始化。從 A01 起在此維護一套 Godot 4 工程，直接交付[電腦與手機瀏覽器正式版](../docs/browser-prototype.md)。兩端共用劇情、關卡及存檔格式，依輸入方式與效能調整介面及畫質。參見[任務清單](../docs/tasks.md)。
