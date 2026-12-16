@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="880" font-family="PingFang TC, sans-serif"><rect width="100%" height="100%" fill="#101f24"/>
+<text x="65" y="63" font-size="39" fill="#f6eedc" text-anchor="start" font-weight="650">卡多里：最後一位遊客</text>
+<text x="67" y="107" font-size="22" fill="#afc4c2" text-anchor="start" font-weight="500">遊戲節奏圖　／　首輪約 50 分鐘　・　六章完整劇情（含劇透）</text>
+<rect x="1130" y="67" width="43" height="5" fill="#ff866c"/>
+<text x="1185" y="78" font-size="23" fill="#ff866c" text-anchor="start" font-weight="500">緊張感</text>
+<rect x="1330" y="67" width="43" height="5" fill="#f7cd72"/>
+<text x="1385" y="78" font-size="23" fill="#f7cd72" text-anchor="start" font-weight="500">情感強度</text>
+<rect x="115.0" y="146" width="113.6" height="485" fill="#192d32"/>
+<text x="171.8" y="183" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">序章</text>
+<path d="M115.0 146 L115.0 640" stroke="#34484b"/>
+<text x="115.0" y="668" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">0</text>
+<text x="313.79999999999995" y="183" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">似曾相識</text>
+<path d="M228.6 146 L228.6 640" stroke="#34484b"/>
+<text x="228.6" y="668" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">4</text>
+<rect x="399.0" y="146" width="340.79999999999995" height="485" fill="#192d32"/>
+<text x="569.4" y="183" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">無法離開</text>
+<path d="M399.0 146 L399.0 640" stroke="#34484b"/>
+<text x="399.0" y="668" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">10</text>
+<text x="881.8" y="183" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">消失的倒影</text>
+<path d="M739.8 146 L739.8 640" stroke="#34484b"/>
+<text x="739.8" y="668" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">22</text>
+<rect x="1023.8" y="146" width="340.79999999999995" height="485" fill="#192d32"/>
+<text x="1194.2" y="183" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">被遺忘的人</text>
+<path d="M1023.8 146 L1023.8 640" stroke="#34484b"/>
+<text x="1023.8" y="668" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">32</text>
+<text x="1449.8" y="183" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">最後一次閉園</text>
+<path d="M1364.6 146 L1364.6 640" stroke="#34484b"/>
+<text x="1364.6" y="668" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">44</text>
+<path d="M1535.0 146 L1535.0 640" stroke="#34484b"/>
+<text x="1535" y="668" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">50 分</text>
+<path d="M115 250 L1535 250" stroke="#34484b"/>
+<text x="76" y="257" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">高</text>
+<path d="M115 340 L1535 340" stroke="#34484b"/>
+<text x="76" y="347" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500"></text>
+<path d="M115 430 L1535 430" stroke="#34484b"/>
+<text x="76" y="437" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">中</text>
+<path d="M115 520 L1535 520" stroke="#34484b"/>
+<text x="76" y="527" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500"></text>
+<path d="M115 610 L1535 610" stroke="#34484b"/>
+<text x="76" y="617" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">低</text>
+<path d="M115 560 C171.8 560 171.8 525 228.6 525 C271.2 525 271.2 491 313.79999999999995 491 C356.4 491 356.4 367 399.0 367 C441.59999999999997 367 441.59999999999997 449 484.2 449 C569.4 449 569.4 320 654.6 320 C697.1999999999999 320 697.1999999999999 418 739.8 418 C768.1999999999999 418 768.1999999999999 396 796.5999999999999 396 C867.5999999999999 396 867.5999999999999 250 938.5999999999999 250 C981.1999999999999 250 981.1999999999999 365 1023.8 365 C1066.4 365 1066.4 489 1109.0 489 C1194.2 489 1194.2 520 1279.3999999999999 520 C1322.0 520 1322.0 483 1364.6 483 C1407.2 483 1407.2 567 1449.8 567 C1492.3999999999999 567 1492.3999999999999 606 1535.0 606" fill="none" stroke="#ff866c" stroke-width="5"/>
+<path d="M115 604 C171.8 604 171.8 577 228.6 577 C271.2 577 271.2 512 313.79999999999995 512 C356.4 512 356.4 544 399.0 544 C455.79999999999995 544 455.79999999999995 554 512.5999999999999 554 C583.5999999999999 554 583.5999999999999 474 654.6 474 C697.1999999999999 474 697.1999999999999 492 739.8 492 C839.1999999999999 492 839.1999999999999 448 938.5999999999999 448 C981.1999999999999 448 981.1999999999999 462 1023.8 462 C1066.4 462 1066.4 420 1109.0 420 C1180.0 420 1180.0 336 1251.0 336 C1307.8 336 1307.8 250 1364.6 250 C1407.2 250 1407.2 306 1449.8 306 C1492.3999999999999 306 1492.3999999999999 492 1535.0 492" fill="none" stroke="#f7cd72" stroke-width="5"/>
+<circle cx="399.0" cy="367" r="7" fill="#ff866c" stroke="#101f24" stroke-width="2"/>
+<text x="399.0" y="335" font-size="22" fill="#ff866c" text-anchor="middle" font-weight="500">穿門又回到售票亭</text>
+<circle cx="654.6" cy="320" r="7" fill="#ff866c" stroke="#101f24" stroke-width="2"/>
+<text x="654.6" y="288" font-size="22" fill="#ff866c" text-anchor="middle" font-weight="500">斷軌比對</text>
+<circle cx="938.5999999999999" cy="250" r="7" fill="#ff866c" stroke="#101f24" stroke-width="2"/>
+<text x="938.5999999999999" y="218" font-size="22" fill="#ff866c" text-anchor="middle" font-weight="500">鏡中沒有自己</text>
+<circle cx="1109.0" cy="420" r="7" fill="#f7cd72" stroke="#101f24" stroke-width="2"/>
+<text x="1144.0" y="388" font-size="22" fill="#f7cd72" text-anchor="middle" font-weight="500">靜下來讀信</text>
+<circle cx="1364.6" cy="250" r="7" fill="#f7cd72" stroke="#101f24" stroke-width="2"/>
+<text x="1364.6" y="218" font-size="22" fill="#f7cd72" text-anchor="middle" font-weight="500">認出失蹤的自己</text>
+<circle cx="1449.8" cy="306" r="7" fill="#f7cd72" stroke="#101f24" stroke-width="2"/>
+<text x="1411.8" y="362" font-size="22" fill="#f7cd72" text-anchor="middle" font-weight="500">家人背影</text>
+<text x="70" y="738" font-size="24" fill="#f6eedc" text-anchor="start" font-weight="600">00–10 分　熟悉園區</text>
+<text x="70" y="779" font-size="21" fill="#afc4c2" text-anchor="start" font-weight="500">翻票、對齊入口，再剪票出園。</text>
+<text x="540" y="738" font-size="24" fill="#f6eedc" text-anchor="start" font-weight="600">10–32 分　追查循環</text>
+<text x="540" y="779" font-size="21" fill="#afc4c2" text-anchor="start" font-weight="500">斷軌回程稍作喘息，再進鬼屋搖燈。</text>
+<text x="1060" y="738" font-size="24" fill="#f6eedc" text-anchor="start" font-weight="600">32–50 分　理解與告別</text>
+<text x="1060" y="779" font-size="21" fill="#afc4c2" text-anchor="start" font-weight="500">拼合照片、啟事與家書，留票走向晨光。</text>
+<path d="M68 809 L1535 809" stroke="#34484b"/>
+<text x="68" y="850" font-size="18" fill="#afc4c2" text-anchor="start" font-weight="500">設計預估　・　章節時長依關卡設計。章內事件時間與曲線為示意，尚無試玩數據。</text>
+</svg>
