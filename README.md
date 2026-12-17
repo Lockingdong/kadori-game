@@ -11,4 +11,4 @@
 3. [開發里程碑、預算與網頁發布流程](docs/production.md)
 4. [美術與素材優先順序](docs/art-direction.md) · [來源紀錄](references/sources.csv)
 
-同一套 Godot 工程從可行走的園區逐步完成六章、三次比對與晨光結局。電腦用鍵鼠、手機用觸控，兩者都能在網頁玩到最後。Steam Windows 版在 Web 1.0 後另行評估。
+同一套 Godot 工程從可行走的園區逐步完成六章、三次比對與三個結局。電腦用鍵鼠、手機用觸控，兩者都能在網頁玩到最後。Steam Windows 版在 Web 1.0 後另行評估。
