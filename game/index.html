@@ -12,14 +12,50 @@
     small,footer {font:12px monospace;letter-spacing:.16em}
     p {letter-spacing:.55em;font: inherit;font-size:20px}
     footer {position:absolute;bottom:4%;left:5%}
-    button {padding:8px 20px}
-    @media (max-aspect-ratio: 1/1) {header {top:7%}}
+    button {min-height:48px;padding:0 24px;border:1px solid #ffe4ba;background:#19232bec;color:inherit;font:inherit;letter-spacing:.16em;cursor:pointer}
+    button:hover,button:focus-visible {background:#ffe4ba;color:#19232b}
+    footer {background:#14232bee;padding:8px;max-width:86%;line-height:1.6}
+    #menu {position:fixed;inset:0;background:#0d1925bd;text-align:center;overflow:auto}
+    section {max-width:300px;margin:6vh auto;padding:20px}
+    label {display:flex;justify-content:space-between;margin:18px 0;accent-color:#ffcb89}
+    #caption,#hint {position:fixed;left:50%;transform:translateX(-50%);background:#121c26ee;padding:9px 16px;text-align:center;width:max-content;max-width:84%;letter-spacing:.08em}
+    #caption {bottom:10%;font-size:clamp(16px,2vw,22px)}
+    #hint {top:5%;font-size:14px}
+    #caption:empty,#hint:empty {display:none}
+    @media (max-aspect-ratio: 1/1) {header {top:6%}}
+    @media (max-height:540px) {header {top:5%} h1 {font-size:36px} p {margin:6px 0} section {margin:0 auto} label {margin:9px 0}}
   </style>
+  <script>
+    window.addEventListener('error', event => {
+      if (event.target instanceof HTMLScriptElement) {
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', loadFailed)
+        else loadFailed()
+      }
+    }, true)
+    function loadFailed() {
+      document.querySelector('footer span').textContent = '載入失敗，請檢查網路並使用支援 WebGL 2 的瀏覽器。'
+      document.querySelector('#retry').hidden = false
+    }
+  </script>
 </head>
 <body>
   <canvas aria-label="暮色中的摩天輪"></canvas>
-  <header><small>KADORI</small><h1>卡哆里</h1><p>最後一位遊客</p></header>
-  <footer><span role="status">載入中…</span> <button hidden>重試</button></footer>
+  <header><small>KADORI</small><h1>卡哆里</h1><p>最後一位遊客</p>
+    <button id="enter" hidden>進入樂園</button>
+  </header>
+  <div id="hint"></div>
+  <div id="caption" aria-live="polite"></div>
+  <div id="menu" hidden>
+    <section>
+      <h2>暫停</h2>
+      <div id="notice" role="status"></div>
+      <label>音量<input id="volume" type="range" min="0" max="100" value="65"></label>
+      <label>靈敏度<input id="speed" type="range" min="1" max="10" value="5"></label>
+      <label>聲音字幕<input id="subtitles" type="checkbox" checked></label>
+      <button id="resume">繼續</button>
+    </section>
+  </div>
+  <footer><span role="status">載入中…</span> <button id="retry" onclick="location.reload()" hidden>重試</button></footer>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
