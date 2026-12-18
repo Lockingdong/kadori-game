@@ -1,3 +1,4 @@
+import { bindTouch } from './touch'
 import { createEntrance } from './entrance'
 import { Player } from './player'
 import { ParkSound } from './sound'
@@ -42,7 +43,11 @@ function start() {
   const player = new Player(camera, entrance.walls, entrance.tickets)
   const hud = document.querySelector<HTMLElement>('#hud')!
   const objective = document.querySelector('#objective')!
-  const action = document.querySelector<HTMLElement>('#action')!
+  const touch = matchMedia('(pointer: coarse)').matches
+  document.body.classList.toggle('touch', touch)
+  document.querySelector<HTMLElement>('#stick')!.hidden = !touch
+  if (touch) objective.textContent = '瞄準地上或窗口的票'
+  const action = document.querySelector<HTMLElement>(touch ? '#take' : '#action')!
   const reset = document.querySelector<HTMLButtonElement>('#reset')!
   let animation = 0
   let dirty = false
@@ -75,7 +80,22 @@ function start() {
   }
 
   let state: 'title' | 'locking' | 'playing' | 'paused' | 'failed' = 'title'
-  const touch = matchMedia('(pointer: coarse)').matches
+  function takeTicket() {
+    player.take()
+    if (player.hasTicket) objective.textContent = '已取得門票　× 1'
+    renderView()
+  }
+
+  const clearTouch = touch ? bindTouch(canvas, player, {
+    playing: () => state === 'playing',
+    look(dx, dy) {
+      const scale = speed.valueAsNumber * 0.32 / innerHeight
+      player.look(dx * scale, dy * scale)
+      dirty = true
+    },
+    take: takeTicket,
+    pause: () => pause(),
+  }) : undefined
   const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!
   pauseButton.onclick = () => pause()
   let sound: ParkSound | undefined
@@ -85,6 +105,7 @@ function start() {
   function pause(reason = '') {
     if (state !== 'playing' && state !== 'locking') return
     state = 'paused'
+    clearTouch?.()
     player.stop()
     cancelAnimationFrame(animation)
     hud.hidden = true
@@ -106,20 +127,18 @@ function start() {
   function play() {
     if (state !== 'locking') return
     state = 'playing'
-    if (!touch) {
-      if (!entrance.group.visible) {
-        entrance.group.visible = true
-        camera.fov = 70
-        camera.updateProjectionMatrix()
-        player.reset()
-      }
-      hud.hidden = false
-      renderView()
-      previous = performance.now()
-      animation = requestAnimationFrame(frame)
+    if (!entrance.group.visible) {
+      entrance.group.visible = true
+      camera.fov = 70
+      camera.updateProjectionMatrix()
+      player.reset()
     }
+    hud.hidden = false
+    renderView()
+    previous = performance.now()
+    animation = requestAnimationFrame(frame)
     pauseButton.hidden = !touch
-    hint.textContent = touch ? '' : 'WASD 移動　Shift 快走　滑鼠環視　Esc 暫停'
+    hint.textContent = touch ? '左側移動，外圈快走\n右側滑動環視' : 'WASD 移動　Shift 快走　滑鼠環視　Esc 暫停'
     const silent = () => {
       clearInterval(timer)
       if (state === 'playing') hint.textContent = '音訊無法啟動，請暫停後再點繼續重試'
@@ -147,6 +166,7 @@ function start() {
     state = 'locking'
     header.hidden = footer.hidden = menu.hidden = true
     if (touch) {
+      if (innerHeight > innerWidth) return pause('請將手機轉至橫向，再點「繼續」。')
       play()
       return
     }
@@ -177,14 +197,9 @@ function start() {
     if (event.key === 'Escape') return pause()
     if (state !== 'playing' || document.pointerLockElement !== canvas) return
     player.key(event.code, true)
-    if (event.code === 'KeyE' && !event.repeat) {
-      player.take()
-      if (player.hasTicket) objective.textContent = '已取得門票　× 1'
-      dirty = true
-    }
+    if (event.code === 'KeyE' && !event.repeat) takeTicket()
   })
   document.addEventListener('keyup', event => player.key(event.code, false))
-  reset.hidden = touch
   reset.onclick = () => {
     player.reset()
     begin()
@@ -202,7 +217,7 @@ function start() {
   enter.onclick = resume.onclick = begin
   draw()
   enter.hidden = false
-  status.textContent = 'B01 / v' + version + ' · WebGL 2'
+  status.textContent = 'B02 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>
@@ -211,7 +226,10 @@ function start() {
     const size = bytes ? (bytes / 1000).toFixed(1) + ' kB' : '快取或無資料'
     status.textContent += ' · ' + (ready / 1000).toFixed(2) + ' s · ' + size
   }, { once: true })
-  window.addEventListener('resize', draw)
+  window.addEventListener('resize', () => {
+    if (touch && innerHeight > innerWidth) pause('請將手機轉至橫向，再點「繼續」。')
+    draw()
+  })
 }
 
 try {

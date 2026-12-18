@@ -7,6 +7,8 @@ const center = new T.Vector2()
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'])
 
 export class Player {
+  private stick = new T.Vector2()
+  private fast = false
   private held = new Set<string>()
   private ray = new T.Raycaster()
   private yaw = 0
@@ -25,7 +27,18 @@ export class Player {
     this.look(0, 0)
   }
 
-  stop() { this.held.clear() }
+  stop() {
+    this.held.clear()
+    this.setStick(0, 0)
+  }
+
+  setStick(right: number, forward: number) {
+    this.stick.set(right, forward)
+    const radius = this.stick.length()
+    if (radius < 0.16) this.stick.set(0, 0)
+    this.fast = radius >= 0.85
+    return this.fast
+  }
 
   key(code: string, down: boolean) {
     if (!keys.has(code)) return
@@ -41,11 +54,11 @@ export class Player {
 
   step(dt: number) {
     const down = (code: string) => Number(this.held.has(code))
-    const forward = down('KeyW') - down('KeyS')
-    const right = down('KeyD') - down('KeyA')
+    const forward = down('KeyW') - down('KeyS') + this.stick.y
+    const right = down('KeyD') - down('KeyA') + this.stick.x
     const length = Math.hypot(forward, right)
     if (!length) return false
-    const speed = down('ShiftLeft') || down('ShiftRight') ? 4 : 2.6
+    const speed = this.fast || down('ShiftLeft') || down('ShiftRight') ? 4 : 2.6
     this.move(forward / length, right / length, speed * Math.min(dt, 0.05))
     return true
   }
