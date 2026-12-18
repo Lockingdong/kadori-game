@@ -10,7 +10,7 @@
 
 1. [遊戲設計與首發範圍](docs/game-design.md)
 2. [關卡動線](docs/level-design.md) · [故事與結局](docs/story.md) · [節奏圖](docs/game-pacing.svg)（含劇透）
-3. [開發里程碑、預算與網頁發布流程](docs/production.md)
+3. [Three.js 白模、Blender 建模與網頁發布流程](docs/production.md)
 4. [美術與素材優先順序](docs/art-direction.md) · [來源紀錄](references/sources.csv)
 
-同一套 Godot 工程從可行走的園區逐步完成六章、三次比對與三個結局。電腦用鍵鼠、手機用觸控，兩者都能在網頁玩到最後。Steam Windows 版在 Web 1.0 後另行評估。
+同一套 Three.js 專案從可行走的園區逐步完成六章、三次比對與三個結局。電腦用鍵鼠、手機用觸控，兩者都能在網頁玩到最後。Steam Windows 版在 Web 1.0 後另行評估。
