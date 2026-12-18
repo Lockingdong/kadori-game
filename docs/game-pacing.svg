@@ -61,8 +61,6 @@
 <text x="70.0" y="797.0" font-size="19" fill="#f7cd72" text-anchor="middle" font-weight="600">記憶</text>
 <path d="M157.6 713 L164.6 720 L157.6 727 L150.6 720 Z" fill="#101f24" stroke="#8fc7c0" stroke-width="2.5"/>
 <text x="157.6" y="704.0" font-size="16" fill="#8fc7c0" text-anchor="middle" font-weight="500">冥紙</text>
-<path d="M271.2 713 L278.2 720 L271.2 727 L264.2 720 Z" fill="#101f24" stroke="#8fc7c0" stroke-width="2.5"/>
-<text x="271.2" y="704.0" font-size="16" fill="#8fc7c0" text-anchor="middle" font-weight="500">紅衣小孩</text>
 <path d="M313.8 713 L320.8 720 L313.8 727 L306.8 720 Z" fill="#101f24" stroke="#8fc7c0" stroke-width="2.5"/>
 <text x="313.8" y="750.0" font-size="16" fill="#8fc7c0" text-anchor="middle" font-weight="500">窗邊的臉</text>
 <path d="M512.6 713 L519.6 720 L512.6 727 L505.6 720 Z" fill="#101f24" stroke="#8fc7c0" stroke-width="2.5"/>
@@ -73,6 +71,8 @@
 <text x="711.4" y="750.0" font-size="16" fill="#8fc7c0" text-anchor="middle" font-weight="500">水中長髮</text>
 <path d="M762.5 713 L769.5 720 L762.5 727 L755.5 720 Z" fill="#101f24" stroke="#8fc7c0" stroke-width="2.5"/>
 <text x="762.5" y="704.0" font-size="16" fill="#8fc7c0" text-anchor="middle" font-weight="500">紙紮人</text>
+<path d="M825.0 713 L832.0 720 L825.0 727 L818.0 720 Z" fill="#101f24" stroke="#8fc7c0" stroke-width="2.5"/>
+<text x="825.0" y="750.0" font-size="16" fill="#8fc7c0" text-anchor="middle" font-weight="500">紅衣小孩</text>
 <path d="M1052.2 713 L1059.2 720 L1052.2 727 L1045.2 720 Z" fill="#101f24" stroke="#8fc7c0" stroke-width="2.5"/>
 <text x="1052.2" y="704.0" font-size="16" fill="#8fc7c0" text-anchor="middle" font-weight="500">遺照</text>
 <path d="M1151.6 713 L1158.6 720 L1151.6 727 L1144.6 720 Z" fill="#8fc7c0" stroke="#8fc7c0" stroke-width="2.5"/>
