@@ -1,3 +1,5 @@
+import { createEntrance } from './entrance'
+import { Player } from './player'
 import { ParkSound } from './sound'
 import * as THREE from 'three'
 import { version } from '../package.json'
@@ -34,12 +36,38 @@ function start() {
   const scene = createPark()
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 150)
 
+  const entrance = createEntrance()
+  entrance.group.visible = false
+  scene.add(entrance.group)
+  const player = new Player(camera, entrance.walls, entrance.tickets)
+  const hud = document.querySelector<HTMLElement>('#hud')!
+  const objective = document.querySelector('#objective')!
+  const action = document.querySelector<HTMLElement>('#action')!
+  const reset = document.querySelector<HTMLButtonElement>('#reset')!
+  let animation = 0
+  let dirty = false
+  let previous = 0
+
+  function renderView() {
+    action.hidden = !player.canTake()
+    hud.classList.toggle('active', !action.hidden)
+    renderer.render(scene, camera)
+    dirty = false
+  }
+
+  function frame(now: number) {
+    if (state !== 'playing') return
+    if (player.step(Math.max(0, now - previous) / 1000) || dirty) renderView()
+    previous = now
+    animation = requestAnimationFrame(frame)
+  }
+
   function draw() {
     camera.aspect = innerWidth / innerHeight
     const portrait = camera.aspect <= 1
     const distance = portrait ? Math.max(26, 17 / camera.aspect) : Math.max(19, 24 / camera.aspect)
     const x = portrait ? 0 : -distance * camera.aspect * 0.15
-    camera.position.set(x, portrait ? 11 : 7, distance)
+    if (!entrance.group.visible) camera.position.set(x, portrait ? 11 : 7, distance)
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
     renderer.setSize(innerWidth, innerHeight, false)
@@ -52,14 +80,14 @@ function start() {
   pauseButton.onclick = () => pause()
   let sound: ParkSound | undefined
   let timer = 0
-  let yaw = 0
-  let pitch = 0
-  let framePending = false
   const lockError = '無法取得滑鼠控制，請點「繼續」再試一次。'
 
   function pause(reason = '') {
     if (state !== 'playing' && state !== 'locking') return
     state = 'paused'
+    player.stop()
+    cancelAnimationFrame(animation)
+    hud.hidden = true
     pauseButton.hidden = true
     clearInterval(timer)
     void sound?.pause()
@@ -78,8 +106,20 @@ function start() {
   function play() {
     if (state !== 'locking') return
     state = 'playing'
+    if (!touch) {
+      if (!entrance.group.visible) {
+        entrance.group.visible = true
+        camera.fov = 70
+        camera.updateProjectionMatrix()
+        player.reset()
+      }
+      hud.hidden = false
+      renderView()
+      previous = performance.now()
+      animation = requestAnimationFrame(frame)
+    }
     pauseButton.hidden = !touch
-    hint.textContent = touch ? '' : '移動滑鼠環視　·　Esc 暫停'
+    hint.textContent = touch ? '' : 'WASD 移動　Shift 快走　滑鼠環視　Esc 暫停'
     const silent = () => {
       clearInterval(timer)
       if (state === 'playing') hint.textContent = '音訊無法啟動，請暫停後再點繼續重試'
@@ -130,20 +170,25 @@ function start() {
   document.addEventListener('mousemove', event => {
     if (state !== 'playing' || document.pointerLockElement !== canvas) return
     const sensitivity = speed.valueAsNumber * 0.0004
-    // Keep the wheel in reach until the surrounding park is built.
-    yaw = THREE.MathUtils.clamp(yaw - event.movementX * sensitivity, -0.75, 0.45)
-    pitch = THREE.MathUtils.clamp(pitch - event.movementY * sensitivity, -0.45, 0.45)
-    if (framePending) return
-    framePending = true
-    requestAnimationFrame(() => {
-      framePending = false
-      camera.rotation.set(pitch, yaw, 0, 'YXZ')
-      renderer.render(scene, camera)
-    })
+    player.look(event.movementX * sensitivity, event.movementY * sensitivity)
+    dirty = true
   })
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape') pause()
+    if (event.key === 'Escape') return pause()
+    if (state !== 'playing' || document.pointerLockElement !== canvas) return
+    player.key(event.code, true)
+    if (event.code === 'KeyE' && !event.repeat) {
+      player.take()
+      if (player.hasTicket) objective.textContent = '已取得門票　× 1'
+      dirty = true
+    }
   })
+  document.addEventListener('keyup', event => player.key(event.code, false))
+  reset.hidden = touch
+  reset.onclick = () => {
+    player.reset()
+    begin()
+  }
   window.addEventListener('blur', () => pause())
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause()
@@ -157,7 +202,7 @@ function start() {
   enter.onclick = resume.onclick = begin
   draw()
   enter.hidden = false
-  status.textContent = 'A03 / v' + version + ' · WebGL 2'
+  status.textContent = 'B01 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>

@@ -16,6 +16,13 @@
     button:hover,button:focus-visible {background:#ffe4ba;color:#19232b}
     footer {background:#14232bee;padding:8px;max-width:86%;line-height:1.6}
     #pause {position:fixed;right:max(12px, env(safe-area-inset-right));top:max(12px, env(safe-area-inset-top));padding:0 14px}
+    #hud:not([hidden]) ~ #caption {top:17%;bottom:auto;font-size:16px}
+    #hud {position:fixed;inset:0;pointer-events:none}
+    #hud::before {content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:5px;height:5px;background:white;border-radius:50%;box-shadow:0 0 0 1px #1119,0 0 5px #111}
+    #hud.active::before {width:14px;height:14px;background:transparent;border:2px solid #ffdc78}
+    #action,#objective {position:absolute;background:#101722df;padding:10px 16px;letter-spacing:.1em}
+    #action {top:56%;left:50%;transform:translateX(-50%);color:#ffe2a2}
+    #objective {bottom:4%;left:3%;font-size:14px;border-left:3px solid #fdc77a}
     #menu {position:fixed;inset:0;background:#0d1925bd;text-align:center;overflow:auto}
     section {max-width:300px;margin:6vh auto;padding:20px}
     label {display:flex;justify-content:space-between;margin:18px 0;accent-color:#ffcb89}
@@ -44,6 +51,10 @@
   <header><small>KADORI</small><h1>卡哆里</h1><p>最後一位遊客</p>
     <button id="enter" hidden>進入樂園</button>
   </header>
+  <div id="hud" hidden>
+    <div id="objective" role="status">瞄準腳邊或售票窗的門票，按 E 拿票</div>
+    <div id="action" hidden>Ｅ　拿票</div>
+  </div>
   <div id="hint"></div>
   <div id="caption" aria-live="polite"></div>
   <button id="pause" hidden>暫停</button>
@@ -54,6 +65,7 @@
       <label>音量<input id="volume" type="range" min="0" max="100" value="65"></label>
       <label>靈敏度<input id="speed" type="range" min="1" max="10" value="5"></label>
       <label>聲音字幕<input id="subtitles" type="checkbox" checked></label>
+      <button id="reset">回安全點</button>
       <button id="resume">繼續</button>
     </section>
   </div>
