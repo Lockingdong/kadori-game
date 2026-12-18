@@ -1,0 +1,59 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const root = fileURLToPath(new URL('../', import.meta.url))
+const json = name => JSON.parse(readFileSync(join(root, name), 'utf8'))
+
+function checkVersion() {
+  const { name, version } = json('package.json')
+  const lock = json('package-lock.json')
+  if (!version || !/^\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/.test(version)) {
+    throw new Error('package.json 版本格式錯誤')
+  }
+  for (const entry of [lock, lock.packages?.['']]) {
+    if (entry?.name !== name || entry?.version !== version) {
+      throw new Error(`package-lock.json 與 ${name}@${version} 不一致，請同步鎖定檔`)
+    }
+  }
+  return version
+}
+
+function checkDist(version) {
+  const dist = join(root, 'dist')
+  const files = new Map()
+  for (const entry of readdirSync(dist, { recursive: true, withFileTypes: true })) {
+    const file = join(entry.parentPath, entry.name)
+    if (entry.isDirectory() && file === join(dist, 'assets')) continue
+    const path = file.slice(dist.length + 1).replaceAll('\\', '/')
+    // The current procedural scene ships no standalone media or source maps.
+    if (!entry.isFile() || !(path === 'index.html' || /^assets\/index-[\w-]+\.js$/.test(path))) {
+      throw new Error(`未核准的發布項目 ${path}`)
+    }
+    const text = readFileSync(file, 'utf8')
+    if (/data:image\/|sourceMappingURL=|(?:references|concept-art)\//i.test(text)) {
+      throw new Error(`${path} 含內嵌圖片、開發檔或參考素材路徑`)
+    }
+    files.set(path, text)
+  }
+  const html = files.get('index.html')
+  const script = html?.match(/<script\b[^>]*\bsrc="\/([^"]+)"/)?.[1]
+  const code = files.get(script)
+  if (files.size !== 2 || !code || script === 'index.html') {
+    throw new Error('發布包須包含 index.html 與其引用的唯一入口腳本')
+  }
+  if (!['"', "'", '`'].some(q => code.includes(q + version + q))) {
+    throw new Error(`入口腳本缺少版本 ${version}，請重新建置`)
+  }
+  console.log('發布內容通過', ...files.keys())
+}
+
+try {
+  const version = checkVersion()
+  console.log('版本一致', version)
+  if (process.argv[2] === 'dist') checkDist(version)
+  else if (process.argv[2] !== 'version') throw new Error('請指定 version 或 dist')
+} catch (error) {
+  console.error(error.message)
+  process.exitCode = 1
+}

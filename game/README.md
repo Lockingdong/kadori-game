@@ -1,6 +1,6 @@
 # 遊戲工程
 
-已完成 A02 桌機啟動與視角測試。在此維護一套 Three.js 專案，直接交付[電腦與手機瀏覽器正式版](../docs/browser-prototype.md)。兩端共用劇情、關卡及存檔格式，依輸入方式與效能調整介面及畫質。參見[任務清單](../docs/tasks.md)。
+已完成 A04 建置驗證，A03 手機驗收待實機。在此維護一套 Three.js 專案，直接交付[電腦與手機瀏覽器正式版](../docs/browser-prototype.md)。兩端共用劇情、關卡及存檔格式，依輸入方式與效能調整介面及畫質。參見[任務清單](../docs/tasks.md)。
 
 ## A01 起採用的建置流程
 
@@ -10,10 +10,22 @@
 | --- | --- |
 | `npm ci` | 依已提交的 `package-lock.json` 還原依賴 |
 | `npm run dev` | 用 Vite 在本機開發 |
-| `npm run build` | 先做 TypeScript 型別檢查，再建置至 `dist/` |
+| `npm run build` | 檢查版本與 TypeScript 型別，建置至 `dist/` 後檢查發布內容 |
 | `npm run preview -- --host 127.0.0.1 --port 8060` | 本機驗收建置結果 |
 
 程式放在 `src/`。Three.js 負責場景、相機及渲染，遊戲程式管理移動、碰撞、互動與存檔。鍵鼠與觸控共用同一組遊戲動作。只將已核准的 GLB、貼圖與音效放進 `public/assets/`，Blender 原檔與參考照片留在發布目錄外。
+
+## A04 自動驗證
+
+在 `game/` 執行 `npm run verify`。腳本將目前工作區的建置輸入複製到獨立暫存目錄，依序執行 `npm ci` 與 `npm run build`。成功或失敗都會清理暫存目錄，保留本機的 `node_modules/` 和 `dist/`。要更新本機預覽，另行執行 `npm run build`。
+
+| 指令 | 檢查範圍 |
+| --- | --- |
+| `npm run check:version` | 比對 package.json 與鎖定檔頂層、根套件的名稱及版本 |
+| `npm run check:dist` | 核對版本，檢查現有發布檔案及入口腳本中的版本字串 |
+| `npm test` | 用暫存測試檔驗證成功與失敗案例 |
+
+目前只允許 `index.html` 和它引用的單一 `assets/index-*.js`。檢查會拒絕額外檔案、內嵌圖片、原始碼對應檔及參考素材路徑。加入正式素材、獨立 CSS 或分割腳本時，同步更新 `scripts/check.mjs` 與測試。若增加 Vite 設定等建置輸入，請同步更新 `scripts/verify.mjs` 的複製清單。
 
 ## 重建與驗證
 

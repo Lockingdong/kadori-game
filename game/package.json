@@ -5,8 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "build": "node scripts/check.mjs version && tsc --noEmit && vite build && node scripts/check.mjs dist",
+    "preview": "vite preview",
+    "check:version": "node scripts/check.mjs version",
+    "check:dist": "node scripts/check.mjs dist",
+    "verify": "node scripts/verify.mjs",
+    "test": "node --test scripts/check.test.mjs"
   },
   "dependencies": {
     "three": "0.187.0"
