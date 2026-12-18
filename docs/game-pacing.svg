@@ -80,8 +80,8 @@
 <path d="M323.8 722 L1141.6 722" stroke="#8fc7c0" stroke-opacity="0.35" stroke-dasharray="2 5"/>
 <polygon points="328.0,780.0 330.6,786.4 337.5,786.9 332.3,791.4 333.9,798.1 328.0,794.5 322.1,798.1 323.7,791.4 318.5,786.9 325.4,786.4" fill="#f7cd72"/>
 <text x="344.0" y="796.0" font-size="17" fill="#f7cd72" text-anchor="start" font-weight="500">木馬代幣</text>
-<polygon points="666.0,780.0 668.6,786.4 675.5,786.9 670.2,791.4 671.8,798.1 666.0,794.5 660.1,798.1 661.7,791.4 656.4,786.9 663.3,786.4" fill="#f7cd72"/>
-<text x="682.0" y="796.0" font-size="17" fill="#f7cd72" text-anchor="start" font-weight="500">車廂裡的搭乘券</text>
+<polygon points="524.0,780.0 526.6,786.4 533.5,786.9 528.2,791.4 529.8,798.1 524.0,794.5 518.1,798.1 519.7,791.4 514.4,786.9 521.3,786.4" fill="#f7cd72"/>
+<text x="540.0" y="796.0" font-size="17" fill="#f7cd72" text-anchor="start" font-weight="500">立牌下的搭乘券</text>
 <polygon points="825.0,780.0 827.6,786.4 834.5,786.9 829.3,791.4 830.9,798.1 825.0,794.5 819.1,798.1 820.7,791.4 815.5,786.9 822.4,786.4" fill="#f7cd72"/>
 <text x="841.0" y="796.0" font-size="17" fill="#f7cd72" text-anchor="start" font-weight="500">失物招領的兒童帽</text>
 <text x="1535.0" y="824.0" font-size="16" fill="#afc4c2" text-anchor="end" font-weight="500">選擇性蒐集，三件齊全才能看到隱藏結局。錯覺只需遠看，不必互動。</text>
@@ -93,7 +93,7 @@
 <rect x="566.3" y="880" width="472.3" height="118" rx="8" fill="#192d32" stroke="#f7cd72" stroke-opacity="0.6"/>
 <text x="586.3" y="916.0" font-size="22" fill="#f7cd72" text-anchor="start" font-weight="600">隱藏結局「他們一直都有來」</text>
 <text x="586.3" y="950.0" font-size="18" fill="#f6eedc" text-anchor="start" font-weight="500">三件齊全，穿門後、結尾字幕前追加</text>
-<text x="586.3" y="980.0" font-size="18" fill="#afc4c2" text-anchor="start" font-weight="500">晨光中，白髮的家人在門外放下一張搭乘券。</text>
+<text x="586.3" y="980.0" font-size="18" fill="#afc4c2" text-anchor="start" font-weight="500">長椅上的十五年。白髮家人把搭乘券留在左座。</text>
 <rect x="1062.7" y="880" width="472.3" height="118" rx="8" fill="#192d32" stroke="#ff866c" stroke-opacity="0.6"/>
 <text x="1082.7" y="916.0" font-size="22" fill="#ff866c" text-anchor="start" font-weight="600">遺憾結局「繼續等待」</text>
 <text x="1082.7" y="950.0" font-size="18" fill="#f6eedc" text-anchor="start" font-weight="500">長按「坐下」，重聽即將閉園的廣播</text>
@@ -101,7 +101,7 @@
 <text x="70.0" y="1062.0" font-size="24" fill="#f6eedc" text-anchor="start" font-weight="600">00–10 分　熟悉園區</text>
 <text x="70.0" y="1100.0" font-size="21" fill="#afc4c2" text-anchor="start" font-weight="500">對齊入口，投入門票再穿門。</text>
 <text x="540.0" y="1062.0" font-size="24" fill="#f6eedc" text-anchor="start" font-weight="600">10–32 分　追查循環</text>
-<text x="540.0" y="1100.0" font-size="21" fill="#afc4c2" text-anchor="start" font-weight="500">走上斷軌比對，再進鬼屋搖燈。</text>
+<text x="540.0" y="1100.0" font-size="21" fill="#afc4c2" text-anchor="start" font-weight="500">登高找人，完成比對後進鬼屋搖燈。</text>
 <text x="1060.0" y="1062.0" font-size="24" fill="#f6eedc" text-anchor="start" font-weight="600">32–50 分　理解與告別</text>
 <text x="1060.0" y="1100.0" font-size="21" fill="#afc4c2" text-anchor="start" font-weight="500">拼合照片、啟事與家書，在出口做出選擇。</text>
 <path d="M68 1124 L1535 1124" stroke="#34484b"/>
