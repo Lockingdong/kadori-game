@@ -32,14 +32,31 @@
     #action {top:56%;left:50%;transform:translateX(-50%);color:#ffe2a2}
     #objective {bottom:4%;left:3%;font-size:14px;border-left:3px solid #fdc77a}
     #menu {position:fixed;inset:0;padding:var(--top) var(--right) var(--bottom) var(--left);background:#0d1925bd;text-align:center;overflow:auto}
-    section {max-width:300px;margin:6vh auto;padding:20px}
-    label {min-height:48px;align-items:center;display:flex;justify-content:space-between;margin:18px 0;accent-color:#ffcb89}
+    #menu:not([hidden]) {display:flex;overscroll-behavior:contain}
+    #menu section {width:min(100%,400px);margin:auto;padding:26px;box-sizing:border-box;background:#13232cf7;border:1px solid #bc9a68;box-shadow:0 12px 48px #060d1599}
+    #menu h2 {font: bold 24px serif;letter-spacing:.2em;margin:0 0 14px}
+    #menu label {display:grid;grid-template-columns:5em 1fr 3em;align-items:center;text-align:left;min-height:48px;gap:6px;border-top:1px solid #ffe4ba24;accent-color:#ffcb89;cursor:pointer}
+    #menu input {margin:0;cursor:pointer}
+    #menu input[type=range] {min-width:0;width:100%;height:48px}
+    #subtitles {justify-self:end;width:22px;height:22px}
+    #menu output {color:#ffda99;font-variant-numeric:tabular-nums;text-align:right}
+    #notice,#storage {font-size:14px;line-height:1.5;color:#ffd99b}
+    #actions {display:flex;gap:10px;margin-top:14px}
+    #actions button {flex:1;padding:0 6px}
+    #resume {background:#ffda99;color:#19232b;font-weight:bold}
+    #resume:hover,#resume:focus-visible {background:#fff1d6}
+    #actions button:disabled {opacity:.5;cursor:default}
+    @media (max-height:420px), (max-width:390px) {
+      #menu section {padding:8px 16px}
+      #menu h2 {font-size:20px;margin:0 0 4px}
+      #actions {margin-top:4px}
+    }
     #caption,#hint {position:fixed;left:50%;transform:translateX(-50%);background:#121c26ee;padding:9px 16px;text-align:center;width:max-content;max-width:84%;letter-spacing:.08em}
     #caption {bottom:10%;font-size:clamp(16px,2vw,22px)}
     #hint {top:5%;font-size:14px}
     #caption:empty,#hint:empty {display:none}
     @media (max-aspect-ratio: 1/1) {header {top:6%}}
-    @media (max-height:540px) {header {top:5%} h1 {font-size:36px} p {margin:6px 0} section {margin:0 auto} label {margin:0} section {padding:4px} h2 {margin:4px}}
+    @media (max-height:540px) {header {top:5%} h1 {font-size:36px} p {margin:6px 0}}
     body.touch canvas, #take, #book, #pause {touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
     #hint,#caption {pointer-events:none}
     body:not(.touch) #hint {top:calc(var(--top) + 54px)}
@@ -123,14 +140,17 @@
     </article>
   </dialog>
   <div id="menu" hidden>
-    <section>
-      <h2>暫停</h2>
+    <section role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+      <h2 id="pauseTitle">遊戲暫停</h2>
       <div id="notice" role="status"></div>
-      <label>音量<input id="volume" type="range" min="0" max="100" value="65"></label>
-      <label>靈敏度<input id="speed" type="range" min="1" max="10" value="5"></label>
-      <label>聲音字幕<input id="subtitles" type="checkbox" checked></label>
-      <button id="reset">回安全點</button>
-      <button id="resume">繼續</button>
+      <label>音量<input id="volume" type="range" min="0" max="100" value="65"><output for="volume"></output></label>
+      <label>靈敏度<input id="speed" type="range" min="1" max="10" value="5"><output for="speed"></output></label>
+      <label>聲音字幕<input id="subtitles" type="checkbox" checked><output for="subtitles"></output></label>
+      <div id="storage" role="status"></div>
+      <div id="actions">
+        <button id="reset">回安全點</button>
+        <button id="resume">繼續</button>
+      </div>
     </section>
   </div>
   <footer><span role="status">載入中…</span> <button id="retry" onclick="location.reload()" hidden>重試</button></footer>

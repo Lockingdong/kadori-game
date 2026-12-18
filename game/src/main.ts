@@ -1,3 +1,4 @@
+import { bindSettings } from './settings'
 import { bindTouch } from './touch'
 import { createEntrance } from './entrance'
 import { Player } from './player'
@@ -17,10 +18,6 @@ const footer = document.querySelector('footer')!
 const notice = document.querySelector('#notice')!
 const caption = document.querySelector('#caption')!
 const hint = document.querySelector('#hint')!
-const volume = document.querySelector<HTMLInputElement>('#volume')!
-const speed = document.querySelector<HTMLInputElement>('#speed')!
-const subtitles = document.querySelector<HTMLInputElement>('#subtitles')!
-
 function fail(message: string) {
   header.hidden = menu.hidden = true
   footer.hidden = retry.hidden = false
@@ -28,6 +25,7 @@ function fail(message: string) {
 }
 
 function start() {
+  const { volume, speed, subtitles } = bindSettings()
   const context = canvas.getContext('webgl2', { antialias: true })
   if (!context) {
     fail('無法啟用 WebGL 2，請檢查硬體加速或改用其他裝置。')
@@ -94,9 +92,12 @@ function start() {
       dirty = true
     },
     take: takeTicket,
-    pause: () => pause(),
+    pause: () => pause('觸控已中斷。'),
   }) : undefined
   const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!
+  pauseButton.onpointerdown = event => {
+    if (event.pointerType === 'touch' && !event.isPrimary) pause()
+  }
   pauseButton.onclick = () => pause()
   let sound: ParkSound | undefined
   let timer = 0
@@ -115,11 +116,18 @@ function start() {
     caption.textContent = hint.textContent = ''
   }
 
+  function updateMenu(reason = '') {
+    const portrait = touch && innerHeight > innerWidth
+    notice.textContent = portrait ? '請將手機轉至橫向，再點「繼續」。' : reason
+    resume.disabled = portrait
+    reset.disabled = portrait || !entrance.group.visible
+  }
+
   function pause(reason = '') {
     if (state !== 'playing' && state !== 'locking' && state !== 'reading') return
     if (state === 'reading') reader.close()
     suspend('paused')
-    notice.textContent = reason
+    updateMenu(reason)
     menu.hidden = false
     resume.focus()
   }
@@ -177,8 +185,10 @@ function start() {
 
   function play() {
     if (state !== 'locking') return
+    if (document.hidden || (touch && innerHeight > innerWidth)) return pause()
+    const entering = !entrance.group.visible
     state = 'playing'
-    if (!entrance.group.visible) {
+    if (entering) {
       entrance.group.visible = true
       camera.fov = 70
       camera.updateProjectionMatrix()
@@ -189,23 +199,25 @@ function start() {
     previous = performance.now()
     animation = requestAnimationFrame(frame)
     pauseButton.hidden = !touch
-    hint.textContent = touch ? '左側移動，外圈快走\n右側滑動環視' : 'WASD 移動　Shift 快走　滑鼠環視　Esc 暫停'
+    if (entering) hint.textContent = touch ? '左側移動，外圈快走\n右側滑動環視' : 'WASD 移動　Shift 快走　滑鼠環視　Esc 暫停'
     const silent = () => {
+      if (timer !== session) return
       clearInterval(timer)
       if (state === 'playing') hint.textContent = '音訊無法啟動，請暫停後再點繼續重試'
     }
     const started = performance.now()
-    timer = window.setInterval(() => {
+    const session = window.setInterval(() => {
       updateCaption()
       const elapsed = performance.now() - started
       if (elapsed > 4500) hint.textContent = ''
       if (elapsed > 7500 && !caption.textContent) clearInterval(timer)
     }, 100)
+    timer = session
     try {
-      sound ??= new ParkSound()
+      sound ??= new ParkSound(() => pause('音訊已中斷，請點「繼續」恢復。'))
       sound.volume(volume.valueAsNumber)
       void sound.play().then(() => {
-        if (state === 'playing') updateCaption()
+        if (state === 'playing' && timer === session) updateCaption()
       }).catch(silent)
     } catch {
       silent()
@@ -217,7 +229,6 @@ function start() {
     state = 'locking'
     header.hidden = footer.hidden = menu.hidden = true
     if (touch) {
-      if (innerHeight > innerWidth) return pause('請將手機轉至橫向，再點「繼續」。')
       play()
       return
     }
@@ -253,15 +264,20 @@ function start() {
       if (!event.repeat) openBook()
       return
     }
+    if (event.repeat) return
     player.key(event.code, true)
-    if (event.code === 'KeyE' && !event.repeat) takeTicket()
+    if (event.code === 'KeyE') takeTicket()
   })
   document.addEventListener('keyup', event => player.key(event.code, false))
   reset.onclick = () => {
     player.reset()
-    begin()
+    draw()
+    updateMenu('已回到安全點。')
+    resume.focus()
   }
   window.addEventListener('blur', () => pause())
+  window.addEventListener('pagehide', () => pause())
+  document.addEventListener('freeze', () => pause())
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause()
   })
@@ -270,11 +286,10 @@ function start() {
     state = 'failed'
     fail('繪圖連線中斷，請重新載入。')
   })
-  volume.oninput = () => sound?.volume(volume.valueAsNumber)
   enter.onclick = resume.onclick = begin
   draw()
   enter.hidden = false
-  status.textContent = 'B03 / v' + version + ' · WebGL 2'
+  status.textContent = 'B04 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>
@@ -284,7 +299,8 @@ function start() {
     status.textContent += ' · ' + (ready / 1000).toFixed(2) + ' s · ' + size
   }, { once: true })
   window.addEventListener('resize', () => {
-    if (touch && innerHeight > innerWidth) pause('請將手機轉至橫向，再點「繼續」。')
+    if (touch && innerHeight > innerWidth) pause()
+    if (state === 'paused' && touch) updateMenu()
     draw()
   })
 }

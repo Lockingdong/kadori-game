@@ -4,21 +4,33 @@ export class ParkSound {
   private output = this.context.createGain()
   private startTime?: number
 
-  constructor() {
+  private active = false
+  private generation = 0
+
+  constructor(interrupted: () => void) {
+    this.context.onstatechange = () => {
+      if (this.active && this.context.state !== 'running') interrupted()
+    }
     this.output.connect(this.context.destination)
   }
 
   volume(value: number) {
-    this.output.gain.setTargetAtTime(value / 100, this.context.currentTime, 0.02)
+    this.output.gain.value = value / 100
   }
 
   pause() {
+    this.generation++
+    this.active = false
     return this.context.suspend()
   }
 
   async play() {
     const ctx = this.context
+    const generation = this.generation
     await ctx.resume()
+    if (generation !== this.generation) return
+    if (ctx.state !== 'running') return
+    this.active = true
     if (this.startTime !== undefined) return
     this.startTime = ctx.currentTime
 
