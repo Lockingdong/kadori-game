@@ -47,6 +47,9 @@ function start() {
   }
 
   let state: 'title' | 'locking' | 'playing' | 'paused' | 'failed' = 'title'
+  const touch = matchMedia('(pointer: coarse)').matches
+  const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!
+  pauseButton.onclick = () => pause()
   let sound: ParkSound | undefined
   let timer = 0
   let yaw = 0
@@ -57,6 +60,7 @@ function start() {
   function pause(reason = '') {
     if (state !== 'playing' && state !== 'locking') return
     state = 'paused'
+    pauseButton.hidden = true
     clearInterval(timer)
     void sound?.pause()
     if (document.pointerLockElement === canvas) document.exitPointerLock()
@@ -74,10 +78,11 @@ function start() {
   function play() {
     if (state !== 'locking') return
     state = 'playing'
-    hint.textContent = '移動滑鼠環視　·　Esc 暫停'
+    pauseButton.hidden = !touch
+    hint.textContent = touch ? '' : '移動滑鼠環視　·　Esc 暫停'
     const silent = () => {
       clearInterval(timer)
-      if (state === 'playing') hint.textContent = '音訊無法啟動，按 Esc 後再點繼續重試'
+      if (state === 'playing') hint.textContent = '音訊無法啟動，請暫停後再點繼續重試'
     }
     const started = performance.now()
     timer = window.setInterval(() => {
@@ -101,6 +106,10 @@ function start() {
     if (state !== 'paused' && state !== 'title') return
     state = 'locking'
     header.hidden = footer.hidden = menu.hidden = true
+    if (touch) {
+      play()
+      return
+    }
     try {
       canvas.requestPointerLock()?.catch(() => {
         if (state === 'locking') pause(lockError)
@@ -148,7 +157,15 @@ function start() {
   enter.onclick = resume.onclick = begin
   draw()
   enter.hidden = false
-  status.textContent = 'A02  /  v' + version + '  ·  WebGL 2'
+  status.textContent = 'A03 / v' + version + ' · WebGL 2'
+  const ready = performance.now()
+  window.addEventListener('load', () => {
+    const entries = ['navigation', 'resource'].flatMap(type =>
+      performance.getEntriesByType(type) as PerformanceResourceTiming[])
+    const bytes = entries.reduce((total, entry) => total + entry.transferSize, 0)
+    const size = bytes ? (bytes / 1000).toFixed(1) + ' kB' : '快取或無資料'
+    status.textContent += ' · ' + (ready / 1000).toFixed(2) + ' s · ' + size
+  }, { once: true })
   window.addEventListener('resize', draw)
 }
 
