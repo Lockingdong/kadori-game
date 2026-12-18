@@ -1,7 +1,48 @@
 import * as T from 'three'
 
+function createSky() {
+  const material = new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    vertexShader: `
+      varying vec3 direction;
+      void main() {
+        // View rotation only. Keep the sky at the far plane at every position.
+        direction = position;
+        vec4 clip = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.0);
+        gl_Position = clip.xyww;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 direction;
+      void main() {
+        vec3 ray = normalize(direction);
+        vec3 sun = normalize(vec3(0.42, 0.13, -1.0));
+        float alignment = dot(ray, sun);
+        float west = smoothstep(-0.6, 1.0, alignment);
+        vec3 horizon = mix(vec3(0.14, 0.105, 0.15), vec3(0.74, 0.20, 0.10), west);
+        vec3 dusk = mix(vec3(0.035, 0.045, 0.08), vec3(0.16, 0.085, 0.105), west);
+        vec3 sky = mix(horizon, dusk, smoothstep(0.0, 0.27, ray.y));
+        sky = mix(sky, vec3(0.006, 0.018, 0.034), smoothstep(0.15, 0.62, ray.y));
+        sky = mix(vec3(0.008, 0.017, 0.025), sky, smoothstep(-0.22, 0.0, ray.y));
+        float distanceSq = max(0.0, 2.0 - 2.0 * alignment);
+        sky += vec3(0.6, 0.40, 0.19) * exp(-10.0 * distanceSq);
+        sky += vec3(0.6, 0.35, 0.16) * exp(-170.0 * distanceSq);
+        sky = mix(sky, vec3(1.0, 0.94, 0.72), 1.0 - smoothstep(0.00028, 0.0004, distanceSq));
+        gl_FragColor = vec4(sky, 1.0);
+        #include <colorspace_fragment>
+      }
+    `,
+  })
+  const sky = new T.Mesh(new T.SphereGeometry(1, 32, 16), material)
+  sky.frustumCulled = false
+  sky.renderOrder = 1
+  return sky
+}
+
 export function createPark() {
   const scene = new T.Scene()
+  scene.add(createSky())
   const steel = new T.MeshBasicMaterial({ color: 0x19232b })
   const light = new T.MeshBasicMaterial({ color: 0xffda8a })
   const cube = new T.BoxGeometry()

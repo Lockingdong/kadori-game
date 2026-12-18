@@ -28,12 +28,12 @@ function fail(message: string) {
 }
 
 function start() {
-  const context = canvas.getContext('webgl2', { antialias: true, alpha: true })
+  const context = canvas.getContext('webgl2', { antialias: true })
   if (!context) {
     fail('無法啟用 WebGL 2，請檢查硬體加速或改用其他裝置。')
     return
   }
-  const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true })
+  const renderer = new THREE.WebGLRenderer({ canvas, context })
   const scene = createPark()
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 150)
 
@@ -79,7 +79,7 @@ function start() {
     renderer.render(scene, camera)
   }
 
-  let state: 'title' | 'locking' | 'playing' | 'paused' | 'failed' = 'title'
+  let state: 'title' | 'locking' | 'playing' | 'paused' | 'reading' | 'failed' = 'title'
   function takeTicket() {
     player.take()
     if (player.hasTicket) objective.textContent = '已取得門票　× 1'
@@ -102,9 +102,8 @@ function start() {
   let timer = 0
   const lockError = '無法取得滑鼠控制，請點「繼續」再試一次。'
 
-  function pause(reason = '') {
-    if (state !== 'playing' && state !== 'locking') return
-    state = 'paused'
+  function suspend(next: 'paused' | 'reading') {
+    state = next
     clearTouch?.()
     player.stop()
     cancelAnimationFrame(animation)
@@ -114,9 +113,61 @@ function start() {
     void sound?.pause()
     if (document.pointerLockElement === canvas) document.exitPointerLock()
     caption.textContent = hint.textContent = ''
+  }
+
+  function pause(reason = '') {
+    if (state !== 'playing' && state !== 'locking' && state !== 'reading') return
+    if (state === 'reading') reader.close()
+    suspend('paused')
     notice.textContent = reason
     menu.hidden = false
     resume.focus()
+  }
+
+  const book = document.querySelector<HTMLButtonElement>('#book')!
+  const reader = document.querySelector<HTMLDialogElement>('#reader')!
+  const page = document.querySelector<HTMLElement>('#page')!
+  const empty = document.querySelector<HTMLElement>('#empty')!
+  const front = document.querySelector<HTMLElement>('#front')!
+  const back = document.querySelector<HTMLElement>('#back')!
+  const flip = document.querySelector<HTMLButtonElement>('#flip')!
+  const zoom = document.querySelector<HTMLButtonElement>('#zoom')!
+  if (!touch) book.textContent = 'Tab　物品冊'
+
+  function showPage(reverse: boolean) {
+    empty.hidden = player.hasTicket
+    flip.hidden = !player.hasTicket
+    front.hidden = !player.hasTicket || reverse
+    back.hidden = !player.hasTicket || !reverse
+    const visible = !player.hasTicket ? empty : reverse ? back : front
+    visible.scrollTop = 0
+  }
+
+  function openBook() {
+    if (state !== 'playing') return
+    suspend('reading')
+    reader.showModal()
+    showPage(false)
+  }
+
+  book.onclick = openBook
+  book.onpointerdown = event => {
+    if (event.pointerType === 'touch' && !event.isPrimary) openBook()
+  }
+  flip.onclick = () => showPage(!front.hidden)
+  zoom.onclick = () => {
+    const large = page.classList.toggle('large')
+    zoom.setAttribute('aria-pressed', String(large))
+    zoom.textContent = large ? '縮小' : '放大'
+  }
+  document.querySelector<HTMLButtonElement>('#close')!.onclick = () => {
+    reader.close()
+    state = 'paused'
+    begin()
+  }
+  reader.oncancel = event => {
+    event.preventDefault()
+    pause()
   }
 
   function updateCaption() {
@@ -180,8 +231,9 @@ function start() {
   }
 
   document.addEventListener('pointerlockchange', () => {
-    if (document.pointerLockElement !== canvas) pause()
-    else if (state === 'locking') play()
+    if (document.pointerLockElement !== canvas) {
+      if (state !== 'reading') pause()
+    } else if (state === 'locking') play()
     else if (state !== 'playing') document.exitPointerLock()
   })
   document.addEventListener('pointerlockerror', () => {
@@ -196,6 +248,11 @@ function start() {
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') return pause()
     if (state !== 'playing' || document.pointerLockElement !== canvas) return
+    if (event.code === 'Tab') {
+      event.preventDefault()
+      if (!event.repeat) openBook()
+      return
+    }
     player.key(event.code, true)
     if (event.code === 'KeyE' && !event.repeat) takeTicket()
   })
@@ -217,7 +274,7 @@ function start() {
   enter.onclick = resume.onclick = begin
   draw()
   enter.hidden = false
-  status.textContent = 'B02 / v' + version + ' · WebGL 2'
+  status.textContent = 'B03 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>
