@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>卡哆里｜最後一位遊客</title>
+  <style>
+    body {margin:0;background:#12232c;color:#fff1d6}
+    canvas {background:radial-gradient(circle at 69% 56%,#ffd497,transparent 32%),linear-gradient(#142533,#76555a 44%,#dc805c 70%,#14232b);position:fixed;inset:0;width:100%;height:100%}
+    header {position:absolute;left:9%;top:32%;text-shadow:0 2px 16px #17222a88}
+    h1 {font: bold clamp(48px,7vw,120px) serif;letter-spacing:.18em;margin:12px 0}
+    small,footer {font:12px monospace;letter-spacing:.16em}
+    p {letter-spacing:.55em;font: inherit;font-size:20px}
+    footer {position:absolute;bottom:4%;left:5%}
+    button {padding:8px 20px}
+    @media (max-aspect-ratio: 1/1) {header {top:7%}}
+  </style>
+</head>
+<body>
+  <canvas aria-label="暮色中的摩天輪"></canvas>
+  <header><small>KADORI</small><h1>卡哆里</h1><p>最後一位遊客</p></header>
+  <footer><span role="status">載入中…</span> <button hidden>重試</button></footer>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
