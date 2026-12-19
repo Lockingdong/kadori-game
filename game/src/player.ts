@@ -1,10 +1,16 @@
+import type { createGates } from './gates'
+import { checkpoints, floorHeight } from './route'
 import * as T from 'three'
-import type { Wall } from './entrance'
+import type { Wall } from './greybox'
 
 const radius = 0.24
 const eye = 1.18
 const center = new T.Vector2()
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'])
+
+export const actionKeys = {
+  拿票: 'KeyE', 投入門票: 'KeyE', 坐下: 'KeyE', 高處比對: 'F6', 揭露真相: 'F7',
+} as const
 
 export class Player {
   private stick = new T.Vector2()
@@ -13,17 +19,97 @@ export class Player {
   private ray = new T.Raycaster()
   private yaw = 0
   private pitch = 0
+  checkpoint = checkpoints[0]
   hasTicket = false
+  private phase: 'first' | 'loop' | 'house' | 'truth' | 'left' | 'seated' = 'first'
+  private paid = false
 
-  constructor(private camera: T.PerspectiveCamera, private walls: Wall[], private tickets: T.Mesh[]) {
+  get seated() { return this.phase === 'seated' }
+  get ticketDeposited() { return this.paid }
+  get ended() { return this.phase === 'left' || this.phase === 'seated' }
+
+  private updateGates() {
+    this.gates.exit(!this.paid)
+    this.gates.house(this.houseLocked)
+    this.gates.office(this.phase !== 'truth' && !this.ended)
+    this.gates.flap.visible = !this.canPay()
+  }
+
+  private canPay() {
+    return !this.paid && (this.phase === 'first' || this.phase === 'truth')
+  }
+
+  private near(x: number, z: number, reach: number) {
+    const p = this.camera.position
+    return Math.hypot(p.x - x, p.z - z) <= reach
+  }
+
+  get action(): keyof typeof actionKeys | '' {
+    if (this.ended) return ''
+    if (!this.paid && this.canTake()) return '拿票'
+    if (this.canPay() && this.hasTicket && this.near(-6, 16.2, 2.2)) return '投入門票'
+    if (this.phase === 'truth' && !this.paid && this.near(3, 23.5, 2.8)) return '坐下'
+    if (this.phase === 'loop' && this.near(22.5, -45, 4)) return '高處比對'
+    if (this.phase === 'house' && this.near(17.5, 17.5, 2.8)) return '揭露真相'
+    return ''
+  }
+
+  get message() {
+    if (this.phase === 'left') return '已離開卡哆里樂園'
+    if (this.phase === 'seated') return '你選擇留下來。'
+    if (this.paid) return '已投入門票，請穿過出口鐵門。'
+    if (this.near(-14.2, 19, 2.5)) return '單向入口，請從出口離園。'
+    if (this.near(38, 24, 4) && this.houseLocked) return '鬼屋尚未開放，需先完成高處比對。'
+    if (this.near(12, 20.5, 2.5) && this.phase !== 'truth') return '側門鎖著。'
+    if (!this.canPay() && this.near(-5, 16, 4))
+      return this.phase === 'loop' ? '投入口關著。請前往月台。' : '投入口關著。請前往鬼屋。'
+    if (this.phase === 'loop') return '門票回到手中，前往月台。'
+    if (this.phase === 'house') return '鬼屋已開放，經員工通道前往辦公室。'
+    if (this.phase === 'truth') return '側門已開，回出口投票或到長椅坐下。'
+    if (!this.hasTicket) return this.near(-4, 16.5, 4) ? '需要門票，請回園內售票亭取票。' : ''
+    return '已取得門票　× 1　沿木馬旁的步道前往出口。'
+  }
+
+  private get houseLocked() { return this.phase === 'first' || this.phase === 'loop' }
+
+  interact(code?: string) {
+    const action = this.action
+    if (!action || (code && code !== actionKeys[action])) return
+    if (action === '高處比對') this.phase = 'house'
+    else if (action === '揭露真相') this.phase = 'truth'
+    else if (action === '拿票') this.take()
+    else if (action === '投入門票') {
+      this.hasTicket = false
+      this.paid = true
+      this.checkpoint = checkpoints[3]
+    } else if (action === '坐下') {
+      this.phase = 'seated'
+      this.stop()
+      this.camera.position.set(2.6, 0.92, 23.8)
+      this.yaw = 0.46
+      this.pitch = 0.1
+      this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
+    }
+    this.updateGates()
+  }
+
+  constructor(
+    private camera: T.PerspectiveCamera,
+    private walls: Wall[],
+    private tickets: T.Mesh[],
+    private gates: ReturnType<typeof createGates>,
+  ) {
     this.ray.far = 2.15
+    this.updateGates()
   }
 
   reset() {
+    if (this.ended) return
     this.stop()
-    this.camera.position.set(-3, eye, 19)
-    this.yaw = 0
-    this.pitch = -0.23
+    const { x, z, yaw } = this.checkpoint
+    this.camera.position.set(x, eye + floorHeight(x, z), z)
+    this.yaw = yaw
+    this.pitch = this.checkpoint.pitch
     this.look(0, 0)
   }
 
@@ -47,12 +133,14 @@ export class Player {
   }
 
   look(dx: number, dy: number) {
+    if (this.seated) return
     this.yaw -= dx
     this.pitch = T.MathUtils.clamp(this.pitch - dy, -1.55, 1.45)
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
   }
 
   step(dt: number) {
+    if (this.phase === 'seated') return false
     const down = (code: string) => Number(this.held.has(code))
     const forward = down('KeyW') - down('KeyS') + this.stick.y
     const right = down('KeyD') - down('KeyA') + this.stick.x
@@ -69,26 +157,47 @@ export class Player {
     const dx = (right * c - forward * s) * distance
     const dz = (-forward * c - right * s) * distance
     // Resolve axes independently to slide along walls.
-    const blocked = (x: number, z: number) => this.walls.some(w =>
-      Math.abs(x - w.x) < w.width / 2 + radius && Math.abs(z - w.z) < w.depth / 2 + radius)
+    const blocked = (x: number, z: number) => this.walls.some(w => {
+      const dx = x - w.x, dz = z - w.z
+      if ('radius' in w) return dx * dx + dz * dz < (w.radius + radius) ** 2
+      return Math.abs(dx) < w.width / 2 + radius && Math.abs(dz) < w.depth / 2 + radius
+    })
     if (!blocked(pos.x + dx, pos.z)) pos.x += dx
     if (!blocked(pos.x, pos.z + dz)) pos.z += dz
+    pos.y = eye + floorHeight(pos.x, pos.z)
+    if (this.ended) return
+    if (this.paid) {
+      if (pos.x > -6.3 && pos.x < -1.7 && pos.z > 19.4 && pos.z < 20.5) {
+        this.paid = false
+        if (this.phase === 'first') {
+          this.phase = 'loop'
+          this.hasTicket = true
+          this.checkpoint = checkpoints[0]
+          this.reset()
+        } else {
+          this.phase = 'left'
+        }
+        this.updateGates()
+      }
+      return
+    }
+    const landing = checkpoints.find(p => this.near(p.x, p.z, p.reach))
+    if (landing) this.checkpoint = landing
   }
 
-  canTake() {
+  private canTake() {
     if (this.hasTicket) return false
     this.camera.updateMatrixWorld()
     this.ray.setFromCamera(center, this.camera)
     return this.tickets.some(ticket => {
       const p = ticket.position
-      if (p.y > 0.5 && this.camera.position.z < p.z) return false
+      if (p.y > 0.5 && this.camera.position.z > p.z) return false
       const hit = this.ray.ray.intersectSphere(new T.Sphere(p, 0.2), new T.Vector3())
       return hit && this.camera.position.distanceTo(p) <= this.ray.far
     })
   }
 
-  take() {
-    if (!this.canTake()) return
+  private take() {
     this.hasTicket = true
     for (const ticket of this.tickets) ticket.visible = false
   }

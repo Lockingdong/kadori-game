@@ -1,7 +1,8 @@
+import { createGates } from './gates'
 import { bindSettings } from './settings'
 import { bindTouch } from './touch'
 import { createEntrance } from './entrance'
-import { Player } from './player'
+import { Player, actionKeys } from './player'
 import { ParkSound } from './sound'
 import * as THREE from 'three'
 import { version } from '../package.json'
@@ -32,19 +33,21 @@ function start() {
     return
   }
   const renderer = new THREE.WebGLRenderer({ canvas, context })
-  const scene = createPark()
+  const { scene, enterPark } = createPark()
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 150)
 
   const entrance = createEntrance()
   entrance.group.visible = false
   scene.add(entrance.group)
-  const player = new Player(camera, entrance.walls, entrance.tickets)
+  const player = new Player(camera, entrance.walls, entrance.tickets, createGates(entrance.group, entrance.walls))
   const hud = document.querySelector<HTMLElement>('#hud')!
   const objective = document.querySelector('#objective')!
   const touch = matchMedia('(pointer: coarse)').matches
   document.body.classList.toggle('touch', touch)
-  document.querySelector<HTMLElement>('#stick')!.hidden = !touch
+  const stick = document.querySelector<HTMLElement>('#stick')!
+  stick.hidden = !touch
   if (touch) objective.textContent = '瞄準地上或窗口的票'
+  const ticketHint = objective.textContent
   const action = document.querySelector<HTMLElement>(touch ? '#take' : '#action')!
   const reset = document.querySelector<HTMLButtonElement>('#reset')!
   let animation = 0
@@ -52,7 +55,16 @@ function start() {
   let previous = 0
 
   function renderView() {
-    action.hidden = !player.canTake()
+    const verb = player.action
+    const key = verb ? actionKeys[verb].replace('Key', '') : ''
+    action.hidden = !verb
+    const prompt = key === 'E' ? verb : '測試' + verb
+    const text = touch ? prompt : key + '　' + prompt
+    if (action.textContent !== text) action.textContent = text
+    const message = player.message || ticketHint
+    if (objective.textContent !== message) objective.textContent = message
+    book.hidden = player.ended
+    if (touch) stick.hidden = player.seated
     hud.classList.toggle('active', !action.hidden)
     renderer.render(scene, camera)
     dirty = false
@@ -78,9 +90,8 @@ function start() {
   }
 
   let state: 'title' | 'locking' | 'playing' | 'paused' | 'reading' | 'failed' = 'title'
-  function takeTicket() {
-    player.take()
-    if (player.hasTicket) objective.textContent = '已取得門票　× 1'
+  function interact(code?: string) {
+    player.interact(code)
     renderView()
   }
 
@@ -91,7 +102,7 @@ function start() {
       player.look(dx * scale, dy * scale)
       dirty = true
     },
-    take: takeTicket,
+    take: () => interact(),
     pause: () => pause('觸控已中斷。'),
   }) : undefined
   const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!
@@ -120,7 +131,7 @@ function start() {
     const portrait = touch && innerHeight > innerWidth
     notice.textContent = portrait ? '請將手機轉至橫向，再點「繼續」。' : reason
     resume.disabled = portrait
-    reset.disabled = portrait || !entrance.group.visible
+    reset.disabled = portrait || !entrance.group.visible || player.ended
   }
 
   function pause(reason = '') {
@@ -144,6 +155,10 @@ function start() {
 
   function showPage(reverse: boolean) {
     empty.hidden = player.hasTicket
+    if (!player.hasTicket) {
+      empty.querySelector('h2')!.textContent = player.ticketDeposited ? '門票已投入' : '找到門票'
+      empty.querySelector('p')!.textContent = player.ticketDeposited ? '請穿過出口鐵門。' : '低頭看看腳邊，或到售票窗口拿一張門票。'
+    }
     flip.hidden = !player.hasTicket
     front.hidden = !player.hasTicket || reverse
     back.hidden = !player.hasTicket || !reverse
@@ -190,6 +205,8 @@ function start() {
     state = 'playing'
     if (entering) {
       entrance.group.visible = true
+      enterPark()
+      camera.far = 250
       camera.fov = 70
       camera.updateProjectionMatrix()
       player.reset()
@@ -259,20 +276,25 @@ function start() {
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') return pause()
     if (state !== 'playing' || document.pointerLockElement !== canvas) return
-    if (event.code === 'Tab') {
+    if (event.code === 'F6' || event.code === 'F7') {
+      event.preventDefault()
+      if (!event.repeat) interact(event.code)
+      return
+    }
+    if (event.code === 'Tab' && !player.ended) {
       event.preventDefault()
       if (!event.repeat) openBook()
       return
     }
     if (event.repeat) return
     player.key(event.code, true)
-    if (event.code === 'KeyE') takeTicket()
+    if (event.code === 'KeyE') interact(event.code)
   })
   document.addEventListener('keyup', event => player.key(event.code, false))
   reset.onclick = () => {
     player.reset()
     draw()
-    updateMenu('已回到安全點。')
+    updateMenu(`已回到${player.checkpoint.name}。`)
     resume.focus()
   }
   window.addEventListener('blur', () => pause())
@@ -289,7 +311,7 @@ function start() {
   enter.onclick = resume.onclick = begin
   draw()
   enter.hidden = false
-  status.textContent = 'B04 / v' + version + ' · WebGL 2'
+  status.textContent = 'C01 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>
