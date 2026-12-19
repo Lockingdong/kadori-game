@@ -57,8 +57,47 @@ function welcomeWall({ solid, box, panel }: Greybox) {
   })
 }
 
+// One low wall runs through the east gate post. The child waits on the park
+// side, the family on the street side. The gate and fence keep them apart.
+export const exitSeat = { x: -1.65, z: 16.2 }
+function exitWall({ box, solid }: Greybox) {
+  const { x, z: inside } = exitSeat
+  const outside = 22.15
+  for (const [z, length] of [[inside, 2.4], [outside, 3.2]]) {
+    solid(x, z, 0.6, length, 0.42, red)
+    box(x, 0.46, z, 0.68, 0.08, length + 0.06, stone)
+  }
+  // Tall bars behind the street side, so the wall is no way around the gate.
+  for (let z = 20.6; z < 23.8; z += 0.23) box(-1.25, 1.4, z, 0.05, 1.5, 0.05, iron)
+  box(-1.25, 2.15, 22.15, 0.09, 0.09, 3.3, iron)
+
+  // Fallen leaves cover the street side, except where somebody has been sitting.
+  let seed = 41
+  function random() {
+    seed = (seed * 16807) % 2147483647
+    return seed / 2147483647
+  }
+  const seat = outside, gap = 0.45
+  box(x, 0.503, seat, 0.68, 0.01, gap * 2, 0xb9ab9c)
+  function leaf(lx: number, y: number, lz: number) {
+    const size = 0.1 + 0.09 * random()
+    const part = box(lx, y, lz, size, 0.012, size * 0.65, [0x9a5a2c, 0x7a4424, 0xb07a35, 0x5f3b26][Math.floor(random() * 4)])
+    part.rotation.set(0.5 * random() - 0.25, 6.28 * random(), 0.5 * random() - 0.25)
+  }
+  for (let i = 0; i < 620; i++) {
+    const lz = outside + 3.2 * (random() - 0.5)
+    const lx = x + 0.66 * (random() - 0.5)
+    if (Math.abs(lz - seat) > gap) leaf(lx, 0.51 + 0.13 * random(), lz)
+  }
+  for (let i = 0; i < 340; i++) {
+    const lz = outside + 3.4 * (random() - 0.5)
+    const lx = x - 0.32 - 0.9 * random() ** 2
+    if (Math.abs(lz - seat) > gap) leaf(lx, 0.02 + 0.05 * random(), lz)
+  }
+}
+
 function ticketPlaza(layout: Greybox) {
-  const { box, solid, walls, label, awning } = layout
+  const { box, solid, label, awning } = layout
   // The tall west wing and three covered bays share the front of the park.
   solid(-25, 15, 10, 8, 15, red)
   solid(-35, 14, 10, 7, 6, red)
@@ -100,16 +139,12 @@ function ticketPlaza(layout: Greybox) {
   solid(-6, 16.2, 0.72, 0.72, 1.08, teal)
   label('回收票箱', -6, 0.65, 15.82, Math.PI, 0.7)
   box(-6, 0.93, 15.82, 0.48, 0.07, 0.03, iron)
+  exitWall(layout)
   solid(-1.25, 28.5, 0.2, 19, 0.65, stone)
   for (let z = 20; z <= 38; z++) box(-1.25, 1, z, 0.08, 1, 0.08, iron)
   box(-1.25, 1.46, 29, 0.09, 0.09, 18, iron)
   box(-16.5, -0.042, 30, 30, 0.08, 8, 0x555458)
   for (let x = -30; x < -2; x += 4) box(x, 0.002, 30, 2.4, 0.008, 0.11, ivory)
-  // Park-side bench faces northwest between the arch and wheel.
-  walls.push({ x: 3, z: 23.5, width: 2.6, depth: 2.2 })
-  for (const side of [-1, 1]) box(3 + side * 0.9, 0.21, 23.5 - side * 0.7, 0.12, 0.42, 0.62, iron).rotation.y = 0.66
-  box(3, 0.4, 23.5, 3, 0.12, 0.68, gold).rotation.y = 0.66
-  for (const y of [0.62, 0.86]) box(3.2, y, 23.75, 3, 0.2, 0.1, gold).rotation.y = 0.66
 
   solid(-11.3, 5.6, 3.4, 3.2, 2.65, teal)
   box(-13.02, 1.34, 5.6, 0.06, 2.4, 2.7, iron)

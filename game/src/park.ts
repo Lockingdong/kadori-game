@@ -1,17 +1,17 @@
 import * as T from 'three'
-import { buildCoaster, nearTrack } from './coaster'
+import { buildCoaster, climbEnd, climbZ, nearTrack } from './coaster'
 import { gold, iron, ivory, red, teal, type Greybox } from './greybox'
 
 // Height of the hillside behind the fence. The wheel stands on the western
-// shoulder. The raceway lies on an even slope facing the platform, and the
-// low eastern saddle behind it keeps the setting sun in view.
+// shoulder. The raceway lies on a low, even slope, so the top of the climb
+// looks down on it, and the saddle behind it keeps the setting sun in view.
 function hill(x: number, z: number) {
   const back = -78 - z
   if (back <= 0) return 0
   const { smoothstep } = T.MathUtils
   const west = 17 * smoothstep(back, 0, 36) + 0.1 * Math.max(0, back - 36) + 1.6 * Math.sin(x * 0.09) * smoothstep(back, 30, 70)
-  const east = Math.min(19, 8 * smoothstep(back, 0, 12) + 0.24 * Math.max(0, back - 12))
-  return T.MathUtils.lerp(west, east, smoothstep(x, 30, 72))
+  const east = Math.min(14, 2 * smoothstep(back, 0, 12) + 0.2 * Math.max(0, back - 12))
+  return T.MathUtils.lerp(west, east, smoothstep(x, 34, 62))
 }
 
 function createSky() {
@@ -53,6 +53,10 @@ function createSky() {
   sky.renderOrder = 1
   return sky
 }
+
+// Facing north from the broken end, the wheel fills the left half of the view
+// and the raceway the right. Moving either one changes the second comparison.
+const wheelAt = { x: 22, z: -128 }
 
 export function createPark() {
   const scene = new T.Scene()
@@ -112,34 +116,43 @@ export function createPark() {
   backdrop.add(base)
   function enterPark() {
     backdrop.visible = false
-    wheel.position.set(-4, hill(-4, -112) - 0.5, -112)
-    wheel.scale.setScalar(2.65)
-    wheel.rotation.y = 0.72
+    wheel.position.set(wheelAt.x, hill(wheelAt.x, wheelAt.z) - 0.5, wheelAt.z)
+    wheel.scale.setScalar(2.4)
+    wheel.rotation.y = 0.35
     scene.fog = new T.FogExp2(0x938288, 0.0036)
   }
   return { scene, enterPark }
 }
 
-const track = { x: 112, z: -114, w: 40, d: 27 }
+const track = { x: 82, z: -124, w: 26, d: 18 }
 function onTrack(x: number, z: number) {
   return ((x - track.x) / track.w) ** 2 + ((z - track.z) / track.d) ** 2 < 1
 }
 
+// The wedge between the top of the climb and the raceway stays clear of trees.
+function blocksTrack(x: number, z: number) {
+  const ahead = climbZ - z, across = x - climbEnd
+  return z > track.z - track.d && across > 0.02 * ahead && across < 1.15 * ahead
+}
+
 function raceway({ group, box }: Greybox) {
   const circuit = new T.CatmullRomCurve3([
-    [78, -110], [90, -130], [118, -136], [142, -126], [146, -108], [134, -94],
-    [132, -118], [118, -124], [100, -118], [116, -112], [118, -100], [100, -98],
-    [106, -106], [92, -112], [88, -98],
-  ].map(([x, z]) => new T.Vector3(x, 0, z)), true)
+    [-21, 2.5], [-13.6, -9.9], [3.7, -13.6], [18.6, -7.4], [21.1, 3.7], [13.6, 12.4],
+    [12.4, -2.5], [3.7, -6.2], [-7.4, -2.5], [2.5, 1.2], [3.7, 8.7], [-7.4, 9.9],
+    [-3.7, 5], [-12.4, 1.2], [-14.9, 9.9],
+  ].map(([x, z]) => new T.Vector3(track.x + x, 0, track.z + z)), true)
   // Drape a flattened tube over the slope.
-  const road = new T.TubeGeometry(circuit, 192, 2.4, 8, true)
+  const road = new T.TubeGeometry(circuit, 192, 1.9, 8, true)
   const at = road.attributes.position
   for (let i = 0; i < at.count; i++) {
     at.setY(i, at.getY(i) * 0.06 + hill(at.getX(i), at.getZ(i)) + 0.15)
   }
   road.computeVertexNormals()
   group.add(new T.Mesh(road, new T.MeshLambertMaterial({ color: 0x888380 })))
-  for (let i = 0; i < 14; i++) box(88 + i * 1.2, hill(96, -92) + 0.4, -92, 1.1, 0.7, 0.75, i % 2 ? ivory : red)
+  for (let i = 0; i < 14; i++) {
+    const x = track.x - 10 + i * 1.2, z = track.z + 14
+    box(x, hill(x, z) + 0.4, z, 1.1, 0.7, 0.75, i % 2 ? ivory : red)
+  }
 }
 
 function slope({ group }: Greybox) {
@@ -180,7 +193,7 @@ export function buildHillside(layout: Greybox) {
       const r = 2 + 3.4 * random(), h = (0.4 + 0.6 * random()) * height
       const tx = x + random() * width, tz = z + random() * depth
       if (nearTrack(tx, tz, r + 2)) continue
-      if (onTrack(tx, tz) || Math.hypot(tx + 4, tz + 106) < 9) continue
+      if (onTrack(tx, tz) || (tz < -97 && blocksTrack(tx, tz)) || Math.hypot(tx - wheelAt.x, tz - wheelAt.z) < 10) continue
       foliage(tx, hill(tx, tz) + h * 0.34, tz, r, h * 0.7,
         [0x364d41, 0x293f38, 0x47573c, 0x3c5345][i % 4])
     }
@@ -198,4 +211,15 @@ export function buildHillside(layout: Greybox) {
   grove(-66, -82, 22, 122, 150, 16)
   grove(118, -62, 22, 102, 130, 14)
   grove(-44, 44, 170, 12, 170, 8)
+  // Tall trees behind the station leave only the top of the wheel in sight from
+  // the path, the platform and the foot of the climb. They stop short of the
+  // view from the top, so the wheel comes clear on the way up.
+  for (let x = -8; x <= 37; x += 2.2) {
+    const z = -84 - 4 * random(), ground = hill(x, z)
+    const top = (x < 18 ? 18.5 : 15) + 1.5 * random()
+    box(x, (ground + top) / 2, z, 0.35, top - ground, 0.35, 0x40372f)
+    for (const [drop, r] of [[5.8, 2.9], [2.6, 2.3]]) {
+      foliage(x + random() - 0.5, top - drop, z + random() - 0.5, r, drop, random() < 0.5 ? 0x293f38 : 0x364d41)
+    }
+  }
 }

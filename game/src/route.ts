@@ -10,7 +10,7 @@ export const checkpoints = [
   { name: '售票亭', x: -15, z: 16, yaw: 0, pitch: -0.23, reach: 2.8 },
   { name: '排隊線', x: -15, z: 10, yaw: 0, pitch: 0, reach: 2.35 },
   { name: '旋轉木馬', x: 19, z: -5, yaw: -0.4, pitch: 0.1, reach: 5.5 },
-  { name: '出口與長椅', x: -4, z: 14, yaw: Math.PI, pitch: -0.06, reach: 4.4 },
+  { name: '出口', x: -4, z: 14, yaw: Math.PI, pitch: -0.06, reach: 4.4 },
   { name: '月台', x: 28.5, z: -65, yaw: -1.05, pitch: 0, reach: 4 },
   { name: '鬼屋', x: 52, z: 34, yaw: 0, pitch: 0.16, reach: 6.5 },
   { name: '布幕前', x: 63.4, z: 18, yaw: -0.9, pitch: 0.08, reach: 2 },
@@ -247,7 +247,7 @@ function paths({ path, sign, solid, walls, foliage }: Greybox) {
   path(4, [72, 13], [82, 16], [92, 15])
 
   // Low planted islands frame the paths and break direct cross-park views,
-  // while keeping the office-window-to-entrance and bench-to-wheel corridors clear.
+  // while keeping the office-window-to-entrance and exit-to-wheel corridors clear.
   for (const [x, z, r] of [
     [-1, 2, 7.2], [2, -32, 5.5], [16, -35, 5.2], [30, 5, 4.8], [52, 4, 4.2],
     [65, -26, 4.5], [80, -28, 6.5], [98, -28, 5.5], [84, 20, 4], [16, 29.5, 3],

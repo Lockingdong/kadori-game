@@ -19,7 +19,8 @@ export function createGates(group: T.Group, walls: Wall[]) {
     }
     for (let dx = 0.1; dx < span; dx += 0.23) bar(dx - span / 2, height / 2, 0.06, height)
     bar(0, height - 0.1, span, 0.1)
-    bar(0, 0.85, span, 0.18, stripe)
+    // Low enough on the tall gates to see the wall outside over it.
+    bar(0, height > 2 ? 0.3 : 0.85, span, 0.18, stripe)
     return (locked: boolean) => {
       bars.visible = locked
       const index = walls.indexOf(wall)

@@ -1,5 +1,6 @@
 import type { createGates } from './gates'
 import { climbEnd, onClimb } from './coaster'
+import { exitSeat } from './entrance'
 import { checkpoints, floorHeight } from './route'
 import * as T from 'three'
 import type { Wall } from './greybox'
@@ -52,14 +53,22 @@ export class Player {
 
   private get atTop() { return this.climbing && this.camera.position.x > climbEnd - 2.5 }
 
+  // Radians off north, positive to the left.
+  private get bearing() { return Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw)) }
+  private get level() { return Math.abs(this.pitch) < 0.32 }
+  // The wheel and the raceway share the view only when facing north. Going back
+  // needs a turn west, so a double tap on the comparison cannot trigger it.
+  private get facingView() { return Math.abs(this.bearing) < Math.PI / 12 }
+  private get facingDown() { return Math.abs(this.bearing - Math.PI / 2) < Math.PI / 4 }
+
   get action(): keyof typeof actionKeys | '' {
     if (this.ended) return ''
     if (!this.paid && this.canTake()) return '拿票'
-    if (this.canPay() && this.hasTicket && this.near(-6, 16.2, 2.2)) return '投入門票'
-    if (this.phase === 'truth' && !this.paid && this.near(3, 23.5, 2.8)) return '坐下'
-    if (this.phase === 'loop' && this.atTop) return '高處比對'
+    if (this.canPay() && this.hasTicket && this.near(-6, 16.2, 1.5)) return '投入門票'
+    if (this.phase === 'truth' && !this.paid && this.near(exitSeat.x, exitSeat.z, 1.5)) return '坐下'
+    if (this.phase === 'loop' && this.atTop) return this.facingView && this.level ? '高處比對' : ''
     if (this.phase === 'house' && this.near(25.5, 20.5, 2.8)) return '揭露真相'
-    if (this.atTop) return '返回月台'
+    if (this.atTop && this.facingDown) return '返回月台'
     return ''
   }
 
@@ -72,13 +81,17 @@ export class Player {
     if (this.near(20, 23.5, 2.5) && this.phase !== 'truth') return '側門鎖著。'
     if (!this.canPay() && this.near(-5, 16, 4))
       return this.phase === 'loop' ? '投入口關著。請前往月台。' : '投入口關著。請前往鬼屋。'
-    if (this.phase === 'loop' && this.atTop) return '左側摩天輪，右側賽車場。'
+    if (this.phase === 'loop' && this.atTop) {
+      if (!this.facingView) return `往${this.bearing < 0 ? '左' : '右'}看，找摩天輪和賽車場。`
+      return this.level ? '左側摩天輪，右側賽車場。' : '視線放平，找摩天輪和賽車場。'
+    }
     if (this.phase === 'loop' && this.climbing) return '沿鋼網往上走。'
     if (this.phase === 'loop' && this.near(28.5, -65, 7)) return '從紅色車頭旁踏上鋼網。'
+    if (this.phase === 'house' && this.atTop) return '回頭下坡，或直接返回月台。'
     if (this.phase === 'house' && this.climbing) return '回頭下坡，再走紅扶手階梯去鬼屋。'
     if (this.phase === 'loop') return '門票回到手中，前往月台。'
     if (this.phase === 'house') return '鬼屋已開放，經員工通道前往辦公室。'
-    if (this.phase === 'truth') return '側門已開，回出口投票或到長椅坐下。'
+    if (this.phase === 'truth') return '側門已開，回出口投票，或到門柱旁的矮牆坐下。'
     if (!this.hasTicket) return this.near(-4, 16.5, 4) ? '需要門票，請回園內售票亭取票。' : ''
     return '已取得門票　× 1　沿木馬旁的步道前往出口。'
   }
@@ -99,10 +112,11 @@ export class Player {
     } else if (action === '坐下') {
       this.phase = 'seated'
       this.stop()
-      this.camera.position.set(2.6, 0.92, 23.8)
-      this.yaw = 0.46
-      this.pitch = 0.1
-      this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
+      // On the park end of the wall, back to the gate and feet off the ground.
+      this.camera.position.set(exitSeat.x, 1.08, exitSeat.z - 0.9)
+      this.yaw = 0
+      this.pitch = 0.08
+      this.look(0, 0)
     }
     this.updateGates()
   }
@@ -153,8 +167,9 @@ export class Player {
   }
 
   look(dx: number, dy: number) {
-    if (this.seated) return
     this.yaw -= dx
+    // Far enough over the left shoulder to see the gate and awnings.
+    if (this.seated) this.yaw = T.MathUtils.clamp(this.yaw, -1.05, 2.1)
     this.pitch = T.MathUtils.clamp(this.pitch - dy, -1.55, 1.45)
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
   }
