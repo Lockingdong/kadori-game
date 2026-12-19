@@ -1,0 +1,33 @@
+# OS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+Thumbs.db
+Desktop.ini
+
+# Dependencies & Build
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Editors & IDEs
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.sw?
+*.swo
+*.tmp
