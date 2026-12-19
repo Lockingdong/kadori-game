@@ -65,6 +65,7 @@ function start() {
     if (objective.textContent !== message) objective.textContent = message
     book.hidden = player.ended
     if (touch) stick.hidden = player.seated
+    stick.classList.toggle('fast', player.running)
     hud.classList.toggle('active', !action.hidden)
     renderer.render(scene, camera)
     dirty = false
@@ -311,7 +312,7 @@ function start() {
   enter.onclick = resume.onclick = begin
   draw()
   enter.hidden = false
-  status.textContent = 'C01 / v' + version + ' · WebGL 2'
+  status.textContent = 'C02 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>

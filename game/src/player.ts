@@ -1,4 +1,5 @@
 import type { createGates } from './gates'
+import { climbEnd, onClimb } from './coaster'
 import { checkpoints, floorHeight } from './route'
 import * as T from 'three'
 import type { Wall } from './greybox'
@@ -9,7 +10,7 @@ const center = new T.Vector2()
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'])
 
 export const actionKeys = {
-  拿票: 'KeyE', 投入門票: 'KeyE', 坐下: 'KeyE', 高處比對: 'F6', 揭露真相: 'F7',
+  拿票: 'KeyE', 投入門票: 'KeyE', 坐下: 'KeyE', 返回月台: 'KeyE', 高處比對: 'F6', 揭露真相: 'F7',
 } as const
 
 export class Player {
@@ -44,13 +45,21 @@ export class Player {
     return Math.hypot(p.x - x, p.z - z) <= reach
   }
 
+  private get climbing() {
+    const p = this.camera.position
+    return onClimb(p.x, p.z)
+  }
+
+  private get atTop() { return this.climbing && this.camera.position.x > climbEnd - 2.5 }
+
   get action(): keyof typeof actionKeys | '' {
     if (this.ended) return ''
     if (!this.paid && this.canTake()) return '拿票'
     if (this.canPay() && this.hasTicket && this.near(-6, 16.2, 2.2)) return '投入門票'
     if (this.phase === 'truth' && !this.paid && this.near(3, 23.5, 2.8)) return '坐下'
-    if (this.phase === 'loop' && this.near(28.5, -65, 4)) return '高處比對'
+    if (this.phase === 'loop' && this.atTop) return '高處比對'
     if (this.phase === 'house' && this.near(25.5, 20.5, 2.8)) return '揭露真相'
+    if (this.atTop) return '返回月台'
     return ''
   }
 
@@ -63,6 +72,10 @@ export class Player {
     if (this.near(20, 23.5, 2.5) && this.phase !== 'truth') return '側門鎖著。'
     if (!this.canPay() && this.near(-5, 16, 4))
       return this.phase === 'loop' ? '投入口關著。請前往月台。' : '投入口關著。請前往鬼屋。'
+    if (this.phase === 'loop' && this.atTop) return '左側摩天輪，右側賽車場。'
+    if (this.phase === 'loop' && this.climbing) return '沿鋼網往上走。'
+    if (this.phase === 'loop' && this.near(28.5, -65, 7)) return '從紅色車頭旁踏上鋼網。'
+    if (this.phase === 'house' && this.climbing) return '回頭下坡，再走紅扶手階梯去鬼屋。'
     if (this.phase === 'loop') return '門票回到手中，前往月台。'
     if (this.phase === 'house') return '鬼屋已開放，經員工通道前往辦公室。'
     if (this.phase === 'truth') return '側門已開，回出口投票或到長椅坐下。'
@@ -77,6 +90,7 @@ export class Player {
     if (!action || (code && code !== actionKeys[action])) return
     if (action === '高處比對') this.phase = 'house'
     else if (action === '揭露真相') this.phase = 'truth'
+    else if (action === '返回月台') this.place(checkpoints[4])
     else if (action === '拿票') this.take()
     else if (action === '投入門票') {
       this.hasTicket = false
@@ -104,12 +118,14 @@ export class Player {
   }
 
   reset() {
-    if (this.ended) return
+    if (!this.ended) this.place(this.checkpoint)
+  }
+
+  private place({ x, z, yaw, pitch }: typeof this.checkpoint) {
     this.stop()
-    const { x, z, yaw } = this.checkpoint
     this.camera.position.set(x, eye + floorHeight(x, z), z)
     this.yaw = yaw
-    this.pitch = this.checkpoint.pitch
+    this.pitch = pitch
     this.look(0, 0)
   }
 
@@ -123,7 +139,11 @@ export class Player {
     const radius = this.stick.length()
     if (radius < 0.16) this.stick.set(0, 0)
     this.fast = radius >= 0.85
-    return this.fast
+  }
+
+  // Only walking is allowed from the first step on the mesh back to the platform.
+  get running() {
+    return !this.climbing && (this.fast || this.held.has('ShiftLeft') || this.held.has('ShiftRight'))
   }
 
   key(code: string, down: boolean) {
@@ -146,7 +166,7 @@ export class Player {
     const right = down('KeyD') - down('KeyA') + this.stick.x
     const length = Math.hypot(forward, right)
     if (!length) return false
-    const speed = this.fast || down('ShiftLeft') || down('ShiftRight') ? 2.7 : 1.6
+    const speed = this.running ? 2.7 : 1.6
     this.move(forward / length, right / length, speed * Math.min(dt, 0.05))
     return true
   }

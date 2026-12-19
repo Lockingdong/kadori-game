@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { climbHeight, climbZ, deck, onClimb } from './coaster'
 import { blue, gold, green, iron, ivory, paving, red, stone, teal, type Greybox } from './greybox'
 
 // park-overview.png viewed from the south. +x is right, -z runs uphill.
@@ -17,11 +18,12 @@ export const checkpoints = [
   { name: '回程入口', x: 12, z: 23.5, yaw: 1.9, pitch: 0, reach: 2.6 },
 ]
 
-// The only changes in playable elevation are the public ramp west of
-// the platform and the red-railed stairs on its south edge.
-const deck = 5.5, rampStart = -4, deckWest = 22, deckSouth = -62, foot = -42
+// Playable elevation changes on the public ramp west of the platform, the
+// red-railed stairs on its south edge and the mesh climb to the east.
+const rampStart = -4, deckWest = 22, deckSouth = -62, foot = -42
 export function floorHeight(x: number, z: number) {
   if (x >= deckWest && x <= 34 && z >= -72 && z <= deckSouth) return deck
+  if (onClimb(x, z)) return climbHeight(x)
   if (x >= rampStart && x < deckWest && z >= -67 && z <= -63)
     return deck * (x - rampStart) / (deckWest - rampStart)
   if (x >= 26 && x <= 31 && z > deckSouth && z <= foot)
@@ -47,13 +49,15 @@ function station({ box, solid, label, sign, walls }: Greybox) {
   solid(28, -72, 12, 0.2, deck + 1, iron)
   solid(22, -69.5, 0.2, 5, deck + 1, iron)
   solid(22, -62.5, 0.2, 1, deck + 1, iron)
-  solid(34, -67, 0.2, 10, deck + 1, iron)
+  // The east side opens onto the climb in front of the train.
+  solid(34, climbZ - 1.9, 0.2, 2.2, deck + 1, iron)
+  solid(34, climbZ + 3.9, 0.2, 6.2, deck + 1, iron)
   solid(24, deckSouth, 4, 0.2, deck + 1, iron)
   solid(32.5, deckSouth, 3, 0.2, deck + 1, iron)
   // Red train and the station's striped shelter, just below the hillside.
   for (const x of [23, 33]) for (const z of [-71, -62.2]) solid(x, z, 0.22, 0.22, deck + 4.2, teal)
   for (let i = 0; i < 14; i++) box(20.85 + i * 1.1, deck + 4.25, -67, 1.1, 0.25, 11, i % 3 ? teal : red)
-  for (const x of [24.5, 28, 31.5]) {
+  for (const x of [23.9, 27.25, 30.6]) {
     solid(x, -69, 3.25, 2.5, deck + 1.05, red)
     box(x - 1, deck + 1.32, -69, 0.45, 0.65, 2.2, iron)
     box(x, deck + 0.79, -67.72, 3.25, 0.13, 0.06, gold)
@@ -266,8 +270,12 @@ function paths({ path, sign, solid, walls, foliage }: Greybox) {
   solid(112, -1, 0.25, 78, 1, iron)
   solid(-24, -40, 24, 0.25, 1, iron)
   solid(75, -40, 74, 0.25, 1, iron)
-  for (const x of [-12, 38]) solid(x, -57, 0.25, 34, 1, iron)
-  solid(13, -74, 50, 0.25, 1, iron)
+  solid(-12, -57, 0.25, 34, 1, iron)
+  // Meet both platform corners, so nobody walks under the climb.
+  solid(38, -51, 0.25, 22, 1, iron)
+  solid(36, -62, 4, 0.25, 1, iron)
+  solid(34, -73, 0.25, 2, 1, iron)
+  solid(11, -74, 46, 0.25, 1, iron)
 }
 
 export function buildRoute(layout: Greybox) {

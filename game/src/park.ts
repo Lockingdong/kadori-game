@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { buildCoaster, nearTrack } from './coaster'
 import { gold, iron, ivory, red, teal, type Greybox } from './greybox'
 
 // Height of the hillside behind the fence. The wheel stands on the western
@@ -119,55 +120,6 @@ export function createPark() {
   return { scene, enterPark }
 }
 
-function coaster({ group, box }: Greybox) {
-  const steel = new T.MeshLambertMaterial({ color: 0xab5436 })
-  const yellow = new T.MeshLambertMaterial({ color: 0xd9a032 })
-  const frame = 0x39556a
-  const z = -69, loopX = 84, loopRadius = 8
-  // One shuttle line: west tower, station, loop, then a steep spike that stops
-  // in mid-air. The level run east of the station is kept clear for C02.
-  const line = new T.CatmullRomCurve3([
-    [-58, 24], [-50, 24], [-40, 21], [-22, 11.5], [-6, 6.4], [8, 5.5], [24, 5.5], [40, 5.5], [54, 5],
-    [70, 3.2], [84, 2.8], [98, 3.2], [108, 5.5], [116, 11], [123, 20], [128.5, 31], [132, 42],
-  ].map(([x, y]) => new T.Vector3(x, y, z)), false, 'centripetal')
-  for (const dz of [-0.85, 0.85]) {
-    const track = new T.Mesh(new T.TubeGeometry(line, 200, 0.2, 6), steel)
-    track.position.z = dz
-    const loop = new T.Mesh(new T.TorusGeometry(loopRadius, 0.26, 6, 64), yellow)
-    loop.position.set(loopX, 2.8 + loopRadius, z + dz)
-    group.add(track, loop)
-  }
-  const points = line.getSpacedPoints(170)
-  for (const [i, p] of points.entries()) {
-    box(p.x, p.y, z, 0.12, 0.12, 1.95, iron)
-    if (i % 3 || (p.x > -12.5 && p.x < 38.5)) continue
-    for (const dz of [-0.85, 0.85]) {
-      box(p.x, p.y / 2, z + dz, 0.24, p.y, 0.24, frame)
-      // Lean each brace toward the higher side so it never clears the rail.
-      if (p.x > 122) continue
-      box(p.x, p.y / 2, z + dz, 0.14, p.y, 0.14, frame).rotation.z = p.x < loopX ? 0.23 : -0.12
-    }
-  }
-  // Inside the fence, portals straddle the route: one leg behind the north
-  // fence, the other on the ramp parapet. Neither adds a collision.
-  for (const x of [-2, 4, 10, 16, 21]) {
-    const { y } = points.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a)
-    for (const leg of [-74.4, -67]) box(x, y / 2, leg, 0.24, y, 0.24, frame)
-    box(x, y - 0.3, -70.7, 0.22, 0.26, 7.6, frame)
-  }
-  // Lattice tower under the spike.
-  for (let y = 4; y < 40; y += 4) {
-    const { x } = points.find(p => p.x > 108 && p.y > y)!
-    for (const dz of [-0.85, 0.85]) box((x + 132) / 2, y, z + dz, 132 - x, 0.14, 0.14, frame)
-    box(132, y, z, 0.14, 0.14, 1.8, frame)
-  }
-  for (let i = 0; i < 28; i++) {
-    const angle = i * Math.PI / 14
-    box(loopX + loopRadius * Math.cos(angle), 2.8 + loopRadius + loopRadius * Math.sin(angle), z,
-      0.14, 0.14, 2, iron)
-  }
-}
-
 const track = { x: 112, z: -114, w: 40, d: 27 }
 function onTrack(x: number, z: number) {
   return ((x - track.x) / track.w) ** 2 + ((z - track.z) / track.d) ** 2 < 1
@@ -203,7 +155,7 @@ function slope({ group }: Greybox) {
 // the station and their collision surfaces live together in route.ts.
 export function buildHillside(layout: Greybox) {
   const { box, cylinder, foliage } = layout
-  coaster(layout)
+  buildCoaster(layout)
   slope(layout)
   raceway(layout)
   // West pavilion below the wheel.
@@ -227,6 +179,7 @@ export function buildHillside(layout: Greybox) {
     for (let i = 0; i < count; i++) {
       const r = 2 + 3.4 * random(), h = (0.4 + 0.6 * random()) * height
       const tx = x + random() * width, tz = z + random() * depth
+      if (nearTrack(tx, tz, r + 2)) continue
       if (onTrack(tx, tz) || Math.hypot(tx + 4, tz + 106) < 9) continue
       foliage(tx, hill(tx, tz) + h * 0.34, tz, r, h * 0.7,
         [0x364d41, 0x293f38, 0x47573c, 0x3c5345][i % 4])

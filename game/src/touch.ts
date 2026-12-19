@@ -51,7 +51,7 @@ export function bindTouch(canvas: HTMLCanvasElement, player: Player, controls: {
       const length = Math.hypot(dx, dy)
       const scale = Math.min(1, radius / (length || 1))
       knob.style.transform = `translate(${dx * scale}px, ${dy * scale}px)`
-      stick.classList.toggle('fast', player.setStick(dx / radius, -dy / radius))
+      player.setStick(dx / radius, -dy / radius)
     } else if (view?.id === event.pointerId) {
       controls.look(event.clientX - view.x, event.clientY - view.y)
       view.x = event.clientX
