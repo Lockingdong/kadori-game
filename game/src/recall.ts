@@ -12,6 +12,7 @@ export class Recall {
     return this.elapsed < hold ? Math.min(1, this.elapsed / rise) : (end - this.elapsed) / (end - hold)
   }
   start() { this.elapsed = 0 }
+  stop() { this.elapsed = Infinity }
   step(seconds: number) { this.elapsed += seconds }
 }
 

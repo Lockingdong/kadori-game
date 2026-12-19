@@ -44,6 +44,8 @@ export class Player {
   // Called once the drawing on the ticket has been matched.
   aligned: () => void = () => {}
   raised = false
+  // Set only in test mode, where running also works on the climb.
+  testSpeed = 0
   private glide?: { x: number; z: number; yaw: number; pitch: number; time: number }
   private ending: '' | 'leaving' | 'left' | 'seated' = ''
 
@@ -206,7 +208,7 @@ export class Player {
     if (!this.ended) this.place(this.checkpoint)
   }
 
-  private place({ x, z, yaw, pitch }: typeof this.checkpoint) {
+  place({ x, z, yaw, pitch }: { x: number; z: number; yaw: number; pitch: number }) {
     this.stop()
     this.camera.position.set(x, eye + floorHeight(x, z), z)
     this.yaw = yaw
@@ -231,7 +233,7 @@ export class Player {
 
   // Only walking is allowed from the first step on the mesh back to the platform.
   get running() {
-    return !this.climbing && !this.raised && (this.fast || this.held.has('ShiftLeft') || this.held.has('ShiftRight'))
+    return (!this.climbing || !!this.testSpeed) && !this.raised && (this.fast || this.held.has('ShiftLeft') || this.held.has('ShiftRight'))
   }
 
   key(code: string, down: boolean) {
@@ -282,8 +284,15 @@ export class Player {
     const right = down('KeyD') - down('KeyA') + this.stick.x
     const length = Math.hypot(forward, right)
     if (!length) return false
-    const speed = this.running ? 2.7 : 1.6
-    this.move(forward / length, right / length, speed * Math.min(dt, 0.05))
+    const speed = this.running ? this.testSpeed || 2.7 : 1.6
+    const distance = speed * Math.min(dt, 0.05)
+    // Short steps, so test speed cannot skip through a thin wall.
+    const steps = Math.ceil(distance / 0.2)
+    for (let i = 0; i < steps; i++) {
+      this.move(forward / length, right / length, distance / steps)
+      // Going through the exit puts the player elsewhere and clears the input.
+      if (!this.held.size && !this.stick.length()) break
+    }
     return true
   }
 

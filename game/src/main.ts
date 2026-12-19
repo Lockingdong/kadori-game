@@ -7,6 +7,7 @@ import { Recall, murmur } from './recall'
 import { newProgress, reached, resumePoint } from './progress'
 import { Save } from './save'
 import { bindSettings } from './settings'
+import { bindTesting, testing, testSpeed } from './testing'
 import { bindTouch } from './touch'
 import { createEntrance, queueSpot } from './entrance'
 import { Player, actionKeys } from './player'
@@ -47,7 +48,7 @@ function start() {
   }
   const renderer = new THREE.WebGLRenderer({ canvas, context })
   const { scene, enterPark } = createPark()
-  const save = new Save(() => localStorage, version)
+  const save = new Save(() => testing ? sessionStorage : localStorage, version)
   const found = save.find()
   const { writable } = save
   // A new game replaces the old files only once the park is actually entered.
@@ -62,6 +63,7 @@ function start() {
   const gates = { ...createGates(entrance.group, entrance.walls), sign: entrance.exitSign }
   const player = new Player(camera, entrance.walls, entrance.tickets, gates, comparison)
   const recall = new Recall()
+  if (testing) player.testSpeed = testSpeed
   const hud = document.querySelector<HTMLElement>('#hud')!
   const prompt = document.querySelector('#prompt')!
   const showGoal = bindObjective()
@@ -206,7 +208,7 @@ function start() {
   player.saved = store
 
   function showTitle() {
-    const note = writable ? '進度只存在這個瀏覽器，清除網站資料會遺失。'
+    const note = testing ? '測試模式：進度只留在這個分頁，不影響正式存檔。' : writable ? '進度只存在這個瀏覽器，清除網站資料會遺失。'
       : '這個瀏覽器無法儲存，重新整理或關閉頁面會遺失進度。'
     const place = 'progress' in found ? resumePoint(found.progress) : ''
     fresh.hidden = save.stale || !place
@@ -287,6 +289,7 @@ function start() {
     cancelAnimationFrame(animation)
     hud.hidden = true
     pauseButton.hidden = true
+    if (travel) travel.opener.hidden = true
     clearInterval(timer)
     sound?.listen()
     void sound?.pause()
@@ -310,6 +313,7 @@ function start() {
     if (state !== 'playing' && state !== 'locking' && state !== 'reading') return
     if (state === 'reading') {
       reader.close()
+      travel?.dialog.close()
       sound?.hush()
     }
     suspend('paused')
@@ -350,6 +354,36 @@ function start() {
     pause()
   }
 
+  // A jump must not carry over anything from the place or stage before it.
+  function settle() {
+    recall.stop()
+    entrance.restoreAwnings(0)
+    sound?.hush()
+    solving = note.left = 0
+    entrance.marker.visible = false
+  }
+  const travel = testing ? bindTesting({
+    open() {
+      if (state !== 'playing') return
+      suspend('reading')
+      travel!.show(player.progress.stage, player.ended)
+    },
+    close() {
+      state = 'paused'
+      begin()
+    },
+    pause: () => pause(),
+    go(place) {
+      settle()
+      player.place(place)
+    },
+    load(progress) {
+      settle()
+      player.load(progress)
+      store()
+    },
+  }) : undefined
+
   function updateCaption() {
     const text = !subtitles.checked ? ''
       : recall.caption || (player.raised ? murmur(comparison.closeness(camera)) : sound?.caption() ?? '')
@@ -376,7 +410,8 @@ function start() {
     previous = performance.now()
     animation = requestAnimationFrame(frame)
     pauseButton.hidden = !touch
-    if (entering) hint.textContent = touch ? '左側移動，外圈快走\n右側滑動環視' : 'WASD 移動　Shift 快走　滑鼠環視　Esc 暫停'
+    if (travel) travel.opener.hidden = !touch
+    if (entering) hint.textContent = touch ? '左側移動，外圈快走\n右側滑動環視' : 'WASD 移動　Shift 快走　滑鼠環視　Esc 暫停' + (testing ? '　T 測試' : '')
     const silent = () => {
       if (timer !== session) return
       clearInterval(timer)
@@ -436,6 +471,7 @@ function start() {
   })
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') return pause()
+    if (event.code === 'KeyT' && travel?.dialog.open && !event.repeat) return travel.leave()
     if (state !== 'playing' || document.pointerLockElement !== canvas) return
     if (event.code === 'F6') {
       event.preventDefault()
@@ -452,6 +488,7 @@ function start() {
     if (event.code === 'KeyE') interact(event.code)
     if (event.code === 'KeyQ') toggleTicket()
     if (event.code === 'KeyH') showTip()
+    if (event.code === 'KeyT') travel?.opener.click()
   })
   document.addEventListener('mousedown', event => {
     if (event.button === 2 && state === 'playing' && document.pointerLockElement === canvas) toggleTicket()
@@ -477,7 +514,7 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
-  status.textContent = 'D02 / v' + version + ' · WebGL 2'
+  status.textContent = (testing ? '測試模式 / ' : '') + 'D02 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>
