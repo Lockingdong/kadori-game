@@ -31,10 +31,12 @@ export function createGates(group: T.Group, walls: Wall[]) {
   gate(-14.15, 19, 3.9, 1.1)(true)
   const exit = gate(-4, 19, 4.6, 2.9)
   const house = gate(52, 27, 4, 2.9)
+  // Stands in for the sealed passage behind the curtain until E02.
+  const staff = gate(66, 16, 2.2, 2.5)
   const office = gate(20, 23.5, 2, 2.5, true)
   const flap = new T.Mesh(cube, stripe)
   flap.scale.set(0.55, 0.17, 0.04)
   flap.position.set(-6, 0.93, 15.78)
   group.add(flap)
-  return { exit, house, office, flap }
+  return { exit, house, staff, office, flap }
 }

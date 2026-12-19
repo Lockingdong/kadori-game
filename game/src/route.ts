@@ -6,6 +6,8 @@ import { blue, gold, green, iron, ivory, paving, red, stone, teal, type Greybox 
 // Entry, the two middle rides, the front right octopus and the haunted
 // facade are on different rows. Yaw zero looks north.
 const east = -Math.PI / 2, west = Math.PI / 2, south = Math.PI
+// Walking near one sets the pause menu's safe point. Reloading instead uses
+// resumePoint() in progress.ts, which refers to these names.
 export const checkpoints = [
   { name: '售票亭', x: -15, z: 16, yaw: 0, pitch: -0.23, reach: 2.8 },
   { name: '排隊線', x: -15, z: 10, yaw: 0, pitch: 0, reach: 2.35 },

@@ -4,15 +4,28 @@ import { exitSeat } from './entrance'
 import { checkpoints, floorHeight } from './route'
 import * as T from 'three'
 import type { Wall } from './greybox'
+import {
+  advance, goalOf, itemsOf, newProgress, reached, recordClue, resumePoint, worldOf,
+  type Clue, type Progress, type Stage,
+} from './progress'
 
 const radius = 0.24
 const eye = 1.18
 const center = new T.Vector2()
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'])
 
+// F6 marks interactions that still stand in for unbuilt puzzles.
 export const actionKeys = {
-  拿票: 'KeyE', 投入門票: 'KeyE', 坐下: 'KeyE', 返回月台: 'KeyE', 高處比對: 'F6', 揭露真相: 'F7',
+  拿票: 'KeyE', 投入門票: 'KeyE', 坐下: 'KeyE', 返回月台: 'KeyE',
+  入口比對: 'F6', 高處比對: 'F6', 鏡中線索: 'F6', 確認啟事: 'F6', 對齊照片: 'F6', 讀完家書: 'F6',
 } as const
+type Action = keyof typeof actionKeys
+
+const clueSpots: { action: Action; clue: Clue; x: number; z: number; reach: number }[] = [
+  { action: '確認啟事', clue: 'poster_confirmed', x: 27.75, z: 24.2, reach: 1.5 },
+  { action: '對齊照片', clue: 'photo_aligned', x: 20.6, z: 21.2, reach: 1.1 },
+  { action: '讀完家書', clue: 'letter_read', x: 22.7, z: 19.4, reach: 1.1 },
+]
 
 export class Player {
   private stick = new T.Vector2()
@@ -22,23 +35,45 @@ export class Player {
   private yaw = 0
   private pitch = 0
   checkpoint = checkpoints[0]
-  hasTicket = false
-  private phase: 'first' | 'loop' | 'house' | 'truth' | 'left' | 'seated' = 'first'
-  private paid = false
+  progress = newProgress()
+  private ending: '' | 'leaving' | 'left' | 'seated' = ''
 
-  get seated() { return this.phase === 'seated' }
-  get ticketDeposited() { return this.paid }
-  get ended() { return this.phase === 'left' || this.phase === 'seated' }
+  get seated() { return this.ending === 'seated' }
+  get leaving() { return this.ending === 'leaving' }
+  get ended() { return this.ending === 'left' || this.ending === 'seated' }
+  get goal() { return this.ended ? { title: '', detail: '' } : goalOf(this.progress, this.leaving) }
+  get items() { return itemsOf(this.progress, this.leaving) }
+  private get world() { return worldOf(this.progress, this.leaving) }
 
-  private updateGates() {
-    this.gates.exit(!this.paid)
-    this.gates.house(this.houseLocked)
-    this.gates.office(this.phase !== 'truth' && !this.ended)
-    this.gates.flap.visible = !this.canPay()
+  // Rebuilds everything from progress. Nothing else may touch gates or tickets.
+  private sync() {
+    const world = this.world
+    this.gates.exit(!world.exitOpen)
+    this.gates.house(!world.houseOpen)
+    this.gates.staff(!world.staffOpen)
+    this.gates.office(!world.officeOpen)
+    this.gates.flap.visible = !world.flapOpen
+    for (const ticket of this.tickets) ticket.visible = world.ticketOnGround
   }
 
-  private canPay() {
-    return !this.paid && (this.phase === 'first' || this.phase === 'truth')
+  private resume() {
+    const name = resumePoint(this.progress)
+    this.checkpoint = checkpoints.find(point => point.name === name)!
+  }
+
+  load(progress: Progress) {
+    this.progress = progress
+    this.ending = ''
+    this.resume()
+    this.sync()
+    this.reset()
+  }
+
+  private complete(stage: Stage) {
+    if (!advance(this.progress, stage)) return false
+    this.resume()
+    this.sync()
+    return true
   }
 
   private near(x: number, z: number, reach: number) {
@@ -61,56 +96,63 @@ export class Player {
   private get facingView() { return Math.abs(this.bearing) < Math.PI / 12 }
   private get facingDown() { return Math.abs(this.bearing - Math.PI / 2) < Math.PI / 4 }
 
-  get action(): keyof typeof actionKeys | '' {
-    if (this.ended) return ''
-    if (!this.paid && this.canTake()) return '拿票'
-    if (this.canPay() && this.hasTicket && this.near(-6, 16.2, 1.5)) return '投入門票'
-    if (this.phase === 'truth' && !this.paid && this.near(exitSeat.x, exitSeat.z, 1.5)) return '坐下'
-    if (this.phase === 'loop' && this.atTop) return this.facingView && this.level ? '高處比對' : ''
-    if (this.phase === 'house' && this.near(25.5, 20.5, 2.8)) return '揭露真相'
+  get action(): Action | '' {
+    if (this.ended || this.leaving) return ''
+    const { stage } = this.progress
+    if (stage === 'awake') return this.canTake() ? '拿票' : ''
+    if (stage === 'ticket' && this.near(-15, 10, 2)) return '入口比對'
+    const choosing = stage === 'finale' && this.progress.at_exit
+    if ((stage === 'entrance' || choosing) && this.near(-6, 16.2, 1.5)) return '投入門票'
+    if (choosing && this.near(exitSeat.x, exitSeat.z, 1.5)) return '坐下'
+    if (stage === 'loop' && this.atTop) return this.facingView && this.level ? '高處比對' : ''
+    if (stage === 'height' && this.near(66.2, 18.2, 1.7)) return '鏡中線索'
+    if (stage === 'mirror') {
+      const spot = clueSpots.find(s => !this.progress.clues[s.clue] && this.near(s.x, s.z, s.reach))
+      if (spot) return spot.action
+    }
     if (this.atTop && this.facingDown) return '返回月台'
     return ''
   }
 
+  // Only what matters right here. The goal itself is shown separately.
   get message() {
-    if (this.phase === 'left') return '已離開卡哆里樂園'
-    if (this.phase === 'seated') return '你選擇留下來。'
-    if (this.paid) return '已投入門票，請穿過出口鐵門。'
+    if (this.ending === 'left') return '已離開卡哆里樂園'
+    if (this.seated) return '你選擇留下來。'
     if (this.near(-14.2, 19, 2.5)) return '單向入口，請從出口離園。'
-    if (this.near(52, 27, 4) && this.houseLocked) return '鬼屋尚未開放，需先完成高處比對。'
-    if (this.near(20, 23.5, 2.5) && this.phase !== 'truth') return '側門鎖著。'
-    if (!this.canPay() && this.near(-5, 16, 4))
-      return this.phase === 'loop' ? '投入口關著。請前往月台。' : '投入口關著。請前往鬼屋。'
-    if (this.phase === 'loop' && this.atTop) {
+    const { stage } = this.progress
+    const world = this.world
+    const { title } = this.goal
+    if (!world.houseOpen && this.near(52, 27, 4)) return '鬼屋鎖著。' + title
+    if (!world.staffOpen && this.near(66, 16, 2)) return '布幕後面過不去。旁邊有一面鏡子。'
+    if (!world.officeOpen && this.near(20, 23.5, 2.5)) return '側門鎖著。' + title
+    if (!world.flapOpen && !world.exitOpen && this.near(-5, 16, 4))
+      return (stage === 'awake' ? '離園要投入門票。' : '投入口關著。') + title
+    if (!this.climbing) return stage === 'loop' && this.near(28.5, -65, 7) ? '從紅色車頭旁踏上鋼網。' : ''
+    if (!reached(this.progress, 'loop')) return title
+    if (stage === 'loop' && this.atTop) {
       if (!this.facingView) return `往${this.bearing < 0 ? '左' : '右'}看，找摩天輪和賽車場。`
       return this.level ? '左側摩天輪，右側賽車場。' : '視線放平，找摩天輪和賽車場。'
     }
-    if (this.phase === 'loop' && this.climbing) return '沿鋼網往上走。'
-    if (this.phase === 'loop' && this.near(28.5, -65, 7)) return '從紅色車頭旁踏上鋼網。'
-    if (this.phase === 'house' && this.atTop) return '回頭下坡，或直接返回月台。'
-    if (this.phase === 'house' && this.climbing) return '回頭下坡，再走紅扶手階梯去鬼屋。'
-    if (this.phase === 'loop') return '門票回到手中，前往月台。'
-    if (this.phase === 'house') return '鬼屋已開放，經員工通道前往辦公室。'
-    if (this.phase === 'truth') return '側門已開，回出口投票，或到門柱旁的矮牆坐下。'
-    if (!this.hasTicket) return this.near(-4, 16.5, 4) ? '需要門票，請回園內售票亭取票。' : ''
-    return '已取得門票　× 1　沿木馬旁的步道前往出口。'
+    if (stage === 'loop') return '沿鋼網往上走。'
+    return this.atTop ? '回頭下坡，或直接返回月台。' : '回頭下坡就是月台。'
   }
-
-  private get houseLocked() { return this.phase === 'first' || this.phase === 'loop' }
 
   interact(code?: string) {
     const action = this.action
     if (!action || (code && code !== actionKeys[action])) return
-    if (action === '高處比對') this.phase = 'house'
-    else if (action === '揭露真相') this.phase = 'truth'
+    const spot = clueSpots.find(s => s.action === action)
+    if (spot) {
+      recordClue(this.progress, spot.clue)
+      this.resume()
+    } else if (action === '拿票') this.complete('ticket')
+    else if (action === '入口比對') this.complete('entrance')
+    else if (action === '高處比對') this.complete('height')
+    else if (action === '鏡中線索') this.complete('mirror')
     else if (action === '返回月台') this.place(checkpoints[4])
-    else if (action === '拿票') this.take()
     else if (action === '投入門票') {
-      this.hasTicket = false
-      this.paid = true
-      this.checkpoint = checkpoints[3]
+      if (!this.complete('deposit')) this.ending = 'leaving'
     } else if (action === '坐下') {
-      this.phase = 'seated'
+      this.ending = 'seated'
       this.stop()
       // On the park end of the wall, back to the gate and feet off the ground.
       this.camera.position.set(exitSeat.x, 1.08, exitSeat.z - 0.9)
@@ -118,7 +160,7 @@ export class Player {
       this.pitch = 0.08
       this.look(0, 0)
     }
-    this.updateGates()
+    this.sync()
   }
 
   constructor(
@@ -128,7 +170,7 @@ export class Player {
     private gates: ReturnType<typeof createGates>,
   ) {
     this.ray.far = 2.15
-    this.updateGates()
+    this.sync()
   }
 
   reset() {
@@ -175,7 +217,7 @@ export class Player {
   }
 
   step(dt: number) {
-    if (this.phase === 'seated') return false
+    if (this.seated) return false
     const down = (code: string) => Number(this.held.has(code))
     const forward = down('KeyW') - down('KeyS') + this.stick.y
     const right = down('KeyD') - down('KeyA') + this.stick.x
@@ -201,27 +243,27 @@ export class Player {
     if (!blocked(pos.x, pos.z + dz)) pos.z += dz
     pos.y = eye + floorHeight(pos.x, pos.z)
     if (this.ended) return
-    if (this.paid) {
-      if (pos.x > -6.3 && pos.x < -1.7 && pos.z > 19.4 && pos.z < 20.5) {
-        this.paid = false
-        if (this.phase === 'first') {
-          this.phase = 'loop'
-          this.hasTicket = true
-          this.checkpoint = checkpoints[0]
-          this.reset()
-        } else {
-          this.phase = 'left'
-        }
-        this.updateGates()
-      }
+    if (this.world.exitOpen) {
+      if (pos.x > -6.3 && pos.x < -1.7 && pos.z > 19.4 && pos.z < 20.5) this.leave()
       return
     }
     const landing = checkpoints.find(p => this.near(p.x, p.z, p.reach))
-    if (landing) this.checkpoint = landing
+    if (!landing) return
+    const atExit = landing.name === '出口'
+    if (atExit || landing.name === '回程入口') this.complete('finale')
+    this.checkpoint = landing
+    if (atExit && this.progress.stage === 'finale') this.progress.at_exit = true
+  }
+
+  // The first crossing loops back. Only a chosen farewell really leaves.
+  private leave() {
+    if (this.leaving) {
+      this.ending = 'left'
+      this.complete('farewell')
+    } else if (this.complete('loop')) this.reset()
   }
 
   private canTake() {
-    if (this.hasTicket) return false
     this.camera.updateMatrixWorld()
     this.ray.setFromCamera(center, this.camera)
     return this.tickets.some(ticket => {
@@ -230,10 +272,5 @@ export class Player {
       const hit = this.ray.ray.intersectSphere(new T.Sphere(p, 0.2), new T.Vector3())
       return hit && this.camera.position.distanceTo(p) <= this.ray.far
     })
-  }
-
-  private take() {
-    this.hasTicket = true
-    for (const ticket of this.tickets) ticket.visible = false
   }
 }

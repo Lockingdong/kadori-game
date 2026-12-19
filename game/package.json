@@ -1,7 +1,7 @@
 {
   "name": "kadori-game",
   "private": true,
-  "version": "0.1.0-alpha.12",
+  "version": "0.1.0-alpha.14",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,7 @@
     "check:version": "node scripts/check.mjs version",
     "check:dist": "node scripts/check.mjs dist",
     "verify": "node scripts/verify.mjs",
-    "test": "node --test scripts/check.test.mjs"
+    "test": "node --test scripts/check.test.mjs scripts/progress.test.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

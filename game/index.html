@@ -30,7 +30,10 @@
     #hud.active::before {width:14px;height:14px;background:transparent;border:2px solid #ffdc78}
     #action,#objective {position:absolute;background:#101722df;padding:10px 16px;letter-spacing:.1em}
     #action {top:56%;left:50%;transform:translateX(-50%);color:#ffe2a2}
-    #objective {bottom:4%;left:3%;font-size:14px;border-left:3px solid #fdc77a}
+    #objective {top:calc(var(--top) + 54px);left:var(--left);font-size:14px;border-left:3px solid #fdc77a;opacity:0;transition:opacity .8s}
+    #objective.shown {opacity:1}
+    #prompt {position:absolute;left:50%;bottom:max(4%,var(--bottom));transform:translateX(-50%);width:max-content;max-width:min(84%,560px);box-sizing:border-box;background:#101722df;padding:10px 16px;font-size:14px;letter-spacing:.06em;text-align:center}
+    #prompt:empty {display:none}
     #menu {position:fixed;inset:0;padding:var(--top) var(--right) var(--bottom) var(--left);background:#0d1925bd;text-align:center;overflow:auto}
     #menu:not([hidden]) {display:flex;overscroll-behavior:contain}
     #menu section {width:min(100%,400px);margin:auto;padding:26px;box-sizing:border-box;background:#13232cf7;border:1px solid #bc9a68;box-shadow:0 12px 48px #060d1599}
@@ -59,8 +62,9 @@
     @media (max-height:540px) {header {top:5%} h1 {font-size:36px} p {margin:6px 0}}
     body.touch canvas, #take, #book, #pause {touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
     #hint,#caption {pointer-events:none}
-    body:not(.touch) #hint {top:calc(var(--top) + 54px)}
-    .touch #objective {left:var(--left);top:calc(var(--top) + 54px);bottom:auto;font-size:13px;padding:8px 12px}
+    body:not(.touch) #hint {top:calc(var(--top) + 108px)}
+    .touch #objective {font-size:13px;padding:8px 12px}
+    .touch #prompt {max-width:44%;font-size:13px;padding:8px 12px}
     #stick {position:absolute;left:max(15%,calc(var(--left) + 68px));top:min(73%,calc(100% - var(--bottom) - 68px));width:clamp(92px,28vh,130px);aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid #fff2cf96;border-radius:50%;background:#131e304d;box-shadow:inset 0 0 0 8px #ffe2a21a}
     #stick i {position:absolute;inset:30%;background:#fff1d699;border:1px solid #fff1d6;border-radius:50%}
     #stick.fast {border-color:#ffce69;background:#cc7d2944}
@@ -75,6 +79,12 @@
     #tools {display:flex;gap:8px;align-items:center;padding:8px 12px}
     #tools strong {margin-right:auto;letter-spacing:.15em}
     #tools button {padding:0 12px}
+    #goal {padding:8px 16px 10px;border-top:1px solid #bc9a6866;line-height:1.5}
+    #goal small {color:#ffda99;margin-right:10px}
+    #goal span {display:block;font-size:14px;opacity:.8}
+    #page #list {display:flex;flex-direction:column;gap:8px;background:#22343f;color:inherit;padding:12px 16px;font:16px/1.6 sans-serif}
+    #page #list[hidden] {display:none}
+    #list button {text-align:left;flex:none}
     #page {display:flex;flex-direction:column;min-height:0}
     #page > div {overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;background:#f1e3c5;color:#302d27;
       padding:20px clamp(20px,5vw,48px);font:20px/1.75 serif;overflow-wrap:anywhere}
@@ -104,7 +114,8 @@
   </header>
   <div id="hud" hidden>
     <button id="book" aria-haspopup="dialog">物品冊</button>
-    <div id="objective" role="status">瞄準腳邊或售票窗的門票，按 E 拿票</div>
+    <div id="objective" role="status"></div>
+    <div id="prompt" role="status"></div>
     <div id="stick" hidden><i></i></div>
     <button id="take" hidden>拿票</button>
     <div id="action" hidden>Ｅ　拿票</div>
@@ -116,15 +127,14 @@
     <div id="tools">
       <strong id="bookTitle">物品冊</strong>
       <button id="zoom" aria-pressed="false">放大</button>
+      <button id="contents" hidden>清單</button>
       <button id="flip">翻面</button>
       <button id="close" autofocus>關閉</button>
     </div>
+    <div id="goal"><small>目前目標</small><strong></strong><span></span></div>
     <article id="page" aria-live="polite">
-      <div id="empty" tabindex="0">
-        <small>目前目標</small>
-        <h2>找到門票</h2>
-        <p>物品冊裡還沒有東西。低頭看看腳邊，或到售票窗口拿一張門票。</p>
-      </div>
+      <div id="list" hidden></div>
+      <div id="sheet" tabindex="0" hidden><small></small><h2></h2><p>內容待製。</p></div>
       <div id="front" tabindex="0">
         <small>KADORI　／　正面</small>
         <h2>卡哆里樂園</h2>

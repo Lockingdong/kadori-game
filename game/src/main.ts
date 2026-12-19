@@ -1,4 +1,8 @@
 import { createGates } from './gates'
+import { bindBook } from './book'
+import { bindFps } from './fps'
+import { bindObjective } from './objective'
+import { newProgress } from './progress'
 import { bindSettings } from './settings'
 import { bindTouch } from './touch'
 import { createEntrance } from './entrance'
@@ -41,28 +45,28 @@ function start() {
   scene.add(entrance.group)
   const player = new Player(camera, entrance.walls, entrance.tickets, createGates(entrance.group, entrance.walls))
   const hud = document.querySelector<HTMLElement>('#hud')!
-  const objective = document.querySelector('#objective')!
+  const prompt = document.querySelector('#prompt')!
+  const showGoal = bindObjective()
   const touch = matchMedia('(pointer: coarse)').matches
   document.body.classList.toggle('touch', touch)
   const stick = document.querySelector<HTMLElement>('#stick')!
   stick.hidden = !touch
-  if (touch) objective.textContent = '瞄準地上或窗口的票'
-  const ticketHint = objective.textContent
   const action = document.querySelector<HTMLElement>(touch ? '#take' : '#action')!
   const reset = document.querySelector<HTMLButtonElement>('#reset')!
   let animation = 0
   let dirty = false
   let previous = 0
+  const measure = bindFps()
 
   function renderView() {
     const verb = player.action
     const key = verb ? actionKeys[verb].replace('Key', '') : ''
     action.hidden = !verb
-    const prompt = key === 'E' ? verb : '測試' + verb
-    const text = touch ? prompt : key + '　' + prompt
+    const name = key === 'E' ? verb : '測試' + verb
+    const text = touch ? name : key + '　' + name
     if (action.textContent !== text) action.textContent = text
-    const message = player.message || ticketHint
-    if (objective.textContent !== message) objective.textContent = message
+    const { message } = player
+    if (prompt.textContent !== message) prompt.textContent = message
     book.hidden = player.ended
     if (touch) stick.hidden = player.seated
     stick.classList.toggle('fast', player.running)
@@ -73,7 +77,10 @@ function start() {
 
   function frame(now: number) {
     if (state !== 'playing') return
-    if (player.step(Math.max(0, now - previous) / 1000) || dirty) renderView()
+    // Idle frames normally skip rendering, which would hide the real cost of the view.
+    if (player.step(Math.max(0, now - previous) / 1000) || dirty || measure) renderView()
+    showGoal(player.goal, Math.max(0, now - previous) / 1000)
+    measure?.(now - previous)
     previous = now
     animation = requestAnimationFrame(frame)
   }
@@ -145,44 +152,18 @@ function start() {
   }
 
   const book = document.querySelector<HTMLButtonElement>('#book')!
-  const reader = document.querySelector<HTMLDialogElement>('#reader')!
-  const page = document.querySelector<HTMLElement>('#page')!
-  const empty = document.querySelector<HTMLElement>('#empty')!
-  const front = document.querySelector<HTMLElement>('#front')!
-  const back = document.querySelector<HTMLElement>('#back')!
-  const flip = document.querySelector<HTMLButtonElement>('#flip')!
-  const zoom = document.querySelector<HTMLButtonElement>('#zoom')!
+  const { reader, open } = bindBook(player)
   if (!touch) book.textContent = 'Tab　物品冊'
-
-  function showPage(reverse: boolean) {
-    empty.hidden = player.hasTicket
-    if (!player.hasTicket) {
-      empty.querySelector('h2')!.textContent = player.ticketDeposited ? '門票已投入' : '找到門票'
-      empty.querySelector('p')!.textContent = player.ticketDeposited ? '請穿過出口鐵門。' : '低頭看看腳邊，或到售票窗口拿一張門票。'
-    }
-    flip.hidden = !player.hasTicket
-    front.hidden = !player.hasTicket || reverse
-    back.hidden = !player.hasTicket || !reverse
-    const visible = !player.hasTicket ? empty : reverse ? back : front
-    visible.scrollTop = 0
-  }
 
   function openBook() {
     if (state !== 'playing') return
     suspend('reading')
-    reader.showModal()
-    showPage(false)
+    open()
   }
 
   book.onclick = openBook
   book.onpointerdown = event => {
     if (event.pointerType === 'touch' && !event.isPrimary) openBook()
-  }
-  flip.onclick = () => showPage(!front.hidden)
-  zoom.onclick = () => {
-    const large = page.classList.toggle('large')
-    zoom.setAttribute('aria-pressed', String(large))
-    zoom.textContent = large ? '縮小' : '放大'
   }
   document.querySelector<HTMLButtonElement>('#close')!.onclick = () => {
     reader.close()
@@ -210,7 +191,7 @@ function start() {
       camera.far = 320
       camera.fov = 70
       camera.updateProjectionMatrix()
-      player.reset()
+      player.load(newProgress())
     }
     hud.hidden = false
     renderView()
@@ -277,7 +258,7 @@ function start() {
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') return pause()
     if (state !== 'playing' || document.pointerLockElement !== canvas) return
-    if (event.code === 'F6' || event.code === 'F7') {
+    if (event.code === 'F6') {
       event.preventDefault()
       if (!event.repeat) interact(event.code)
       return
@@ -312,7 +293,7 @@ function start() {
   enter.onclick = resume.onclick = begin
   draw()
   enter.hidden = false
-  status.textContent = 'C03 / v' + version + ' · WebGL 2'
+  status.textContent = 'D01 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>
