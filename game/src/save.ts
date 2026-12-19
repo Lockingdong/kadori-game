@@ -31,6 +31,9 @@ function parse(text: string): Parsed {
   // Leaving is never saved, so every ending resumes at the final choice.
   if (!stages.includes(saved?.stage) || saved.stage === 'farewell') return damaged
   if (typeof saved.at_exit !== 'boolean' || (saved.at_exit && saved.stage !== 'finale')) return damaged
+  // Added in D03, so older saves do not have it.
+  const { retry_seen = false } = saved
+  if (typeof retry_seen !== 'boolean' || (retry_seen && !reached(saved, 'loop'))) return damaged
   if (clues.some(clue => typeof saved.clues?.[clue] !== 'boolean')) return damaged
   const found = clues.filter(clue => saved.clues[clue]).length
   const expected = reached(saved, 'truth') ? found === clues.length

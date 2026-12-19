@@ -6,7 +6,7 @@ import { checkpoints, floorHeight } from './route'
 import * as T from 'three'
 import type { Wall } from './greybox'
 import {
-  advance, goalOf, itemsOf, newProgress, reached, recordClue, resumePoint, worldOf,
+  advance, canRetry, goalOf, itemsOf, newProgress, reached, recordClue, recordRetry, resumePoint, worldOf,
   type Clue, type Progress, type Stage,
 } from './progress'
 
@@ -15,6 +15,11 @@ const eye = 1.18
 const center = new T.Vector2()
 // The same control settles a rough match and confirms an exact one.
 const glideTime = 0.6
+// The first way out: dusk under the canopy deepens with every step, then the
+// park opens again on the far side of the dark.
+const dusk = 18.7, dark = 19.9
+const darkFor = 0.3
+export const arrivalTime = 0.9
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'])
 
 // F6 marks interactions that still stand in for unbuilt puzzles.
@@ -43,6 +48,11 @@ export class Player {
   saved: (progress: Progress) => void = () => {}
   // Called once the drawing on the ticket has been matched.
   aligned: () => void = () => {}
+  took: () => void = () => {}
+  deposited: () => void = () => {}
+  refused: () => void = () => {}
+  looped: () => void = () => {}
+  private arriving = Infinity
   raised = false
   // Set only in test mode, where running also works on the climb.
   testSpeed = 0
@@ -55,7 +65,13 @@ export class Player {
   get canRaise() { return this.progress.stage === 'ticket' && !this.ended }
   get gliding() { return !!this.glide }
   // With reduced motion the view is covered, moved at once and shown again.
-  get veil() { return this.glide && this.still.matches ? 1 - Math.abs(2 * this.glide.time / glideTime - 1) : 0 }
+  get veil() {
+    if (this.glide) return this.still.matches ? 1 - Math.abs(2 * this.glide.time / glideTime - 1) : 0
+    if (this.arriving < arrivalTime) return Math.min(1, (arrivalTime - this.arriving) / (arrivalTime - darkFor))
+    const { x, z } = this.camera.position
+    return this.progress.stage === 'deposit' && this.throughExit(x) ? T.MathUtils.smoothstep(z, dusk, dark) : 0
+  }
+  private throughExit(x: number) { return this.world.exitOpen && !this.gates.opening && x > -6.3 && x < -1.7 }
   private still = matchMedia('(prefers-reduced-motion: reduce)')
 
   raise(up = !this.raised) {
@@ -71,12 +87,11 @@ export class Player {
   // Rebuilds everything from progress. Nothing else may touch gates or tickets.
   private sync() {
     const world = this.world
-    this.gates.exit(!world.exitOpen)
+    this.gates.exit(world.exitOpen, world.flapOpen)
     this.gates.house(!world.houseOpen)
     this.gates.staff(!world.staffOpen)
     this.gates.office(!world.officeOpen)
     this.gates.sign(world.exitLit)
-    this.gates.flap.visible = !world.flapOpen
     for (const ticket of this.tickets) ticket.visible = world.ticketOnGround
   }
 
@@ -88,6 +103,7 @@ export class Player {
   load(progress: Progress) {
     this.progress = progress
     this.ending = ''
+    this.gates.finish()
     this.resume()
     this.sync()
     this.reset()
@@ -127,7 +143,7 @@ export class Player {
     if (stage === 'awake') return this.canTake() ? '拿票' : ''
     if (this.raised) return !this.glide && this.comparison.within(this.camera) ? '對齊' : ''
     const choosing = stage === 'finale' && this.progress.at_exit
-    if ((stage === 'entrance' || choosing) && this.near(-6, 16.2, 1.5)) return '投入門票'
+    if ((stage === 'entrance' || choosing || canRetry(this.progress)) && this.near(-6, 16.2, 1.5)) return '投入門票'
     if (choosing && this.near(exitSeat.x, exitSeat.z, 1.5)) return '坐下'
     if (stage === 'loop' && this.atTop) return this.facingView && this.level ? '高處比對' : ''
     if (stage === 'height' && this.near(66.2, 18.2, 1.7)) return '鏡中線索'
@@ -150,8 +166,10 @@ export class Player {
     if (!world.houseOpen && this.near(52, 27, 4)) return '鬼屋鎖著。' + title
     if (!world.staffOpen && this.near(66, 16, 2)) return '布幕後面過不去。旁邊有一面鏡子。'
     if (!world.officeOpen && this.near(20, 23.5, 2.5)) return '側門鎖著。' + title
-    if (!world.flapOpen && !world.exitOpen && this.near(-5, 16, 4))
+    if (!world.flapOpen && !world.exitOpen && this.near(-5, 16, 4)) {
+      if (reached(this.progress, 'loop')) return canRetry(this.progress) ? '' : '投入口關著。'
       return (stage === 'awake' ? '離園要投入門票。' : '投入口關著。') + title
+    }
     if (!this.climbing) return stage === 'loop' && this.near(28.5, -65, 7) ? '從紅色車頭旁踏上鋼網。' : ''
     if (!reached(this.progress, 'loop')) return title
     if (stage === 'loop' && this.atTop) {
@@ -170,7 +188,9 @@ export class Player {
       recordClue(this.progress, spot.clue)
       this.resume()
       this.saved(this.progress)
-    } else if (action === '拿票') this.complete('ticket')
+    } else if (action === '拿票') {
+      if (this.complete('ticket')) this.took()
+    }
     else if (action === '對齊') {
       const { x, z } = this.camera.position
       this.held.clear()
@@ -180,7 +200,16 @@ export class Player {
     else if (action === '鏡中線索') this.complete('mirror')
     else if (action === '返回月台') this.place(checkpoints[4])
     else if (action === '投入門票') {
+      if (recordRetry(this.progress)) {
+        this.saved(this.progress)
+        this.gates.refuse()
+        this.refused()
+        return
+      }
+      // Saved at once. What follows is only shown.
+      this.gates.receive()
       if (!this.complete('deposit')) this.ending = 'leaving'
+      this.deposited()
     } else if (action === '坐下') {
       this.ending = 'seated'
       this.stop()
@@ -210,6 +239,7 @@ export class Player {
 
   place({ x, z, yaw, pitch }: { x: number; z: number; yaw: number; pitch: number }) {
     this.stop()
+    this.arriving = Infinity
     this.camera.position.set(x, eye + floorHeight(x, z), z)
     this.yaw = yaw
     this.pitch = pitch
@@ -274,6 +304,12 @@ export class Player {
   }
 
   step(dt: number) {
+    const arriving = this.arriving < arrivalTime
+    if (arriving) this.arriving += Math.min(dt, 0.1)
+    return this.walk(dt) || arriving
+  }
+
+  private walk(dt: number) {
     if (this.seated) return false
     if (this.glide) {
       this.settle(dt)
@@ -290,8 +326,6 @@ export class Player {
     const steps = Math.ceil(distance / 0.2)
     for (let i = 0; i < steps; i++) {
       this.move(forward / length, right / length, distance / steps)
-      // Going through the exit puts the player elsewhere and clears the input.
-      if (!this.held.size && !this.stick.length()) break
     }
     return true
   }
@@ -313,7 +347,7 @@ export class Player {
     if (this.raised) this.comparison.update(this.camera)
     if (this.ended) return
     if (this.world.exitOpen) {
-      if (pos.x > -6.3 && pos.x < -1.7 && pos.z > 19.4 && pos.z < 20.5) this.leave()
+      if (this.throughExit(pos.x) && pos.z > (this.leaving ? 19.4 : dark) && pos.z < 20.5) this.leave()
       return
     }
     const landing = checkpoints.find(p => this.near(p.x, p.z, p.reach))
@@ -332,7 +366,15 @@ export class Player {
     if (this.leaving) {
       this.ending = 'left'
       this.complete('farewell')
-    } else if (this.complete('loop')) this.reset()
+    } else if (this.complete('loop')) {
+      // Out becomes in. Input and the angle of the glance carry straight on.
+      const { x, z, yaw } = this.checkpoint
+      this.camera.position.set(x, eye + floorHeight(x, z), z)
+      this.yaw += yaw - Math.PI
+      this.look(0, 0)
+      this.arriving = 0
+      this.looped()
+    }
   }
 
   private canTake() {

@@ -14,6 +14,21 @@ export const iron = 0x293944, red = 0xa34436, ivory = 0xf3daac, gold = 0xe3aa59
 export const teal = 0x497778, stone = 0x82756e, paving = 0xa58e78
 export const green = 0x4c8a55, blue = 0x2f5da8
 
+const paperMaterial = new T.MeshBasicMaterial({ color: 0xffdf92 })
+const stripeMaterial = new T.MeshLambertMaterial({ color: red })
+export function createTicket() {
+  const geometry = new T.BoxGeometry()
+  const paper = new T.Mesh(geometry, paperMaterial)
+  paper.scale.set(0.34, 0.015, 0.17)
+  for (const offset of [-0.39, 0.24]) {
+    const stripe = new T.Mesh(geometry, stripeMaterial)
+    stripe.position.set(offset, 0.52, 0)
+    stripe.scale.set(0.07, 0.1, 1)
+    paper.add(stripe)
+  }
+  return paper
+}
+
 // All dimensions are metres. Keep static pieces batched by shape, including
 // the plantings and railings. Tickets and readable signs stay separate.
 export function createGreybox() {

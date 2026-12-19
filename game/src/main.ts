@@ -1,16 +1,19 @@
-import { createGates } from './gates'
+import { createGates, deposit } from './gates'
 import { bindBook } from './book'
 import { bindFps } from './fps'
 import { bindObjective, stuckAfter } from './objective'
 import { Comparison, viewFov } from './compare'
 import { Recall, murmur } from './recall'
+import { broadcastOf, fragment, schedule } from './broadcast'
+import { Cues } from './cues'
+import { Hand, handTime } from './hand'
 import { newProgress, reached, resumePoint } from './progress'
 import { Save } from './save'
 import { bindSettings } from './settings'
 import { bindTesting, testing, testSpeed } from './testing'
 import { bindTouch } from './touch'
 import { createEntrance, queueSpot } from './entrance'
-import { Player, actionKeys } from './player'
+import { Player, actionKeys, arrivalTime } from './player'
 import { ParkSound } from './sound'
 import * as THREE from 'three'
 import { version } from '../package.json'
@@ -60,9 +63,14 @@ function start() {
   scene.add(entrance.group)
   const touch = matchMedia('(pointer: coarse)').matches
   const comparison = new Comparison(queueSpot, ['window', 'awnings', 'pillars'], entrance.marks, touch)
-  const gates = { ...createGates(entrance.group, entrance.walls), sign: entrance.exitSign }
+  const gates = Object.assign(createGates(entrance.group, entrance.walls), { sign: entrance.exitSign })
   const player = new Player(camera, entrance.walls, entrance.tickets, gates, comparison)
   const recall = new Recall()
+  const hand = new Hand()
+  // What the child thinks shows even with sound captions off.
+  const thoughts = new Cues()
+  const effects = new Cues()
+  const air = new Cues()
   if (testing) player.testSpeed = testSpeed
   const hud = document.querySelector<HTMLElement>('#hud')!
   const prompt = document.querySelector('#prompt')!
@@ -82,13 +90,47 @@ function start() {
 
   player.aligned = () => {
     recall.start()
+    air.stop()
     note.left = 0
     sound?.promise()
   }
 
+  function broadcast(lines: string[], chime = true) {
+    const { starts, end } = schedule(lines, chime)
+    const captions = lines.map((text, i) => ({ at: starts[i], text: '廣播：' + text }))
+    air.start([...(chime ? [{ at: 0, text: '［園區廣播響起三聲提示音］' }] : []), ...captions], end)
+    sound?.announce(lines, chime)
+  }
+
+  player.took = () => hand.raise()
+  player.deposited = () => {
+    effects.start([
+      { at: deposit.shut, text: '［擋板合上］' }, { at: deposit.gate + 0.3, text: '［鐵門打開］' },
+    ], deposit.end + 1.2)
+    sound?.deposit()
+  }
+  // The same ticket and the same time, then the same announcement with one
+  // more line. The next goal waits for all of it.
+  player.looped = () => thoughts.start([
+    { at: arrivalTime, run: () => hand.raise() },
+    { at: arrivalTime + 0.4, text: '……票怎麼又在我手上？' },
+    { at: arrivalTime + handTime, text: '', run: () => broadcast(broadcastOf(player.progress)) },
+  ], arrivalTime + handTime)
+  player.refused = () => {
+    air.stop()
+    sound?.hush()
+    sound?.refuse()
+    thoughts.start([
+      { at: 0.9, text: '……剛才明明還可以。' }, { at: 3.6, text: '', run: () => broadcast([fragment], false) },
+    ], 3.6)
+  }
+  // Goals wait until what leads to them has been seen or heard.
+  const telling = () => gates.opening || (player.progress.stage === 'loop' && (thoughts.active || air.active))
+
   // Counts only time in play since the ticket was taken.
   let solving = 0
   let everRaised = false
+  let taught = false
   let note = { text: '', left: 0 }
   function say(text: string, seconds: number) {
     note = { text, left: seconds }
@@ -110,6 +152,7 @@ function start() {
   function toggleTicket() {
     if (player.canRaise) {
       player.raise()
+      hand.lower()
       everRaised = true
       if (note.text.startsWith('按右鍵')) note.left = 0
     } else if (reached(player.progress, 'entrance') && player.items.includes('ticket'))
@@ -122,16 +165,30 @@ function start() {
     if (note.left > 0 && (note.left -= seconds) <= 0) dirty = true
     const before = tipName()
     if (player.canRaise) {
-      if (!solving && !everRaised && !touch) say('按右鍵或 Q 舉起門票。', 8)
+      // Below the hand, so it waits until the hand is down.
+      if (!taught && !everRaised && !touch && !hand.active) {
+        taught = true
+        say('按右鍵或 Q 舉起門票。', 8)
+      }
       solving += seconds
     } else {
       solving = 0
+      taught = false
       if (marked()) {
         entrance.marker.visible = false
         dirty = true
       }
     }
     if (tipName() !== before) dirty = true
+    if (gates.moving) {
+      gates.step(seconds)
+      dirty = true
+    }
+    if (hand.active) {
+      hand.step(seconds)
+      dirty = true
+    }
+    for (const cues of [thoughts, effects, air]) cues.step(seconds)
     if (recall.active) {
       recall.step(seconds)
       entrance.restoreAwnings(recall.colour)
@@ -139,6 +196,12 @@ function start() {
     }
     sound?.listen(player.raised ? comparison.closeness(camera) : undefined)
     updateCaption()
+  }
+
+  function paint() {
+    renderer.render(scene, camera)
+    if (player.raised) comparison.draw(renderer, scene)
+    hand.draw(renderer, camera.aspect)
   }
 
   function renderView() {
@@ -163,8 +226,7 @@ function start() {
     const tipText = touch ? hintName : 'H　' + hintName
     if (tip.textContent !== tipText) tip.textContent = tipText
     veil.style.opacity = String(player.veil)
-    renderer.render(scene, camera)
-    if (player.raised) comparison.draw(renderer, scene)
+    paint()
     dirty = false
   }
 
@@ -176,7 +238,7 @@ function start() {
     // Long stalls must not eat the memory or jump the hints ahead.
     tick(Math.min(seconds, 0.1))
     if (dirty || measure) renderView()
-    showGoal(player.goal, seconds)
+    showGoal(telling() ? { title: '', detail: '' } : player.goal, seconds)
     measure?.(now - previous)
     previous = now
     animation = requestAnimationFrame(frame)
@@ -191,7 +253,7 @@ function start() {
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
     renderer.setSize(innerWidth, innerHeight, false)
-    renderer.render(scene, camera)
+    paint()
   }
 
   // The title already says so when nothing can be saved at all.
@@ -295,7 +357,7 @@ function start() {
     void sound?.pause()
     veil.style.opacity = '0'
     // The drawing is put away, so it must not stay behind the menu.
-    renderer.render(scene, camera)
+    paint()
     if (document.pointerLockElement === canvas) document.exitPointerLock()
     caption.textContent = hint.textContent = ''
   }
@@ -314,7 +376,7 @@ function start() {
     if (state === 'reading') {
       reader.close()
       travel?.dialog.close()
-      sound?.hush()
+      endReplay()
     }
     suspend('paused')
     save.retry()
@@ -324,10 +386,21 @@ function start() {
   }
 
   const book = document.querySelector<HTMLButtonElement>('#book')!
-  const { reader, open } = bindBook(player, () => {
+  // Only what the book played is cut short. Anything held by opening it goes on.
+  let replayed = false
+  function endReplay() {
+    if (replayed) sound?.hush()
+    replayed = false
+  }
+  const { reader, open } = bindBook(player, what => {
     // Silent phones still get the words on the page.
     sound?.play().then(() => {
-      if (state === 'reading') sound?.promise()
+      if (state === 'reading') {
+        replayed = true
+        air.stop()
+        if (what === 'promise') sound?.promise()
+        else sound?.announce(broadcastOf(player.progress))
+      }
       else if (state !== 'playing') void sound?.pause()
     }).catch(() => {})
   })
@@ -345,7 +418,7 @@ function start() {
   }
   document.querySelector<HTMLButtonElement>('#close')!.onclick = () => {
     reader.close()
-    sound?.hush()
+    endReplay()
     state = 'paused'
     begin()
   }
@@ -357,6 +430,9 @@ function start() {
   // A jump must not carry over anything from the place or stage before it.
   function settle() {
     recall.stop()
+    hand.stop()
+    gates.finish()
+    for (const cues of [thoughts, effects, air]) cues.stop()
     entrance.restoreAwnings(0)
     sound?.hush()
     solving = note.left = 0
@@ -385,8 +461,8 @@ function start() {
   }) : undefined
 
   function updateCaption() {
-    const text = !subtitles.checked ? ''
-      : recall.caption || (player.raised ? murmur(comparison.closeness(camera)) : sound?.caption() ?? '')
+    const text = thoughts.text || (!subtitles.checked ? ''
+      : recall.caption || effects.text || air.text || (player.raised ? murmur(comparison.closeness(camera)) : sound?.caption() ?? ''))
     if (caption.textContent !== text) caption.textContent = text
   }
 
@@ -394,6 +470,7 @@ function start() {
     if (state !== 'locking') return
     if (document.hidden || (touch && innerHeight > innerWidth) || save.check()) return pause()
     const entering = !entrance.group.visible
+    const waking = entering && next.progress.stage === 'awake'
     state = 'playing'
     if (entering) {
       entrance.group.visible = true
@@ -426,7 +503,7 @@ function start() {
     }, 100)
     timer = session
     try {
-      sound ??= new ParkSound(() => pause('音訊已中斷，請點「繼續」恢復。'), player.progress.stage === 'awake')
+      sound ??= new ParkSound(() => pause('音訊已中斷，請點「繼續」恢復。'), waking ? schedule(broadcastOf(player.progress)).end : 0)
       sound.volume(volume.valueAsNumber)
       void sound.play().then(() => {
         if (state === 'playing' && timer === session) updateCaption()
@@ -434,6 +511,7 @@ function start() {
     } catch {
       silent()
     }
+    if (waking) broadcast(broadcastOf(player.progress))
   }
 
   function begin() {
@@ -514,7 +592,7 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
-  status.textContent = (testing ? '測試模式 / ' : '') + 'D02 / v' + version + ' · WebGL 2'
+  status.textContent = (testing ? '測試模式 / ' : '') + 'D03 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>

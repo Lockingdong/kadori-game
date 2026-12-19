@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { createGreybox, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
+import { createGreybox, createTicket, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
 import { buildRoute } from './route'
 import { buildHillside } from './park'
 
@@ -206,20 +206,10 @@ export function createEntrance() {
   buildRoute(layout)
   buildHillside(layout)
 
-  const geometry = new T.BoxGeometry()
-  const paperMaterial = new T.MeshBasicMaterial({ color: 0xffdf92 })
-  const stripeMaterial = new T.MeshLambertMaterial({ color: red })
   function ticket(x: number, y: number, z: number) {
-    const paper = new T.Mesh(geometry, paperMaterial)
+    const paper = createTicket()
     paper.position.set(x, y, z)
-    paper.scale.set(0.34, 0.015, 0.17)
     paper.rotation.y = -0.22
-    for (const offset of [-0.39, 0.24]) {
-      const stripe = new T.Mesh(geometry, stripeMaterial)
-      stripe.position.set(offset, 0.52, 0)
-      stripe.scale.set(0.07, 0.1, 1)
-      paper.add(stripe)
-    }
     group.add(paper)
     return paper
   }

@@ -6,7 +6,7 @@ import { transformWithOxc } from 'vite'
 const file = new URL('../src/progress.ts', import.meta.url)
 const { code } = await transformWithOxc(readFileSync(file, 'utf8'), 'progress.ts', { sourcemap: false })
 const {
-  advance, clues, goalOf, itemsOf, newProgress, recordClue, resumePoint, stages, worldOf,
+  advance, canRetry, clues, goalOf, itemsOf, newProgress, recordClue, recordRetry, resumePoint, stages, worldOf,
 } = await import('data:text/javascript,' + encodeURIComponent(code))
 
 // Every stage reached in order, with the clues gathered where they belong.
@@ -81,4 +81,16 @@ test('終章投票後開門收票，到過出口則從出口續玩', () => {
   const world = worldOf(progress, true)
   assert.deepEqual([world.hasTicket, world.flapOpen, world.exitOpen], [false, false, true])
   assert.equal(itemsOf(progress, true).includes('ticket'), false)
+})
+
+test('試投只在循環後算一次，不改主線與手上的門票', () => {
+  for (const stage of stages) {
+    const progress = at(stage)
+    const before = JSON.stringify([worldOf(progress), goalOf(progress), itemsOf(progress), resumePoint(progress)])
+    assert.equal(canRetry(progress), stage === 'loop')
+    assert.equal(recordRetry(progress), stage === 'loop')
+    assert.equal(recordRetry(progress), false)
+    assert.equal(progress.stage, stage)
+    assert.equal(JSON.stringify([worldOf(progress), goalOf(progress), itemsOf(progress), resumePoint(progress)]), before)
+  }
 })

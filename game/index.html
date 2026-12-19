@@ -84,8 +84,8 @@
     #raise.new {border-color:#ffce69;box-shadow:0 0 0 5px #ffce6966}
     #tip {position:absolute;top:calc(var(--top) + 58px);right:var(--right);padding:0 12px;font-size:14px;letter-spacing:.06em}
     .touch #tip {pointer-events:auto}
-    #memory button {font:16px sans-serif;background:#22343f;color:#fff1d6}
-    #memory button:hover,#memory button:focus-visible {background:#874324}
+    #memory button,#radio button {font:16px sans-serif;background:#22343f;color:#fff1d6}
+    #memory button:hover,#memory button:focus-visible,#radio button:hover,#radio button:focus-visible {background:#874324}
     .touch #hint {white-space:pre-line;top:calc(var(--top) + 92px);left:var(--left);transform:none;font-size:12px;max-width:29%;letter-spacing:0;padding:6px 10px}
     .touch #hud:not([hidden]) ~ #caption {top:var(--top);max-width:calc(100% - 2 * max(var(--left),var(--right)) - 194px);font-size:14px;padding:7px 8px;letter-spacing:0}
     #reader {position:fixed;inset:var(--top) var(--right) var(--bottom) var(--left);padding:0;
@@ -157,6 +157,12 @@
     <article id="page" aria-live="polite">
       <div id="list" hidden></div>
       <div id="sheet" tabindex="0" hidden><small></small><h2></h2><p>內容待製。</p></div>
+      <div id="radio" tabindex="0" hidden>
+        <small>最近一次</small>
+        <h2>園區廣播</h2>
+        <p id="announced"></p>
+        <button id="rebroadcast">再聽一次</button>
+      </div>
       <div id="front" tabindex="0">
         <small>KADORI　／　正面</small>
         <h2>卡哆里樂園</h2>

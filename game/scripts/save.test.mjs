@@ -156,3 +156,12 @@ test('其他分頁存檔後不再寫入，清除網站資料則照常存', () =>
   assert.equal(second.stale, false)
   assert.equal(open(storage).find().progress.stage, 'mirror')
 })
+
+test('試投紀錄原樣讀回，D03 前的存檔視為沒試過', () => {
+  const tried = { ...at('loop'), retry_seen: true }
+  assert.deepEqual(open(disk({ [main]: text(tried) })).find(), { kind: 'ok', progress: tried })
+  const { retry_seen, ...older } = at('height')
+  assert.equal(open(disk({ [main]: text(older) })).find().progress.retry_seen, false)
+  for (const wrong of [{ ...at('deposit'), retry_seen: true }, { ...at('loop'), retry_seen: 1 }])
+    assert.equal(open(disk({ [main]: text(wrong) })).find().kind, 'lost')
+})

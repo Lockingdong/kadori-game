@@ -14,6 +14,8 @@ export type Progress = {
   clues: Record<Clue, boolean>
   // The final choice resumes by the exit once it has been reached.
   at_exit: boolean
+  // The box has refused the ticket once since the loop.
+  retry_seen: boolean
 }
 
 export function newProgress(): Progress {
@@ -21,6 +23,7 @@ export function newProgress(): Progress {
     stage: 'awake',
     clues: { poster_confirmed: false, photo_aligned: false, letter_read: false },
     at_exit: false,
+    retry_seen: false,
   }
 }
 
@@ -44,6 +47,14 @@ export function recordClue(progress: Progress, clue: Clue) {
   progress.clues[clue] = true
   advance(progress, 'truth')
   return true
+}
+
+// Trying the closed box changes nothing else, and only counts once.
+export const canRetry = ({ stage, retry_seen }: Progress) => stage === 'loop' && !retry_seen
+
+export function recordRetry(progress: Progress) {
+  if (!canRetry(progress)) return false
+  return progress.retry_seen = true
 }
 
 // `leaving` covers the final deposit until the gate is crossed. It is never

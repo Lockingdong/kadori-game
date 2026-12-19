@@ -1,3 +1,6 @@
+import { chimeTime, schedule, spoken } from './broadcast'
+import { deposit } from './gates'
+
 // The audio clock stops on suspension, keeping captions aligned across pauses.
 export class ParkSound {
   private context = new AudioContext()
@@ -7,18 +10,18 @@ export class ParkSound {
   private active = false
   private generation = 0
 
-  // The chime belongs to waking up. Resumed games start with the wind.
-  constructor(interrupted: () => void, private chime: boolean) {
+  // The wind waits until the announcement on waking up is over.
+  constructor(interrupted: () => void, private windAt: number) {
     this.context.onstatechange = () => {
       if (this.active && this.context.state !== 'running') interrupted()
     }
     this.output.connect(this.context.destination)
   }
 
-  private get windAt() { return this.chime ? 3 : 0 }
-
   private memory?: { noise: GainNode; voice: GainNode; tone: BiquadFilterNode }
   private melody?: GainNode
+  private speaker?: GainNode
+  private hiss?: AudioBuffer
 
   // Something like speech under static. Words are left to the captions until a
   // licensed recording exists.
@@ -101,7 +104,120 @@ export class ParkSound {
 
   hush() {
     this.melody?.disconnect()
-    this.melody = undefined
+    this.speaker?.disconnect()
+    this.melody = this.speaker = undefined
+  }
+
+  // A park loudspeaker: the chime, then something like speech. The words are
+  // in the captions, and the same sentence always makes the same sound. A
+  // licensed recording only has to replace this.
+  announce(lines: string[], chime = true) {
+    const ctx = this.context
+    this.hush()
+    const now = ctx.currentTime + 0.05
+    const { starts, end } = schedule(lines, chime)
+    const speaker = this.speaker = ctx.createGain()
+    const echo = ctx.createDelay(1), again = ctx.createGain()
+    echo.delayTime.value = 0.21
+    again.gain.value = 0.28
+    speaker.connect(this.output)
+    speaker.connect(echo).connect(again).connect(this.output)
+
+    // Three descending notes.
+    for (const [i, hz] of (chime ? [659, 494, 392] : []).entries())
+      this.ring(speaker, hz, now + i * 0.65, 0.14, Math.min(1.6, chimeTime))
+
+    const throat = ctx.createOscillator()
+    throat.type = 'sawtooth'
+    const mouth = ctx.createBiquadFilter()
+    mouth.type = 'bandpass'
+    mouth.Q.value = 1.4
+    const voice = ctx.createGain()
+    voice.gain.setValueAtTime(0, now)
+    lines.forEach((text, i) => {
+      for (const { at, code } of spoken(text).syllables) {
+        const t = now + starts[i] + at
+        throat.frequency.setValueAtTime(205 + code % 7 * 9, t)
+        mouth.frequency.setValueAtTime(600 + code % 11 * 110, t)
+        voice.gain.setValueAtTime(0, t)
+        voice.gain.linearRampToValueAtTime(0.3, t + 0.04)
+        voice.gain.linearRampToValueAtTime(0.02, t + 0.19)
+        voice.gain.linearRampToValueAtTime(0, t + 0.215)
+      }
+    })
+    throat.connect(mouth).connect(voice).connect(speaker)
+    throat.start(now)
+    throat.stop(now + end)
+  }
+
+  private ring(to: AudioNode, hz: number, t: number, level: number, length: number, type: OscillatorType = 'sine') {
+    const tone = this.context.createOscillator()
+    const envelope = this.context.createGain()
+    tone.type = type
+    tone.frequency.value = hz
+    envelope.gain.setValueAtTime(0, t)
+    envelope.gain.linearRampToValueAtTime(level, t + Math.min(0.025, length / 8))
+    envelope.gain.exponentialRampToValueAtTime(0.0001, t + length)
+    tone.connect(envelope).connect(to)
+    tone.start(t)
+    tone.stop(t + length)
+  }
+
+  private scrape(hz: number, t: number, level: number, length: number) {
+    if (!this.hiss) return
+    const noise = this.context.createBufferSource()
+    noise.buffer = this.hiss
+    const band = this.context.createBiquadFilter()
+    band.type = 'bandpass'
+    band.frequency.value = hz
+    const envelope = this.context.createGain()
+    envelope.gain.setValueAtTime(0, t)
+    envelope.gain.linearRampToValueAtTime(level, t + length * 0.15)
+    envelope.gain.linearRampToValueAtTime(0, t + length)
+    noise.connect(band).connect(envelope).connect(this.output)
+    noise.start(t)
+    noise.stop(t + length)
+  }
+
+  private clack(t: number) {
+    this.scrape(1800, t, 0.5, 0.06)
+    this.ring(this.output, 170, t, 0.2, 0.16, 'square')
+    this.ring(this.output, 1240, t, 0.05, 0.3)
+  }
+
+  // Paper, the flap, then old hinges, in step with the gate.
+  deposit() {
+    const now = this.context.currentTime
+    this.scrape(3200, now, 0.16, deposit.flap)
+    this.clack(now + deposit.shut)
+    const from = now + deposit.gate, to = now + deposit.end
+    this.scrape(700, from, 0.2, to - from)
+    const hinge = this.context.createOscillator()
+    hinge.type = 'sawtooth'
+    const band = this.context.createBiquadFilter()
+    band.type = 'bandpass'
+    band.frequency.value = 900
+    band.Q.value = 5
+    const level = this.context.createGain()
+    level.gain.setValueAtTime(0, from)
+    level.gain.linearRampToValueAtTime(0.14, from + 0.2)
+    level.gain.setValueAtTime(0.14, to - 0.3)
+    level.gain.linearRampToValueAtTime(0, to)
+    hinge.frequency.setValueAtTime(120, from)
+    for (let i = 1; i <= 10; i++)
+      hinge.frequency.linearRampToValueAtTime(120 + i * 7 + (i % 2 ? 34 : -12), from + i / 10 * (to - from))
+    hinge.connect(band).connect(level).connect(this.output)
+    hinge.start(from)
+    hinge.stop(to)
+    this.ring(this.output, 96, to, 0.2, 0.5, 'triangle')
+  }
+
+  refuse() {
+    const now = this.context.currentTime
+    for (const at of [0.22, 0.67]) {
+      this.scrape(1200, now + at, 0.3, 0.05)
+      this.ring(this.output, 130, now + at, 0.16, 0.12, 'triangle')
+    }
   }
 
   volume(value: number) {
@@ -124,23 +240,10 @@ export class ParkSound {
     if (this.startTime !== undefined) return
     this.startTime = ctx.currentTime
 
-    // Three descending notes from the park loudspeaker.
-    for (const [i, hz] of (this.chime ? [659, 494, 392] : []).entries()) {
-      const tone = ctx.createOscillator()
-      const envelope = ctx.createGain()
-      const t = this.startTime + i * 0.65
-      tone.frequency.value = hz
-      envelope.gain.setValueAtTime(0, t)
-      envelope.gain.linearRampToValueAtTime(0.14, t + 0.025)
-      envelope.gain.exponentialRampToValueAtTime(0.0001, t + 1.6)
-      tone.connect(envelope).connect(this.output)
-      tone.start(t)
-      tone.stop(t + 1.6)
-    }
-
     const buffer = ctx.createBuffer(1, ctx.sampleRate * 6, ctx.sampleRate)
     const samples = buffer.getChannelData(0)
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
+    this.hiss = buffer
     const wind = ctx.createBufferSource()
     wind.buffer = buffer
     wind.loop = true
@@ -157,7 +260,6 @@ export class ParkSound {
   caption() {
     if (this.startTime === undefined) return ''
     const elapsed = this.context.currentTime - this.startTime
-    if (elapsed < this.windAt) return '［園區廣播響起三聲提示音］'
-    return elapsed < this.windAt + 4 ? '［風聲掠過摩天輪］' : ''
+    return elapsed >= this.windAt && elapsed < this.windAt + 4 ? '［風聲掠過摩天輪］' : ''
   }
 }
