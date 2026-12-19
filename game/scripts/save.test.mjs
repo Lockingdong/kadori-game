@@ -1,0 +1,158 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { transformWithOxc } from 'vite'
+
+async function load(name, replace = code => code) {
+  const file = new URL(`../src/${name}.ts`, import.meta.url)
+  const { code } = await transformWithOxc(readFileSync(file, 'utf8'), name + '.ts', { sourcemap: false })
+  return 'data:text/javascript,' + encodeURIComponent(replace(code))
+}
+const progressUrl = await load('progress')
+const { advance, clues, newProgress, recordClue, stages } = await import(progressUrl)
+const { Save } = await import(await load('save', code => code.replace(/(["'])\.\/progress\1/, JSON.stringify(progressUrl))))
+
+const main = 'kadori.save', backup = main + '.backup', broken = main + '.broken'
+
+function disk(files = {}) {
+  const data = new Map(Object.entries(files))
+  return {
+    data,
+    full: false,
+    getItem(key) { return data.get(key) ?? null },
+    setItem(key, value) {
+      if (this.full) throw new Error('QuotaExceededError')
+      data.set(key, value)
+    },
+    removeItem(key) { data.delete(key) },
+  }
+}
+const open = (storage, game = '1.0.0') => new Save(() => storage, game)
+
+function at(stage) {
+  const progress = newProgress()
+  while (progress.stage !== stage) {
+    if (progress.stage === 'mirror') for (const clue of clues) recordClue(progress, clue)
+    else assert.ok(advance(progress, stages[stages.indexOf(progress.stage) + 1]))
+  }
+  return progress
+}
+const text = (progress, format = 1, game = '1.0.0') => JSON.stringify({ format, game, progress })
+
+test('每個可存的進度都能原樣讀回，備份是上一份', () => {
+  const storage = disk()
+  const save = open(storage)
+  assert.equal(save.find().kind, 'none')
+  const saved = stages.filter(stage => stage !== 'farewell').map(at)
+  for (const clue of clues) {
+    const progress = at('mirror')
+    recordClue(progress, clue)
+    saved.push(progress)
+  }
+  saved.push({ ...at('finale'), at_exit: true })
+  let previous = null
+  for (const progress of saved) {
+    save.write(progress)
+    assert.equal(save.failed, false)
+    assert.deepEqual(open(storage).find(), { kind: 'ok', progress })
+    assert.equal(storage.getItem(backup), previous)
+    previous = storage.getItem(main)
+  }
+})
+
+test('壞檔只提示，選擇還原後才改寫並留下原文', () => {
+  const good = at('height')
+  const bad = [
+    '', 'null', '{', '[]', '{"format":0}', '{"format":1}', text({ ...good, stage: 'moon' }), text(at('farewell')),
+    text({ ...good, clues: {} }), text({ ...good, at_exit: true }), text({ ...good, stage: 'truth' }),
+    text({ ...at('truth'), stage: 'mirror' }), text({ ...good, clues: { ...good.clues, letter_read: true } }),
+  ]
+  for (const raw of bad) {
+    const storage = disk({ [main]: raw, [backup]: text(good) })
+    const before = new Map(storage.data)
+    const save = open(storage)
+    const found = save.find()
+    assert.deepEqual(found, { kind: 'damaged', progress: good }, raw)
+    assert.deepEqual(storage.data, before)
+    save.write(found.progress)
+    assert.equal(storage.getItem(broken), raw)
+    assert.equal(storage.getItem(backup), text(good))
+    assert.deepEqual(open(storage).find(), { kind: 'ok', progress: good })
+  }
+  assert.equal(open(disk({ [main]: '{', [backup]: '{' })).find().kind, 'lost')
+  assert.equal(open(disk({ [main]: '{' })).find().kind, 'lost')
+  assert.equal(open(disk({ [backup]: text(good) })).find().kind, 'missing')
+})
+
+test('新局清除主檔與備份，壞檔先留原文', () => {
+  const storage = disk({ [main]: text(at('height')), [backup]: text(at('loop')), 'kadori.settings.v1': '{}' })
+  const save = open(storage)
+  save.find()
+  save.write(newProgress(), true)
+  assert.deepEqual([...storage.data.keys()], [main, 'kadori.settings.v1'])
+  assert.deepEqual(open(storage).find().progress, newProgress())
+
+  const damaged = disk({ [main]: '{', [backup]: '{' })
+  const second = open(damaged)
+  second.find()
+  second.write(newProgress(), true)
+  assert.equal(damaged.getItem(broken), '{')
+  assert.equal(damaged.getItem(backup), null)
+})
+
+test('較新格式擋下，同格式的未知欄位保留', () => {
+  for (const files of [
+    { [main]: '{"format":2,"game":"0.2.0"}', [backup]: text(at('loop')) },
+    { [main]: '{', [backup]: '{"format":2,"game":"0.2.0"}' },
+    { [backup]: '{"format":2,"game":"0.2.0"}' },
+  ]) assert.deepEqual(open(disk(files)).find(), { kind: 'newer', game: '0.2.0' })
+
+  const storage = disk({ [main]: text({ ...at('loop'), token: true }) })
+  const save = open(storage)
+  const { progress } = save.find()
+  advance(progress, 'height')
+  save.write(progress)
+  assert.equal(JSON.parse(storage.getItem(main)).progress.token, true)
+})
+
+test('寫入失敗保留舊檔，之後重試成功', () => {
+  const old = text(at('height'))
+  const storage = disk({ [main]: old, [backup]: text(at('loop')) })
+  const save = open(storage)
+  save.find()
+  storage.full = true
+  assert.equal(save.writable, false)
+  save.write(newProgress(), true)
+  save.write(at('ticket'))
+  assert.equal(save.failed, true)
+  assert.equal(storage.getItem(main), old)
+  storage.full = false
+  save.retry()
+  assert.equal(save.failed, false)
+  // The abandoned game must not come back as the new game's backup.
+  assert.equal(storage.getItem(backup), null)
+  assert.deepEqual(open(storage).find().progress, at('ticket'))
+
+  const blocked = new Save(() => { throw new Error('SecurityError') }, '1.0.0')
+  assert.equal(blocked.writable, false)
+  assert.equal(blocked.find().kind, 'none')
+  blocked.write(at('ticket'))
+  assert.equal(blocked.failed, true)
+  assert.equal(blocked.stale, false)
+})
+
+test('其他分頁存檔後不再寫入，清除網站資料則照常存', () => {
+  const storage = disk()
+  const first = open(storage), second = open(storage)
+  first.find()
+  second.find()
+  second.write(at('height'))
+  const newest = storage.getItem(main)
+  first.write(at('ticket'))
+  assert.equal(first.stale, true)
+  assert.equal(storage.getItem(main), newest)
+  storage.data.clear()
+  second.write(at('mirror'))
+  assert.equal(second.stale, false)
+  assert.equal(open(storage).find().progress.stage, 'mirror')
+})

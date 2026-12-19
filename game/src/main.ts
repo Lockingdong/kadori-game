@@ -2,7 +2,8 @@ import { createGates } from './gates'
 import { bindBook } from './book'
 import { bindFps } from './fps'
 import { bindObjective } from './objective'
-import { newProgress } from './progress'
+import { newProgress, resumePoint } from './progress'
+import { Save } from './save'
 import { bindSettings } from './settings'
 import { bindTouch } from './touch'
 import { createEntrance } from './entrance'
@@ -13,9 +14,13 @@ import { version } from '../package.json'
 import { createPark } from './park'
 
 const canvas = document.querySelector('canvas')!
-const status = document.querySelector('span')!
+const status = document.querySelector('footer span')!
 const retry = document.querySelector<HTMLButtonElement>('#retry')!
 const enter = document.querySelector<HTMLButtonElement>('#enter')!
+const fresh = document.querySelector<HTMLButtonElement>('#fresh')!
+const confirm = document.querySelector<HTMLDialogElement>('#confirm')!
+const saveNote = document.querySelector('#saveNote')!
+const unsaved = document.querySelector('#unsaved')!
 const resume = document.querySelector<HTMLButtonElement>('#resume')!
 const menu = document.querySelector<HTMLElement>('#menu')!
 const header = document.querySelector('header')!
@@ -23,6 +28,8 @@ const footer = document.querySelector('footer')!
 const notice = document.querySelector('#notice')!
 const caption = document.querySelector('#caption')!
 const hint = document.querySelector('#hint')!
+const takenOver = '另一個分頁已更新進度，請重新整理後再繼續。'
+const notSaved = '進度無法儲存，關閉頁面會遺失。'
 function fail(message: string) {
   header.hidden = menu.hidden = true
   footer.hidden = retry.hidden = false
@@ -38,6 +45,11 @@ function start() {
   }
   const renderer = new THREE.WebGLRenderer({ canvas, context })
   const { scene, enterPark } = createPark()
+  const save = new Save(() => localStorage, version)
+  const found = save.find()
+  const { writable } = save
+  // A new game replaces the old files only once the park is actually entered.
+  let next = { progress: newProgress(), fresh: true }
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 320)
 
   const entrance = createEntrance()
@@ -97,6 +109,67 @@ function start() {
     renderer.render(scene, camera)
   }
 
+  // The title already says so when nothing can be saved at all.
+  let warned = !writable
+  function store(progress = player.progress, replace = false) {
+    save.write(progress, replace)
+    if (save.stale) showStale()
+    else if (save.failed && !warned) {
+      warned = true
+      unsaved.textContent = notSaved
+      setTimeout(() => { unsaved.textContent = '' }, 6000)
+    }
+  }
+  player.saved = store
+
+  function showTitle() {
+    const note = writable ? '進度只存在這個瀏覽器，清除網站資料會遺失。'
+      : '這個瀏覽器無法儲存，重新整理或關閉頁面會遺失進度。'
+    const place = 'progress' in found ? resumePoint(found.progress) : ''
+    fresh.hidden = save.stale || !place
+    enter.hidden = false
+    enter.onclick = begin
+    saveNote.textContent = note
+    if (save.stale || found.kind === 'newer') {
+      enter.textContent = '重新整理'
+      enter.onclick = () => location.reload()
+      const from = found.kind === 'newer' && found.game ? `（v${found.game}）` : ''
+      saveNote.textContent = save.stale ? takenOver : `這份存檔來自較新版本${from}，請重新整理以更新遊戲。`
+    } else if (found.kind === 'lost') {
+      enter.textContent = '新遊戲'
+      enter.onclick = () => confirm.showModal()
+      saveNote.textContent = '存檔損壞，無法還原。'
+    } else if ('progress' in found) {
+      next = { progress: found.progress, fresh: false }
+      const small = document.createElement('small')
+      small.textContent = place
+      enter.replaceChildren(found.kind === 'ok' ? '繼續' : '還原並繼續', small)
+      if (found.kind !== 'ok')
+        saveNote.textContent = `${found.kind === 'damaged' ? '存檔損壞' : '找不到存檔'}，可還原到上一次存檔：${place}。`
+    }
+  }
+
+  function showStale() {
+    if (state === 'title') {
+      confirm.close()
+      return showTitle()
+    }
+    pause()
+    if (state !== 'paused') return
+    // Closing the book lands here without passing through the pause menu.
+    menu.hidden = false
+    updateMenu()
+  }
+  save.watch(showStale)
+
+  fresh.onclick = () => confirm.showModal()
+  document.querySelector<HTMLButtonElement>('#keep')!.onclick = () => confirm.close()
+  document.querySelector<HTMLButtonElement>('#discard')!.onclick = () => {
+    confirm.close()
+    next = { progress: newProgress(), fresh: true }
+    begin()
+  }
+
   let state: 'title' | 'locking' | 'playing' | 'paused' | 'reading' | 'failed' = 'title'
   function interact(code?: string) {
     player.interact(code)
@@ -137,15 +210,18 @@ function start() {
 
   function updateMenu(reason = '') {
     const portrait = touch && innerHeight > innerWidth
-    notice.textContent = portrait ? '請將手機轉至橫向，再點「繼續」。' : reason
-    resume.disabled = portrait
-    reset.disabled = portrait || !entrance.group.visible || player.ended
+    notice.textContent = save.stale ? takenOver : portrait ? '請將手機轉至橫向，再點「繼續」。' : reason
+    document.querySelector('#saveState')!.textContent = save.failed && !save.stale ? notSaved : ''
+    resume.textContent = save.stale ? '重新整理' : '繼續'
+    resume.disabled = portrait && !save.stale
+    reset.disabled = portrait || save.stale || !entrance.group.visible || player.ended
   }
 
   function pause(reason = '') {
     if (state !== 'playing' && state !== 'locking' && state !== 'reading') return
     if (state === 'reading') reader.close()
     suspend('paused')
+    save.retry()
     updateMenu(reason)
     menu.hidden = false
     resume.focus()
@@ -182,7 +258,7 @@ function start() {
 
   function play() {
     if (state !== 'locking') return
-    if (document.hidden || (touch && innerHeight > innerWidth)) return pause()
+    if (document.hidden || (touch && innerHeight > innerWidth) || save.check()) return pause()
     const entering = !entrance.group.visible
     state = 'playing'
     if (entering) {
@@ -191,7 +267,9 @@ function start() {
       camera.far = 320
       camera.fov = 70
       camera.updateProjectionMatrix()
-      player.load(newProgress())
+      player.load(next.progress)
+      // Continuing an intact save has nothing to write yet.
+      if (next.fresh || found.kind !== 'ok') store(next.progress, next.fresh)
     }
     hud.hidden = false
     renderView()
@@ -213,7 +291,7 @@ function start() {
     }, 100)
     timer = session
     try {
-      sound ??= new ParkSound(() => pause('音訊已中斷，請點「繼續」恢復。'))
+      sound ??= new ParkSound(() => pause('音訊已中斷，請點「繼續」恢復。'), player.progress.stage === 'awake')
       sound.volume(volume.valueAsNumber)
       void sound.play().then(() => {
         if (state === 'playing' && timer === session) updateCaption()
@@ -225,6 +303,7 @@ function start() {
 
   function begin() {
     if (state !== 'paused' && state !== 'title') return
+    if (save.check()) return showStale()
     state = 'locking'
     header.hidden = footer.hidden = menu.hidden = true
     if (touch) {
@@ -290,10 +369,10 @@ function start() {
     state = 'failed'
     fail('繪圖連線中斷，請重新載入。')
   })
-  enter.onclick = resume.onclick = begin
+  resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
-  enter.hidden = false
-  status.textContent = 'D01 / v' + version + ' · WebGL 2'
+  showTitle()
+  status.textContent = 'F01 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>

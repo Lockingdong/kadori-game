@@ -17,6 +17,15 @@
     h1 {font: bold clamp(48px,7vw,120px) serif;letter-spacing:.18em;margin:12px 0}
     small,footer {font:12px monospace;letter-spacing:.16em}
     p {letter-spacing:.55em;font: inherit;font-size:20px}
+    #starts {display:flex;flex-wrap:wrap;gap:12px}
+    #starts small {display:block;letter-spacing:.1em;opacity:.8}
+    #enter {font-weight:bold;background:#ffda99;color:#19232b}
+    #enter:hover,#enter:focus-visible {background:#fff1d6}
+    #saveNote {margin-top:12px;max-width:30em;font-size:14px;line-height:1.6}
+    #confirm {max-width:min(360px,100% - 48px);box-sizing:border-box;padding:24px;color:inherit;background:#13232c;border:1px solid #bc9a68;line-height:1.7}
+    #confirm::backdrop {background:#070f19cc}
+    #confirm div + div {display:flex;gap:10px;margin-top:18px}
+    #confirm button {flex:1;padding:0 6px}
     footer {position:absolute;bottom:max(4%,var(--bottom));left:max(5%,var(--left));right:var(--right);width:fit-content}
     button {min-width:48px;min-height:48px;padding:0 24px;border:1px solid #ffe4ba;background:#19232bec;color:inherit;font:inherit;letter-spacing:.16em;cursor:pointer}
     button:hover,button:focus-visible {background:#ffe4ba;color:#19232b}
@@ -33,7 +42,8 @@
     #objective {top:calc(var(--top) + 54px);left:var(--left);font-size:14px;border-left:3px solid #fdc77a;opacity:0;transition:opacity .8s}
     #objective.shown {opacity:1}
     #prompt {position:absolute;left:50%;bottom:max(4%,var(--bottom));transform:translateX(-50%);width:max-content;max-width:min(84%,560px);box-sizing:border-box;background:#101722df;padding:10px 16px;font-size:14px;letter-spacing:.06em;text-align:center}
-    #prompt:empty {display:none}
+    #unsaved {position:absolute;left:50%;bottom:max(22%,84px);transform:translateX(-50%);width:max-content;max-width:84%;background:#101722df;color:#ffd99b;padding:10px 16px;font-size:14px}
+    #prompt:empty,#unsaved:empty {display:none}
     #menu {position:fixed;inset:0;padding:var(--top) var(--right) var(--bottom) var(--left);background:#0d1925bd;text-align:center;overflow:auto}
     #menu:not([hidden]) {display:flex;overscroll-behavior:contain}
     #menu section {width:min(100%,400px);margin:auto;padding:26px;box-sizing:border-box;background:#13232cf7;border:1px solid #bc9a68;box-shadow:0 12px 48px #060d1599}
@@ -43,7 +53,7 @@
     #menu input[type=range] {min-width:0;width:100%;height:48px}
     #subtitles {justify-self:end;width:22px;height:22px}
     #menu output {color:#ffda99;font-variant-numeric:tabular-nums;text-align:right}
-    #notice,#storage {font-size:14px;line-height:1.5;color:#ffd99b}
+    #notice,#storage,#saveState {font-size:14px;line-height:1.5;color:#ffd99b}
     #actions {display:flex;gap:10px;margin-top:14px}
     #actions button {flex:1;padding:0 6px}
     #resume {background:#ffda99;color:#19232b;font-weight:bold}
@@ -110,11 +120,13 @@
 <body>
   <canvas aria-label="暮色中的摩天輪"></canvas>
   <header><small>KADORI</small><h1>卡哆里</h1><p>最後一位遊客</p>
-    <button id="enter" hidden>進入樂園</button>
+    <div id="starts"><button id="enter" hidden>進入樂園</button><button id="fresh" hidden>新遊戲</button></div>
+    <div id="saveNote" role="status"></div>
   </header>
   <div id="hud" hidden>
     <button id="book" aria-haspopup="dialog">物品冊</button>
     <div id="objective" role="status"></div>
+    <div id="unsaved" role="status"></div>
     <div id="prompt" role="status"></div>
     <div id="stick" hidden><i></i></div>
     <button id="take" hidden>拿票</button>
@@ -149,6 +161,10 @@
       </div>
     </article>
   </dialog>
+  <dialog id="confirm" aria-labelledby="confirmText">
+    <div id="confirmText">開始新遊戲會清除目前進度，無法復原。</div>
+    <div><button id="keep" autofocus>取消</button><button id="discard">清除並開始</button></div>
+  </dialog>
   <div id="menu" hidden>
     <section role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
       <h2 id="pauseTitle">遊戲暫停</h2>
@@ -157,6 +173,7 @@
       <label>靈敏度<input id="speed" type="range" min="1" max="10" value="5"><output for="speed"></output></label>
       <label>聲音字幕<input id="subtitles" type="checkbox" checked><output for="subtitles"></output></label>
       <div id="storage" role="status"></div>
+      <div id="saveState" role="status"></div>
       <div id="actions">
         <button id="reset">回安全點</button>
         <button id="resume">繼續</button>

@@ -36,6 +36,8 @@ export class Player {
   private pitch = 0
   checkpoint = checkpoints[0]
   progress = newProgress()
+  // Called after every event worth saving. Leaving is not: it resumes at the choice.
+  saved: (progress: Progress) => void = () => {}
   private ending: '' | 'leaving' | 'left' | 'seated' = ''
 
   get seated() { return this.ending === 'seated' }
@@ -73,6 +75,7 @@ export class Player {
     if (!advance(this.progress, stage)) return false
     this.resume()
     this.sync()
+    if (stage !== 'farewell') this.saved(this.progress)
     return true
   }
 
@@ -144,6 +147,7 @@ export class Player {
     if (spot) {
       recordClue(this.progress, spot.clue)
       this.resume()
+      this.saved(this.progress)
     } else if (action === '拿票') this.complete('ticket')
     else if (action === '入口比對') this.complete('entrance')
     else if (action === '高處比對') this.complete('height')
@@ -252,7 +256,10 @@ export class Player {
     const atExit = landing.name === '出口'
     if (atExit || landing.name === '回程入口') this.complete('finale')
     this.checkpoint = landing
-    if (atExit && this.progress.stage === 'finale') this.progress.at_exit = true
+    if (atExit && this.progress.stage === 'finale' && !this.progress.at_exit) {
+      this.progress.at_exit = true
+      this.saved(this.progress)
+    }
   }
 
   // The first crossing loops back. Only a chosen farewell really leaves.
