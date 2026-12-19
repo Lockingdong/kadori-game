@@ -99,10 +99,10 @@ export function createPark() {
   backdrop.add(base)
   function enterPark() {
     backdrop.visible = false
-    wheel.position.set(5.5, 0, -70)
-    wheel.scale.setScalar(1.98)
-    wheel.rotation.y = 0.76
-    scene.fog = new T.FogExp2(0x938288, 0.006)
+    wheel.position.set(-4, 6, -112)
+    wheel.scale.setScalar(2.65)
+    wheel.rotation.y = 0.72
+    scene.fog = new T.FogExp2(0x938288, 0.0036)
   }
   return { scene, enterPark }
 }
@@ -113,53 +113,53 @@ function coaster({ group, box }: Greybox) {
   // The high west crest falls behind the station. The nearer run sweeps
   // in front of the raceway, completing a loop before climbing east.
   const curves = [
-    [[-44, 4, -41], [-25, 20, -47], [-3, 8, -40], [20, 8, -35],
-      [40, 2, -29], [66, 1.2, -28], [91, 4, -31], [112, 11, -39], [118, 15, -48]],
-    [[-44, 4, -41], [-24, 9, -53], [0, 4, -54], [15, 3, -49], [28, 3, -49],
-      [54, 2.5, -39], [88, 4, -42], [112, 11, -52], [118, 15, -48]],
+    [[-65, 6, -58], [-36, 28, -72], [-4, 12, -62], [28, 12, -54],
+      [56, 4, -46], [88, 2.2, -48], [116, 6, -52], [138, 15, -64], [146, 22, -74]],
+    [[-65, 6, -58], [-34, 14, -78], [0, 7, -76], [20, 5.5, -69], [36, 5.5, -69],
+      [68, 4.5, -58], [108, 6.5, -62], [138, 15, -76], [146, 22, -74]],
   ]
   for (const [index, points] of curves.entries()) {
     const line = new T.CatmullRomCurve3(points.map(([x, y, z]) => new T.Vector3(x, y, z)))
-    const tube = new T.TubeGeometry(line, 128, 0.18, 6)
+    const tube = new T.TubeGeometry(line, 144, 0.2, 6)
     for (const dz of [-0.85, 0.85]) {
       const track = new T.Mesh(tube, rail)
       track.position.z = dz
       group.add(track)
       if (!index) {
-        const loop = new T.Mesh(new T.TorusGeometry(7.8, 0.2, 6, 64), rail)
-        loop.position.set(66, 9, -28 + dz)
+        const loop = new T.Mesh(new T.TorusGeometry(10.5, 0.22, 6, 64), rail)
+        loop.position.set(88, 12.7, -48 + dz)
         group.add(loop)
       }
     }
-    for (const [i, p] of line.getSpacedPoints(120).entries()) {
+    for (const [i, p] of line.getSpacedPoints(144).entries()) {
       box(p.x, p.y, p.z, 0.12, 0.12, 1.95, iron)
-      if (i % 3 || (p.x > -10.5 && p.x < 31.5 && p.z > -53)) continue
+      if (i % 3 || (p.x > -12.5 && p.x < 38.5 && p.z > -74)) continue
       for (const dz of [-0.85, 0.85]) {
-        box(p.x, p.y / 2, p.z + dz, 0.22, p.y, 0.22, frame)
-        box(p.x, p.y / 2, p.z + dz, 0.12, p.y, 0.12, frame).rotation.z = 0.23
+        box(p.x, p.y / 2, p.z + dz, 0.24, p.y, 0.24, frame)
+        box(p.x, p.y / 2, p.z + dz, 0.14, p.y, 0.14, frame).rotation.z = 0.23
       }
     }
   }
-  for (let i = 0; i < 32; i++) {
-    const angle = i * Math.PI / 16
-    box(66 + 7.8 * Math.cos(angle), 9 + 7.8 * Math.sin(angle), -28, 0.14, 0.14, 2, iron)
+  for (let i = 0; i < 36; i++) {
+    const angle = i * Math.PI / 18
+    box(88 + 10.5 * Math.cos(angle), 12.7 + 10.5 * Math.sin(angle), -48, 0.14, 0.14, 2, iron)
   }
 }
 
 function raceway({ group, cylinder, box }: Greybox) {
-  const hill = cylinder(83, 3, -76, 1, 6, 0x596649)
-  hill.scale.set(32, 6, 22)
+  const hill = cylinder(112, 6, -114, 1, 12, 0x596649)
+  hill.scale.set(44, 12, 30)
   const circuit = new T.CatmullRomCurve3([
-    [57, -73], [66, -88], [87, -92], [106, -85], [109, -71], [100, -61],
-    [98, -79], [87, -84], [74, -80], [86, -75], [87, -66], [74, -65],
-    [79, -70], [68, -75], [65, -65],
+    [78, -110], [90, -130], [118, -136], [142, -126], [146, -108], [134, -94],
+    [132, -118], [118, -124], [100, -118], [116, -112], [118, -100], [100, -98],
+    [106, -106], [92, -112], [88, -98],
   ].map(([x, z]) => new T.Vector3(x, 0, z)), true)
-  const road = new T.Mesh(new T.TubeGeometry(circuit, 192, 2, 8, true),
+  const road = new T.Mesh(new T.TubeGeometry(circuit, 192, 2.4, 8, true),
     new T.MeshLambertMaterial({ color: 0x888380 }))
   road.scale.y = 0.06
-  road.position.y = 6
+  road.position.y = 12
   group.add(road)
-  for (let i = 0; i < 14; i++) box(65 + i, 6.28, -60, 1, 0.55, 0.7, i % 2 ? ivory : red)
+  for (let i = 0; i < 14; i++) box(88 + i * 1.2, 12.28, -92, 1.1, 0.55, 0.75, i % 2 ? ivory : red)
 }
 
 // These shapes are all behind the fence. The two playable paths up to
@@ -169,8 +169,8 @@ export function buildHillside(layout: Greybox) {
   coaster(layout)
   raceway(layout)
   // West pavilion below the wheel.
-  for (const x of [-5, 3]) for (const z of [-60, -54]) box(x, 2.5, z, 0.18, 5, 0.18, teal)
-  for (let i = 0; i < 5; i++) cylinder(-1, 5 + i * 0.56, -57, 5.5 - i, 0.6, i % 2 ? gold : teal)
+  for (const x of [-16, -8]) for (const z of [-92, -86]) box(x, 3, z, 0.18, 6, 0.18, teal)
+  for (let i = 0; i < 5; i++) cylinder(-12, 6 + i * 0.56, -89, 5.5 - i, 0.6, i % 2 ? gold : teal)
 
   // Repeatable blocks of trees and foothills leave the public paths clear.
   let seed = 157
@@ -178,25 +178,25 @@ export function buildHillside(layout: Greybox) {
     seed = (seed * 16807) % 2147483647
     return seed / 2147483647
   }
-  for (let i = 0; i < 22; i++) {
-    const x = i * 16 - 130
-    foliage(x, 0, -136 - random() * 8, 32, 13 + random() * 13, 0x465363)
-    foliage(x, 0, -114, 25, 9 + random() * 10, 0x36484a)
+  for (let i = 0; i < 24; i++) {
+    const x = i * 20 - 180
+    foliage(x, 0, -215 - random() * 14, 46, 22 + random() * 20, 0x465363)
+    foliage(x, 0, -182, 36, 15 + random() * 14, 0x36484a)
   }
   function grove(x: number, z: number, width: number, depth: number, count: number, height: number) {
     for (let i = 0; i < count; i++) {
-      const r = 1.7 + 3 * random(), h = (0.4 + 0.6 * random()) * height
+      const r = 2 + 3.4 * random(), h = (0.4 + 0.6 * random()) * height
       foliage(x + random() * width, h * 0.34, z + random() * depth, r, h * 0.7,
         [0x364d41, 0x293f38, 0x47573c, 0x3c5345][i % 4])
     }
   }
-  grove(-50, -104, 180, 10, 220, 14)
-  grove(-50, -94, 102, 34, 240, 10)
-  grove(52, -55, 75, 5, 100, 7)
-  grove(-46, -60, 33, 31, 115, 6)
-  grove(36, -49, 74, 14, 130, 3.4)
-  grove(35, -33, 78, 3, 90, 1.8)
-  grove(-49, -52, 14, 86, 130, 15)
-  grove(118, -92, 11, 126, 170, 12)
-  grove(-35, 39, 153, 9, 160, 7)
+  grove(-70, -158, 250, 14, 240, 18)
+  grove(-70, -142, 138, 44, 240, 13)
+  grove(68, -86, 100, 8, 110, 9)
+  grove(-64, -92, 46, 44, 120, 8)
+  grove(46, -74, 96, 18, 130, 4.4)
+  grove(44, -50, 96, 5, 95, 2.2)
+  grove(-66, -82, 22, 122, 150, 16)
+  grove(118, -134, 22, 174, 190, 14)
+  grove(-44, 44, 170, 12, 170, 8)
 }

@@ -34,7 +34,7 @@ function start() {
   }
   const renderer = new THREE.WebGLRenderer({ canvas, context })
   const { scene, enterPark } = createPark()
-  const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 150)
+  const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 320)
 
   const entrance = createEntrance()
   entrance.group.visible = false

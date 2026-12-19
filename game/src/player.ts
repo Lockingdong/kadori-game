@@ -49,8 +49,8 @@ export class Player {
     if (!this.paid && this.canTake()) return '拿票'
     if (this.canPay() && this.hasTicket && this.near(-6, 16.2, 2.2)) return '投入門票'
     if (this.phase === 'truth' && !this.paid && this.near(3, 23.5, 2.8)) return '坐下'
-    if (this.phase === 'loop' && this.near(22.5, -45, 4)) return '高處比對'
-    if (this.phase === 'house' && this.near(17.5, 17.5, 2.8)) return '揭露真相'
+    if (this.phase === 'loop' && this.near(28.5, -65, 4)) return '高處比對'
+    if (this.phase === 'house' && this.near(25.5, 20.5, 2.8)) return '揭露真相'
     return ''
   }
 
@@ -59,8 +59,8 @@ export class Player {
     if (this.phase === 'seated') return '你選擇留下來。'
     if (this.paid) return '已投入門票，請穿過出口鐵門。'
     if (this.near(-14.2, 19, 2.5)) return '單向入口，請從出口離園。'
-    if (this.near(38, 24, 4) && this.houseLocked) return '鬼屋尚未開放，需先完成高處比對。'
-    if (this.near(12, 20.5, 2.5) && this.phase !== 'truth') return '側門鎖著。'
+    if (this.near(52, 27, 4) && this.houseLocked) return '鬼屋尚未開放，需先完成高處比對。'
+    if (this.near(20, 23.5, 2.5) && this.phase !== 'truth') return '側門鎖著。'
     if (!this.canPay() && this.near(-5, 16, 4))
       return this.phase === 'loop' ? '投入口關著。請前往月台。' : '投入口關著。請前往鬼屋。'
     if (this.phase === 'loop') return '門票回到手中，前往月台。'
@@ -146,7 +146,7 @@ export class Player {
     const right = down('KeyD') - down('KeyA') + this.stick.x
     const length = Math.hypot(forward, right)
     if (!length) return false
-    const speed = this.fast || down('ShiftLeft') || down('ShiftRight') ? 4 : 2.6
+    const speed = this.fast || down('ShiftLeft') || down('ShiftRight') ? 2.7 : 1.6
     this.move(forward / length, right / length, speed * Math.min(dt, 0.05))
     return true
   }
