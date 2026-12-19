@@ -1,12 +1,14 @@
 import { createGates } from './gates'
 import { bindBook } from './book'
 import { bindFps } from './fps'
-import { bindObjective } from './objective'
-import { newProgress, resumePoint } from './progress'
+import { bindObjective, stuckAfter } from './objective'
+import { Comparison, viewFov } from './compare'
+import { Recall, murmur } from './recall'
+import { newProgress, reached, resumePoint } from './progress'
 import { Save } from './save'
 import { bindSettings } from './settings'
 import { bindTouch } from './touch'
-import { createEntrance } from './entrance'
+import { createEntrance, queueSpot } from './entrance'
 import { Player, actionKeys } from './player'
 import { ParkSound } from './sound'
 import * as THREE from 'three'
@@ -55,20 +57,87 @@ function start() {
   const entrance = createEntrance()
   entrance.group.visible = false
   scene.add(entrance.group)
-  const player = new Player(camera, entrance.walls, entrance.tickets, createGates(entrance.group, entrance.walls))
+  const touch = matchMedia('(pointer: coarse)').matches
+  const comparison = new Comparison(queueSpot, ['window', 'awnings', 'pillars'], entrance.marks, touch)
+  const gates = { ...createGates(entrance.group, entrance.walls), sign: entrance.exitSign }
+  const player = new Player(camera, entrance.walls, entrance.tickets, gates, comparison)
+  const recall = new Recall()
   const hud = document.querySelector<HTMLElement>('#hud')!
   const prompt = document.querySelector('#prompt')!
   const showGoal = bindObjective()
-  const touch = matchMedia('(pointer: coarse)').matches
   document.body.classList.toggle('touch', touch)
   const stick = document.querySelector<HTMLElement>('#stick')!
   stick.hidden = !touch
   const action = document.querySelector<HTMLElement>(touch ? '#take' : '#action')!
+  const raise = document.querySelector<HTMLElement>('#raise')!
+  const tip = document.querySelector<HTMLElement>('#tip')!
+  const veil = document.querySelector<HTMLElement>('#veil')!
   const reset = document.querySelector<HTMLButtonElement>('#reset')!
   let animation = 0
   let dirty = false
   let previous = 0
   const measure = bindFps()
+
+  player.aligned = () => {
+    recall.start()
+    note.left = 0
+    sound?.promise()
+  }
+
+  // Counts only time in play since the ticket was taken.
+  let solving = 0
+  let everRaised = false
+  let note = { text: '', left: 0 }
+  function say(text: string, seconds: number) {
+    note = { text, left: seconds }
+    dirty = true
+  }
+  const marked = () => entrance.marker.visible
+  const tipName = () => !player.canRaise || marked() || solving < stuckAfter ? ''
+    : solving < 2 * stuckAfter ? '提示' : '標示站位'
+
+  function showTip() {
+    const name = tipName()
+    if (name === '提示') say(`站到排隊線上，回頭找售票窗和三色彩棚，再${touch ? '點「舉票」' : '按右鍵或 Q 舉起門票'}。`, 8)
+    else if (name) {
+      entrance.marker.visible = true
+      say('站到地上的腳印上，朝腳尖的方向看。', 8)
+    }
+  }
+
+  function toggleTicket() {
+    if (player.canRaise) {
+      player.raise()
+      everRaised = true
+      if (note.text.startsWith('按右鍵')) note.left = 0
+    } else if (reached(player.progress, 'entrance') && player.items.includes('ticket'))
+      say('票背的圖案已經對過了。', 3)
+    dirty = true
+  }
+
+  // Everything that moves by itself while playing.
+  function tick(seconds: number) {
+    if (note.left > 0 && (note.left -= seconds) <= 0) dirty = true
+    const before = tipName()
+    if (player.canRaise) {
+      if (!solving && !everRaised && !touch) say('按右鍵或 Q 舉起門票。', 8)
+      solving += seconds
+    } else {
+      solving = 0
+      if (marked()) {
+        entrance.marker.visible = false
+        dirty = true
+      }
+    }
+    if (tipName() !== before) dirty = true
+    if (recall.active) {
+      recall.step(seconds)
+      entrance.restoreAwnings(recall.colour)
+      dirty = true
+    }
+    sound?.listen(player.raised ? comparison.closeness(camera) : undefined)
+    updateCaption()
+  }
 
   function renderView() {
     const verb = player.action
@@ -77,21 +146,35 @@ function start() {
     const name = key === 'E' ? verb : '測試' + verb
     const text = touch ? name : key + '　' + name
     if (action.textContent !== text) action.textContent = text
-    const { message } = player
+    const message = note.left > 0 ? note.text : player.message
     if (prompt.textContent !== message) prompt.textContent = message
     book.hidden = player.ended
     if (touch) stick.hidden = player.seated
     stick.classList.toggle('fast', player.running)
     hud.classList.toggle('active', !action.hidden)
+    raise.hidden = !touch || !player.canRaise
+    raise.classList.toggle('new', !everRaised)
+    const label = player.raised ? '放下' : '舉票'
+    if (raise.textContent !== label) raise.textContent = label
+    const hintName = tipName()
+    tip.hidden = !hintName
+    const tipText = touch ? hintName : 'H　' + hintName
+    if (tip.textContent !== tipText) tip.textContent = tipText
+    veil.style.opacity = String(player.veil)
     renderer.render(scene, camera)
+    if (player.raised) comparison.draw(renderer, scene)
     dirty = false
   }
 
   function frame(now: number) {
     if (state !== 'playing') return
     // Idle frames normally skip rendering, which would hide the real cost of the view.
-    if (player.step(Math.max(0, now - previous) / 1000) || dirty || measure) renderView()
-    showGoal(player.goal, Math.max(0, now - previous) / 1000)
+    const seconds = Math.max(0, now - previous) / 1000
+    if (player.step(seconds)) dirty = true
+    // Long stalls must not eat the memory or jump the hints ahead.
+    tick(Math.min(seconds, 0.1))
+    if (dirty || measure) renderView()
+    showGoal(player.goal, seconds)
     measure?.(now - previous)
     previous = now
     animation = requestAnimationFrame(frame)
@@ -184,6 +267,8 @@ function start() {
       dirty = true
     },
     take: () => interact(),
+    raise: toggleTicket,
+    tip: showTip,
     pause: () => pause('觸控已中斷。'),
   }) : undefined
   const pauseButton = document.querySelector<HTMLButtonElement>('#pause')!
@@ -203,7 +288,11 @@ function start() {
     hud.hidden = true
     pauseButton.hidden = true
     clearInterval(timer)
+    sound?.listen()
     void sound?.pause()
+    veil.style.opacity = '0'
+    // The drawing is put away, so it must not stay behind the menu.
+    renderer.render(scene, camera)
     if (document.pointerLockElement === canvas) document.exitPointerLock()
     caption.textContent = hint.textContent = ''
   }
@@ -219,7 +308,10 @@ function start() {
 
   function pause(reason = '') {
     if (state !== 'playing' && state !== 'locking' && state !== 'reading') return
-    if (state === 'reading') reader.close()
+    if (state === 'reading') {
+      reader.close()
+      sound?.hush()
+    }
     suspend('paused')
     save.retry()
     updateMenu(reason)
@@ -228,7 +320,13 @@ function start() {
   }
 
   const book = document.querySelector<HTMLButtonElement>('#book')!
-  const { reader, open } = bindBook(player)
+  const { reader, open } = bindBook(player, () => {
+    // Silent phones still get the words on the page.
+    sound?.play().then(() => {
+      if (state === 'reading') sound?.promise()
+      else if (state !== 'playing') void sound?.pause()
+    }).catch(() => {})
+  })
   if (!touch) book.textContent = 'Tab　物品冊'
 
   function openBook() {
@@ -243,6 +341,7 @@ function start() {
   }
   document.querySelector<HTMLButtonElement>('#close')!.onclick = () => {
     reader.close()
+    sound?.hush()
     state = 'paused'
     begin()
   }
@@ -252,7 +351,8 @@ function start() {
   }
 
   function updateCaption() {
-    const text = subtitles.checked ? sound?.caption() ?? '' : ''
+    const text = !subtitles.checked ? ''
+      : recall.caption || (player.raised ? murmur(comparison.closeness(camera)) : sound?.caption() ?? '')
     if (caption.textContent !== text) caption.textContent = text
   }
 
@@ -265,7 +365,7 @@ function start() {
       entrance.group.visible = true
       enterPark()
       camera.far = 320
-      camera.fov = 70
+      camera.fov = viewFov
       camera.updateProjectionMatrix()
       player.load(next.progress)
       // Continuing an intact save has nothing to write yet.
@@ -284,10 +384,10 @@ function start() {
     }
     const started = performance.now()
     const session = window.setInterval(() => {
-      updateCaption()
       const elapsed = performance.now() - started
-      if (elapsed > 4500) hint.textContent = ''
-      if (elapsed > 7500 && !caption.textContent) clearInterval(timer)
+      if (elapsed <= 4500) return
+      hint.textContent = ''
+      clearInterval(timer)
     }, 100)
     timer = session
     try {
@@ -350,6 +450,11 @@ function start() {
     if (event.repeat) return
     player.key(event.code, true)
     if (event.code === 'KeyE') interact(event.code)
+    if (event.code === 'KeyQ') toggleTicket()
+    if (event.code === 'KeyH') showTip()
+  })
+  document.addEventListener('mousedown', event => {
+    if (event.button === 2 && state === 'playing' && document.pointerLockElement === canvas) toggleTicket()
   })
   document.addEventListener('keyup', event => player.key(event.code, false))
   reset.onclick = () => {
@@ -372,7 +477,7 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
-  status.textContent = 'F01 / v' + version + ' · WebGL 2'
+  status.textContent = 'D02 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>
@@ -385,6 +490,7 @@ function start() {
     if (touch && innerHeight > innerWidth) pause()
     if (state === 'paused' && touch) updateMenu()
     draw()
+    dirty = true
   })
 }
 

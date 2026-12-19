@@ -4,6 +4,11 @@ export type Wall = { x: number; z: number } & (
   { width: number; depth: number } | { radius: number }
 )
 type Point = [number, number]
+// Named pieces can be recoloured later and drawn as lines in a comparison.
+export type Mark = {
+  name: string; shape: T.BufferGeometry; matrix: T.Matrix4; color: number
+  mesh: T.InstancedMesh; index: number
+}
 
 export const iron = 0x293944, red = 0xa34436, ivory = 0xf3daac, gold = 0xe3aa59
 export const teal = 0x497778, stone = 0x82756e, paving = 0xa58e78
@@ -20,29 +25,37 @@ export function createGreybox() {
   const sphere = new T.SphereGeometry(1, 20, 12)
   // Upper half of a barrel running along z, for the entrance awnings.
   const barrel = new T.CylinderGeometry(1, 1, 1, 16, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2)
-  const batches = new Map<T.BufferGeometry, { part: T.Object3D; color: number }[]>()
+  const batches = new Map<T.BufferGeometry, { part: T.Object3D; color: number; name: string }[]>()
+  const marks: Mark[] = []
+  let marking = ''
+  function mark(name: string, build: () => void) {
+    marking = name
+    build()
+    marking = ''
+  }
   function piece(shape: T.BufferGeometry, x: number, y: number, z: number,
     w: number, h: number, d: number, color: number) {
     const part = new T.Object3D()
     part.position.set(x, y, z)
     part.scale.set(w, h, d)
     if (!batches.has(shape)) batches.set(shape, [])
-    batches.get(shape)!.push({ part, color })
+    batches.get(shape)!.push({ part, color, name: marking })
     return part
   }
   function finish() {
     const material = new T.MeshLambertMaterial()
     for (const [shape, parts] of batches) {
       const mesh = new T.InstancedMesh(shape, material, parts.length)
-      parts.forEach(({ part, color }, i) => {
+      parts.forEach(({ part, color, name }, i) => {
         part.updateMatrix()
         mesh.setMatrixAt(i, part.matrix)
         mesh.setColorAt(i, new T.Color(color))
+        if (name) marks.push({ name, shape, matrix: part.matrix, color, mesh, index: i })
       })
       group.add(mesh)
     }
     batches.clear()
-    return { group, walls }
+    return { group, walls, marks }
   }
   function box(x: number, y: number, z: number, w: number, h: number, d: number, color: number) {
     return piece(cube, x, y, z, w, h, d, color)
@@ -97,12 +110,13 @@ export function createGreybox() {
     board.position.set(x, y, z)
     board.rotation.y = angle
     group.add(board)
+    return board
   }
-  function label(text: string, x: number, y: number, z: number, angle = 0, width = 2.6) {
-    panel(x + 0.055 * Math.sin(angle), y, z + 0.055 * Math.cos(angle), width, width / 4, angle, 128, ctx => {
-      ctx.fillStyle = '#252b31'
+  function label(text: string, x: number, y: number, z: number, angle = 0, width = 2.6, lit = false) {
+    const board = panel(x + 0.055 * Math.sin(angle), y, z + 0.055 * Math.cos(angle), width, width / 4, angle, 128, ctx => {
+      ctx.fillStyle = lit ? '#ffd98a' : '#252b31'
       ctx.fillRect(0, 0, 512, 128)
-      ctx.strokeStyle = ctx.fillStyle = '#ffdf9c'
+      ctx.strokeStyle = ctx.fillStyle = lit ? '#5a2112' : '#ffdf9c'
       ctx.lineWidth = 4
       ctx.strokeRect(7, 7, 498, 114)
       ctx.font = 'bold 78px serif'
@@ -110,12 +124,13 @@ export function createGreybox() {
       ctx.fillText(text, 256, 93, 466)
     })
     box(x, y, z, width, width / 4, 0.1, iron).rotation.y = angle
+    return board
   }
   function sign(text: string, x: number, z: number, angle = 0) {
     solid(x, z, 0.14, 0.14, 1.7, iron)
     label(text, x, 2, z, angle)
   }
-  return { group, walls, box, solid, cylinder, ball, awning, foliage, path, panel, label, sign, finish }
+  return { group, walls, mark, box, solid, cylinder, ball, awning, foliage, path, panel, label, sign, finish }
 }
 
 export type Greybox = ReturnType<typeof createGreybox>

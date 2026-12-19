@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { createGreybox, gold, green, iron, ivory, red, stone, teal, type Greybox } from './greybox'
+import { createGreybox, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
 import { buildRoute } from './route'
 import { buildHillside } from './park'
 
@@ -96,8 +96,38 @@ function exitWall({ box, solid }: Greybox) {
   }
 }
 
+// Red, green and yellow stay recognisable after years of sun. The old colours
+// come back only while the promise is remembered.
+const awningColors = [
+  { faded: 0x985a4d, bright: 0xd03a28 },
+  { faded: 0x58806a, bright: 0x2f9a4c },
+  { faded: 0xb39a5c, bright: 0xf7b02e },
+]
+
+// On the queue, looking back at the ticket window and the awnings.
+export const queueSpot = { x: -15, y: 1.18, z: 10, yaw: Math.PI, pitch: 0.1 }
+
+// Two small footprints in a ring, shown only on request.
+function createMarker() {
+  const marker = new T.Group()
+  const material = new T.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.75, depthWrite: false })
+  marker.add(new T.Mesh(new T.RingGeometry(0.42, 0.5, 48), material))
+  for (const side of [-1, 1]) {
+    const sole = new T.Mesh(new T.CircleGeometry(0.085, 20), material)
+    sole.position.set(side * 0.13, 0.08, 0)
+    sole.scale.y = 1.6
+    const heel = new T.Mesh(new T.CircleGeometry(0.065, 20), material)
+    heel.position.set(side * 0.13, -0.15, 0)
+    marker.add(sole, heel)
+  }
+  marker.position.set(queueSpot.x, 0.03, queueSpot.z)
+  marker.rotation.set(-Math.PI / 2, 0, queueSpot.yaw)
+  marker.visible = false
+  return marker
+}
+
 function ticketPlaza(layout: Greybox) {
-  const { box, solid, label, awning } = layout
+  const { box, solid, label, awning, mark } = layout
   // The tall west wing and three covered bays share the front of the park.
   solid(-25, 15, 10, 8, 15, red)
   solid(-35, 14, 10, 7, 6, red)
@@ -110,20 +140,28 @@ function ticketPlaza(layout: Greybox) {
 
   // Low window on the left of the queue.
   solid(-17.8, 19, 3.6, 2, 2.65, red)
-  box(-17.8, 1.48, 18, 3.25, 1.15, 0.05, iron)
   solid(-17.8, 17.88, 3.45, 0.4, 0.88, red)
-  box(-17.8, 0.88, 17.88, 3.45, 0.09, 0.4, ivory)
-  for (const x of [-19.4, -18.8, -16.8, -16.2]) box(x, 1.48, 17.95, 0.06, 1.16, 0.08, ivory)
-  box(-17.8, 2.44, 17.62, 3.65, 0.11, 1, iron).rotation.x = -0.34
+  mark('window', () => {
+    box(-17.8, 1.48, 18, 3.25, 1.15, 0.05, iron)
+    box(-17.8, 0.88, 17.88, 3.45, 0.09, 0.4, ivory)
+    for (const x of [-19.4, -18.8, -16.8, -16.2]) box(x, 1.48, 17.95, 0.06, 1.16, 0.08, ivory)
+    box(-17.8, 2.44, 17.62, 3.65, 0.11, 1, iron).rotation.x = -0.34
+  })
   label('售 票 亭', -17.8, 2.98, 17.9, Math.PI)
-  for (const x of [-20, -12.25, -6.75, -1.25]) solid(x, 19, 0.64, 3, 3.5, red)
+  mark('pillars', () => {
+    for (const x of [-20, -12.25, -6.75, -1.25]) solid(x, 19, 0.64, 3, 3.5, red)
+  })
   // Two plain awnings span each bay, in the order seen from the street.
   const centres = Array.from({ length: 6 }, (_, i) => -16.375 + i * 2.75)
   for (const [i, x] of centres.entries()) {
-    const color = [red, green, gold][i % 3]
-    awning(x, 3.5, 19, 1.36, 0.98, 3.4, color)
+    const color = awningColors[i % 3].faded
     box(x, 3.42, 19, 2.72, 0.16, 3.4, ivory)
-    for (const z of [17.28, 20.72]) box(x, 3.36, z, 2.72, 0.34, 0.06, color)
+    mark('awnings', () => {
+      awning(x, 3.5, 19, 1.36, 0.98, 3.4, color)
+      box(x, 3.36, 17.28, 2.72, 0.34, 0.06, color)
+    })
+    // Recoloured with the rest, but its slivers would only clutter the drawing.
+    mark('street valance', () => { box(x, 3.36, 20.72, 2.72, 0.34, 0.06, color) })
   }
   nameTiles(layout, centres)
   welcomeWall(layout)
@@ -132,7 +170,8 @@ function ticketPlaza(layout: Greybox) {
   for (let y = 0.2; y < 3.4; y += 0.3) box(-9.5, y, 19.2, 5.1, 0.05, 0.06, iron)
   label('入口 ↑', -14.2, 2.8, 21.2)
   label('禁止逆行', -14.2, 2.65, 17.2, Math.PI)
-  label('出 口', -4, 3.1, 16.65, Math.PI, 3)
+  const exitSign = label('出 口', -4, 3.1, 16.65, Math.PI, 3)
+  const exitSignLit = label('出 口', -4, 3.1, 16.65, Math.PI, 3, true)
   label('出 口', -4, 3.1, 21.16)
   label('出 口', -0.91, 2.1, 19, Math.PI / 2, 2.2)
   for (const x of [-6.3, -1.7]) solid(x, 18.8, 0.24, 3.5, 1.05, teal)
@@ -150,6 +189,10 @@ function ticketPlaza(layout: Greybox) {
   box(-13.02, 1.34, 5.6, 0.06, 2.4, 2.7, iron)
   for (const z of [4.7, 6.5]) box(-13.08, 1.34, z, 0.1, 2.2, 0.85, red)
   label('即拍即取', -13.12, 2.7, 5.6, -Math.PI / 2)
+  return (lit: boolean) => {
+    exitSign.visible = !lit
+    exitSignLit.visible = lit
+  }
 }
 
 export function createEntrance() {
@@ -159,7 +202,7 @@ export function createEntrance() {
   sun.position.set(4, 5, -2)
   group.add(sun, new T.HemisphereLight(0xffedd7, 0x767b9d, 1.65))
   box(58, -0.13, -58, 236, 0.1, 196, 0x465744)
-  ticketPlaza(layout)
+  const exitSign = ticketPlaza(layout)
   buildRoute(layout)
   buildHillside(layout)
 
@@ -182,5 +225,19 @@ export function createEntrance() {
   }
   const tickets = [ticket(-15, 0.03, 14.32), ticket(-17.8, 0.99, 17.8)]
   tickets[1].rotation.x = -0.7
-  return { ...layout.finish(), tickets }
+  const marker = createMarker()
+  group.add(marker)
+  const finished = layout.finish()
+  const awnings = finished.marks.filter(mark => ['awnings', 'street valance'].includes(mark.name)).map(mark => ({
+    ...mark, bright: new T.Color(awningColors.find(c => c.faded === mark.color)!.bright), faded: new T.Color(mark.color),
+  }))
+  const mixed = new T.Color()
+  // 0 as found, 1 as remembered.
+  function restoreAwnings(amount: number) {
+    for (const { mesh, index, faded, bright } of awnings) {
+      mesh.setColorAt(index, mixed.lerpColors(faded, bright, amount))
+      mesh.instanceColor!.needsUpdate = true
+    }
+  }
+  return { ...finished, tickets, exitSign, marker, restoreAwnings }
 }

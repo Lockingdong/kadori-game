@@ -70,7 +70,7 @@
     #caption:empty,#hint:empty {display:none}
     @media (max-aspect-ratio: 1/1) {header {top:6%}}
     @media (max-height:540px) {header {top:5%} h1 {font-size:36px} p {margin:6px 0}}
-    body.touch canvas, #take, #book, #pause {touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+    body.touch canvas, #take, #raise, #tip, #book, #pause {touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
     #hint,#caption {pointer-events:none}
     body:not(.touch) #hint {top:calc(var(--top) + 108px)}
     .touch #objective {font-size:13px;padding:8px 12px}
@@ -79,6 +79,13 @@
     #stick i {position:absolute;inset:30%;background:#fff1d699;border:1px solid #fff1d6;border-radius:50%}
     #stick.fast {border-color:#ffce69;background:#cc7d2944}
     #take {position:absolute;pointer-events:auto;right:max(9%,var(--right));bottom:max(15%,var(--bottom));border-radius:50%;width:76px;height:76px;padding:0;background:#ffe2a2;color:#222936;font-weight:bold;box-shadow:0 0 0 5px #10172266}
+    #veil {position:fixed;inset:0;background:#0d1925;opacity:0;pointer-events:none}
+    #raise {position:absolute;pointer-events:auto;right:calc(max(9%,var(--right)) + 92px);bottom:calc(max(15%,var(--bottom)) + 44px);border-radius:50%;width:64px;height:64px;padding:0;letter-spacing:0}
+    #raise.new {border-color:#ffce69;box-shadow:0 0 0 5px #ffce6966}
+    #tip {position:absolute;top:calc(var(--top) + 58px);right:var(--right);padding:0 12px;font-size:14px;letter-spacing:.06em}
+    .touch #tip {pointer-events:auto}
+    #memory button {font:16px sans-serif;background:#22343f;color:#fff1d6}
+    #memory button:hover,#memory button:focus-visible {background:#874324}
     .touch #hint {white-space:pre-line;top:calc(var(--top) + 92px);left:var(--left);transform:none;font-size:12px;max-width:29%;letter-spacing:0;padding:6px 10px}
     .touch #hud:not([hidden]) ~ #caption {top:var(--top);max-width:calc(100% - 2 * max(var(--left),var(--right)) - 194px);font-size:14px;padding:7px 8px;letter-spacing:0}
     #reader {position:fixed;inset:var(--top) var(--right) var(--bottom) var(--left);padding:0;
@@ -123,6 +130,7 @@
     <div id="starts"><button id="enter" hidden>進入樂園</button><button id="fresh" hidden>新遊戲</button></div>
     <div id="saveNote" role="status"></div>
   </header>
+  <div id="veil"></div>
   <div id="hud" hidden>
     <button id="book" aria-haspopup="dialog">物品冊</button>
     <div id="objective" role="status"></div>
@@ -130,6 +138,8 @@
     <div id="prompt" role="status"></div>
     <div id="stick" hidden><i></i></div>
     <button id="take" hidden>拿票</button>
+    <button id="raise" hidden>舉票</button>
+    <button id="tip" hidden>提示</button>
     <div id="action" hidden>Ｅ　拿票</div>
   </div>
   <div id="hint"></div>
@@ -158,6 +168,7 @@
         <h2>遊客須知</h2>
         <p>搭乘遊樂設施前，請先核對入口的身高標示。身高不足的小朋友，請勿搭乘。</p>
         <p>如與家人走散，請向園區工作人員求助，並留意園內廣播。</p>
+        <div id="memory" hidden><button id="again">再聽一次</button><p id="remembered"></p></div>
       </div>
     </article>
   </dialog>

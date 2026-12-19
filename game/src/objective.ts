@@ -1,6 +1,6 @@
 import type { Goal } from './progress'
 
-// Seconds of play without progress before a reminder. D02 shares this limit.
+// Seconds of play without progress before a reminder, shared with the hints.
 export const stuckAfter = 60
 const shownFor = 6
 

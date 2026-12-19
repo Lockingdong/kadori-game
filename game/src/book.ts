@@ -1,5 +1,6 @@
 import type { Player } from './player'
-import type { Item } from './progress'
+import { reached, type Item } from './progress'
+import { promise } from './recall'
 
 const documents: Record<Exclude<Item, 'ticket'>, { title: string; note: string }> = {
   poster: { title: '尋人啟事', note: '辦公室布告欄' },
@@ -8,7 +9,7 @@ const documents: Record<Exclude<Item, 'ticket'>, { title: string; note: string }
 }
 
 // Goal on top, then the list of belongings. A single item opens straight away.
-export function bindBook(player: Player) {
+export function bindBook(player: Player, replay: () => void) {
   const find = <E extends HTMLElement>(id: string) => document.querySelector<E>('#' + id)!
   const reader = find<HTMLDialogElement>('reader')
   const page = find('page')
@@ -18,6 +19,9 @@ export function bindBook(player: Player) {
   const front = find('front')
   const back = find('back')
   const flip = find<HTMLButtonElement>('flip')
+  const memory = find('memory')
+  const again = find<HTMLButtonElement>('again')
+  const remembered = find('remembered')
   const contents = find<HTMLButtonElement>('contents')
   const zoom = find<HTMLButtonElement>('zoom')
 
@@ -55,6 +59,10 @@ export function bindBook(player: Player) {
     show(list)
   }
 
+  again.onclick = () => {
+    remembered.textContent = `「${promise}」`
+    replay()
+  }
   flip.onclick = () => show(front.hidden ? front : back)
   contents.onclick = () => {
     showList()
@@ -71,6 +79,8 @@ export function bindBook(player: Player) {
     open() {
       goal.querySelector('strong')!.textContent = player.goal.title
       goal.querySelector('span')!.textContent = player.goal.detail
+      memory.hidden = !reached(player.progress, 'entrance')
+      remembered.textContent = ''
       reader.showModal()
       if (player.items.length === 1) open(player.items[0])
       else showList()

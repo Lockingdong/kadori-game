@@ -56,6 +56,7 @@ export function worldOf(progress: Progress, leaving = false) {
     hasTicket: !['awake', 'deposit', 'farewell'].includes(stage) && !leaving,
     flapOpen: stage === 'entrance' || (reached(progress, 'truth') && !farewell && !leaving),
     exitOpen: stage === 'deposit' || leaving,
+    exitLit: reached(progress, 'entrance'),
     houseOpen: reached(progress, 'height'),
     staffOpen: reached(progress, 'mirror'),
     officeOpen: reached(progress, 'truth'),
@@ -81,7 +82,7 @@ export function goalOf(progress: Progress, leaving = false): Goal {
   if (leaving) return { title: '門開了。', detail: '穿過出口的鐵門。' }
   switch (progress.stage) {
     case 'awake': return { title: '腳邊好像有一張票。', detail: '低頭看看腳邊，或到售票窗口拿一張門票。' }
-    case 'ticket': return { title: '到排隊線那邊，看看彩棚。', detail: '沿著地上的排隊線往園內走幾步，再回頭看售票窗和彩棚。' }
+    case 'ticket': return { title: '到排隊線那邊，看看彩棚。', detail: '沿著地上的排隊線往園內走幾步，回頭舉起門票，和售票窗、彩棚對在一起。' }
     case 'entrance': return { title: '去出口的鐵門邊。', detail: '沿木馬旁的步道走到出口，把門票投入票箱。' }
     case 'deposit': return { title: '門開了，走出去吧。', detail: '穿過出口的鐵門。' }
     case 'loop': return { title: '去月台，從高處看看。', detail: '沿步道上月台，從紅色車頭旁踏上鋼網。' }
