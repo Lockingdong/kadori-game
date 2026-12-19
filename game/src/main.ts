@@ -206,7 +206,7 @@ function start() {
     if (entering) {
       entrance.group.visible = true
       enterPark()
-      camera.far = 250
+      camera.far = 320
       camera.fov = 70
       camera.updateProjectionMatrix()
       player.reset()

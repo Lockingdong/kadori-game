@@ -9,5 +9,11 @@
 - https://news.tvbs.com.tw/life/158154
 - https://news.tvbs.com.tw/local/95927
 - https://newtalk.tw/news/view/2017-10-31/100104
+- https://home.gamer.com.tw/artwork.php?sn=3142856（2005 年全景、營業時期入口、1980 年規劃圖、圍牆壁畫）
+- https://home.gamer.com.tw/artwork.php?sn=1954714（八爪章魚、雲霄飛車、入口遺跡）
+- https://harrisdr99.pixnet.net/blog/posts/9455701742（拆除前空拍、設施壁畫名稱）
+- https://spectralcodex.com/beitun-katolis-world/（黃底歡迎牆）
+
+鬼屋巨臉的出處待查：清冊所列 abnf.co 憑證失效無法開啟，另有報導提到亞哥花園有巨大國劇臉譜，定稿前需確認沒有混用。
 
 記錄每份素材來源與授權；未取得授權不得直接使用於正式作品。

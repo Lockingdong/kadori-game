@@ -1,6 +1,18 @@
 import * as T from 'three'
 import { gold, iron, ivory, red, teal, type Greybox } from './greybox'
 
+// Height of the hillside behind the fence. The wheel stands on the western
+// shoulder. The raceway lies on an even slope facing the platform, and the
+// low eastern saddle behind it keeps the setting sun in view.
+function hill(x: number, z: number) {
+  const back = -78 - z
+  if (back <= 0) return 0
+  const { smoothstep } = T.MathUtils
+  const west = 17 * smoothstep(back, 0, 36) + 0.1 * Math.max(0, back - 36) + 1.6 * Math.sin(x * 0.09) * smoothstep(back, 30, 70)
+  const east = Math.min(19, 8 * smoothstep(back, 0, 12) + 0.24 * Math.max(0, back - 12))
+  return T.MathUtils.lerp(west, east, smoothstep(x, 30, 72))
+}
+
 function createSky() {
   const material = new T.ShaderMaterial({
     side: T.BackSide,
@@ -99,7 +111,7 @@ export function createPark() {
   backdrop.add(base)
   function enterPark() {
     backdrop.visible = false
-    wheel.position.set(-4, 6, -112)
+    wheel.position.set(-4, hill(-4, -112) - 0.5, -112)
     wheel.scale.setScalar(2.65)
     wheel.rotation.y = 0.72
     scene.fog = new T.FogExp2(0x938288, 0.0036)
@@ -108,58 +120,83 @@ export function createPark() {
 }
 
 function coaster({ group, box }: Greybox) {
-  const rail = new T.MeshLambertMaterial({ color: 0xab5436 })
+  const steel = new T.MeshLambertMaterial({ color: 0xab5436 })
+  const yellow = new T.MeshLambertMaterial({ color: 0xd9a032 })
   const frame = 0x39556a
-  // The high west crest falls behind the station. The nearer run sweeps
-  // in front of the raceway, completing a loop before climbing east.
-  const curves = [
-    [[-65, 6, -58], [-36, 28, -72], [-4, 12, -62], [28, 12, -54],
-      [56, 4, -46], [88, 2.2, -48], [116, 6, -52], [138, 15, -64], [146, 22, -74]],
-    [[-65, 6, -58], [-34, 14, -78], [0, 7, -76], [20, 5.5, -69], [36, 5.5, -69],
-      [68, 4.5, -58], [108, 6.5, -62], [138, 15, -76], [146, 22, -74]],
-  ]
-  for (const [index, points] of curves.entries()) {
-    const line = new T.CatmullRomCurve3(points.map(([x, y, z]) => new T.Vector3(x, y, z)))
-    const tube = new T.TubeGeometry(line, 144, 0.2, 6)
+  const z = -69, loopX = 84, loopRadius = 8
+  // One shuttle line: west tower, station, loop, then a steep spike that stops
+  // in mid-air. The level run east of the station is kept clear for C02.
+  const line = new T.CatmullRomCurve3([
+    [-58, 24], [-50, 24], [-40, 21], [-22, 11.5], [-6, 6.4], [8, 5.5], [24, 5.5], [40, 5.5], [54, 5],
+    [70, 3.2], [84, 2.8], [98, 3.2], [108, 5.5], [116, 11], [123, 20], [128.5, 31], [132, 42],
+  ].map(([x, y]) => new T.Vector3(x, y, z)), false, 'centripetal')
+  for (const dz of [-0.85, 0.85]) {
+    const track = new T.Mesh(new T.TubeGeometry(line, 200, 0.2, 6), steel)
+    track.position.z = dz
+    const loop = new T.Mesh(new T.TorusGeometry(loopRadius, 0.26, 6, 64), yellow)
+    loop.position.set(loopX, 2.8 + loopRadius, z + dz)
+    group.add(track, loop)
+  }
+  const points = line.getSpacedPoints(170)
+  for (const [i, p] of points.entries()) {
+    box(p.x, p.y, z, 0.12, 0.12, 1.95, iron)
+    if (i % 3 || (p.x > -12.5 && p.x < 38.5)) continue
     for (const dz of [-0.85, 0.85]) {
-      const track = new T.Mesh(tube, rail)
-      track.position.z = dz
-      group.add(track)
-      if (!index) {
-        const loop = new T.Mesh(new T.TorusGeometry(10.5, 0.22, 6, 64), rail)
-        loop.position.set(88, 12.7, -48 + dz)
-        group.add(loop)
-      }
-    }
-    for (const [i, p] of line.getSpacedPoints(144).entries()) {
-      box(p.x, p.y, p.z, 0.12, 0.12, 1.95, iron)
-      if (i % 3 || (p.x > -12.5 && p.x < 38.5 && p.z > -74)) continue
-      for (const dz of [-0.85, 0.85]) {
-        box(p.x, p.y / 2, p.z + dz, 0.24, p.y, 0.24, frame)
-        box(p.x, p.y / 2, p.z + dz, 0.14, p.y, 0.14, frame).rotation.z = 0.23
-      }
+      box(p.x, p.y / 2, z + dz, 0.24, p.y, 0.24, frame)
+      // Lean each brace toward the higher side so it never clears the rail.
+      if (p.x > 122) continue
+      box(p.x, p.y / 2, z + dz, 0.14, p.y, 0.14, frame).rotation.z = p.x < loopX ? 0.23 : -0.12
     }
   }
-  for (let i = 0; i < 36; i++) {
-    const angle = i * Math.PI / 18
-    box(88 + 10.5 * Math.cos(angle), 12.7 + 10.5 * Math.sin(angle), -48, 0.14, 0.14, 2, iron)
+  // Inside the fence, portals straddle the route: one leg behind the north
+  // fence, the other on the ramp parapet. Neither adds a collision.
+  for (const x of [-2, 4, 10, 16, 21]) {
+    const { y } = points.reduce((a, b) => Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a)
+    for (const leg of [-74.4, -67]) box(x, y / 2, leg, 0.24, y, 0.24, frame)
+    box(x, y - 0.3, -70.7, 0.22, 0.26, 7.6, frame)
+  }
+  // Lattice tower under the spike.
+  for (let y = 4; y < 40; y += 4) {
+    const { x } = points.find(p => p.x > 108 && p.y > y)!
+    for (const dz of [-0.85, 0.85]) box((x + 132) / 2, y, z + dz, 132 - x, 0.14, 0.14, frame)
+    box(132, y, z, 0.14, 0.14, 1.8, frame)
+  }
+  for (let i = 0; i < 28; i++) {
+    const angle = i * Math.PI / 14
+    box(loopX + loopRadius * Math.cos(angle), 2.8 + loopRadius + loopRadius * Math.sin(angle), z,
+      0.14, 0.14, 2, iron)
   }
 }
 
-function raceway({ group, cylinder, box }: Greybox) {
-  const hill = cylinder(112, 6, -114, 1, 12, 0x596649)
-  hill.scale.set(44, 12, 30)
+const track = { x: 112, z: -114, w: 40, d: 27 }
+function onTrack(x: number, z: number) {
+  return ((x - track.x) / track.w) ** 2 + ((z - track.z) / track.d) ** 2 < 1
+}
+
+function raceway({ group, box }: Greybox) {
   const circuit = new T.CatmullRomCurve3([
     [78, -110], [90, -130], [118, -136], [142, -126], [146, -108], [134, -94],
     [132, -118], [118, -124], [100, -118], [116, -112], [118, -100], [100, -98],
     [106, -106], [92, -112], [88, -98],
   ].map(([x, z]) => new T.Vector3(x, 0, z)), true)
-  const road = new T.Mesh(new T.TubeGeometry(circuit, 192, 2.4, 8, true),
-    new T.MeshLambertMaterial({ color: 0x888380 }))
-  road.scale.y = 0.06
-  road.position.y = 12
-  group.add(road)
-  for (let i = 0; i < 14; i++) box(88 + i * 1.2, 12.28, -92, 1.1, 0.55, 0.75, i % 2 ? ivory : red)
+  // Drape a flattened tube over the slope.
+  const road = new T.TubeGeometry(circuit, 192, 2.4, 8, true)
+  const at = road.attributes.position
+  for (let i = 0; i < at.count; i++) {
+    at.setY(i, at.getY(i) * 0.06 + hill(at.getX(i), at.getZ(i)) + 0.15)
+  }
+  road.computeVertexNormals()
+  group.add(new T.Mesh(road, new T.MeshLambertMaterial({ color: 0x888380 })))
+  for (let i = 0; i < 14; i++) box(88 + i * 1.2, hill(96, -92) + 0.4, -92, 1.1, 0.7, 0.75, i % 2 ? ivory : red)
+}
+
+function slope({ group }: Greybox) {
+  const west = -130, east = 230, north = -240, south = -78
+  const ground = new T.PlaneGeometry(east - west, south - north, 45, 27).rotateX(-Math.PI / 2)
+    .translate((east + west) / 2, 0, (north + south) / 2)
+  const at = ground.attributes.position
+  for (let i = 0; i < at.count; i++) at.setY(i, hill(at.getX(i), at.getZ(i)) - 0.06)
+  group.add(new T.Mesh(ground, new T.MeshLambertMaterial({ color: 0x44563f, flatShading: true })))
 }
 
 // These shapes are all behind the fence. The two playable paths up to
@@ -167,10 +204,12 @@ function raceway({ group, cylinder, box }: Greybox) {
 export function buildHillside(layout: Greybox) {
   const { box, cylinder, foliage } = layout
   coaster(layout)
+  slope(layout)
   raceway(layout)
   // West pavilion below the wheel.
-  for (const x of [-16, -8]) for (const z of [-92, -86]) box(x, 3, z, 0.18, 6, 0.18, teal)
-  for (let i = 0; i < 5; i++) cylinder(-12, 6 + i * 0.56, -89, 5.5 - i, 0.6, i % 2 ? gold : teal)
+  const terrace = hill(-12, -89)
+  for (const x of [-16, -8]) for (const z of [-92, -86]) box(x, terrace + 2, z, 0.18, 8, 0.18, teal)
+  for (let i = 0; i < 5; i++) cylinder(-12, terrace + 6 + i * 0.56, -89, 5.5 - i, 0.6, i % 2 ? gold : teal)
 
   // Repeatable blocks of trees and foothills leave the public paths clear.
   let seed = 157
@@ -180,23 +219,30 @@ export function buildHillside(layout: Greybox) {
   }
   for (let i = 0; i < 24; i++) {
     const x = i * 20 - 180
-    foliage(x, 0, -215 - random() * 14, 46, 22 + random() * 20, 0x465363)
-    foliage(x, 0, -182, 36, 15 + random() * 14, 0x36484a)
+    // The far range dips where the sun goes down.
+    const dip = 1 - 0.45 * Math.exp(-(((x - 95) / 55) ** 2))
+    foliage(x, 4, -225 - random() * 10, 46, (26 + random() * 18) * dip, 0x465363)
   }
   function grove(x: number, z: number, width: number, depth: number, count: number, height: number) {
     for (let i = 0; i < count; i++) {
       const r = 2 + 3.4 * random(), h = (0.4 + 0.6 * random()) * height
-      foliage(x + random() * width, h * 0.34, z + random() * depth, r, h * 0.7,
+      const tx = x + random() * width, tz = z + random() * depth
+      if (onTrack(tx, tz) || Math.hypot(tx + 4, tz + 106) < 9) continue
+      foliage(tx, hill(tx, tz) + h * 0.34, tz, r, h * 0.7,
         [0x364d41, 0x293f38, 0x47573c, 0x3c5345][i % 4])
     }
   }
-  grove(-70, -158, 250, 14, 240, 18)
-  grove(-70, -142, 138, 44, 240, 13)
-  grove(68, -86, 100, 8, 110, 9)
-  grove(-64, -92, 46, 44, 120, 8)
-  grove(46, -74, 96, 18, 130, 4.4)
+  grove(-90, -200, 150, 40, 260, 10)
+  grove(60, -176, 120, 34, 150, 5)
+  grove(-70, -158, 138, 60, 300, 9)
+  grove(150, -150, 60, 70, 120, 8)
+  grove(-125, -150, 60, 70, 90, 10)
+  grove(-20, -88, 66, 9, 50, 4)
+  grove(50, -90, 110, 8, 90, 3.4)
+  grove(-64, -92, 46, 16, 60, 7)
+  grove(46, -66, 70, 10, 90, 4)
   grove(44, -50, 96, 5, 95, 2.2)
   grove(-66, -82, 22, 122, 150, 16)
-  grove(118, -134, 22, 174, 190, 14)
+  grove(118, -62, 22, 102, 130, 14)
   grove(-44, 44, 170, 12, 170, 8)
 }

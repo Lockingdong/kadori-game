@@ -7,6 +7,7 @@ type Point = [number, number]
 
 export const iron = 0x293944, red = 0xa34436, ivory = 0xf3daac, gold = 0xe3aa59
 export const teal = 0x497778, stone = 0x82756e, paving = 0xa58e78
+export const green = 0x4c8a55, blue = 0x2f5da8
 
 // All dimensions are metres. Keep static pieces batched by shape, including
 // the plantings and railings. Tickets and readable signs stay separate.
@@ -16,6 +17,9 @@ export function createGreybox() {
   const cube = new T.BoxGeometry()
   const drum = new T.CylinderGeometry(1, 1, 1, 32)
   const crown = new T.DodecahedronGeometry(1)
+  const sphere = new T.SphereGeometry(1, 20, 12)
+  // Upper half of a barrel running along z, for the entrance awnings.
+  const barrel = new T.CylinderGeometry(1, 1, 1, 16, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2)
   const batches = new Map<T.BufferGeometry, { part: T.Object3D; color: number }[]>()
   function piece(shape: T.BufferGeometry, x: number, y: number, z: number,
     w: number, h: number, d: number, color: number) {
@@ -46,6 +50,12 @@ export function createGreybox() {
   function cylinder(x: number, y: number, z: number, r: number, h: number, color: number) {
     return piece(drum, x, y, z, r, h, r, color)
   }
+  function ball(x: number, y: number, z: number, r: number, h: number, color: number) {
+    return piece(sphere, x, y, z, r, h, r, color)
+  }
+  function awning(x: number, y: number, z: number, r: number, h: number, depth: number, color: number) {
+    piece(barrel, x, y, z, r, h, depth, color)
+  }
   function solid(x: number, z: number, width: number, depth: number, h: number, color: number) {
     walls.push({ x, z, width, depth })
     box(x, h / 2 - 0.04, z, width, h + 0.08, depth, color)
@@ -74,32 +84,38 @@ export function createGreybox() {
     road.computeVertexNormals()
     group.add(new T.Mesh(road, pathMaterial))
   }
-  function label(text: string, x: number, y: number, z: number, angle = 0, width = 2.6) {
-    const sign = document.createElement('canvas')
-    sign.width = 512
-    sign.height = 128
-    const ctx = sign.getContext('2d')!
-    ctx.fillStyle = '#252b31'
-    ctx.fillRect(0, 0, 512, 128)
-    ctx.strokeStyle = ctx.fillStyle = '#ffdf9c'
-    ctx.lineWidth = 4
-    ctx.strokeRect(7, 7, 498, 114)
-    ctx.font = 'bold 78px serif'
-    ctx.textAlign = 'center'
-    ctx.fillText(text, 256, 93, 466)
-    const map = new T.CanvasTexture(sign)
+  // One printed face. `pixels` is the texture height.
+  function panel(x: number, y: number, z: number, width: number, height: number, angle: number,
+    pixels: number, draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void) {
+    const face = document.createElement('canvas')
+    face.height = pixels
+    face.width = Math.round(pixels * width / height)
+    draw(face.getContext('2d')!, face.width, face.height)
+    const map = new T.CanvasTexture(face)
     map.colorSpace = T.SRGBColorSpace
-    const board = new T.Mesh(new T.PlaneGeometry(width, width / 4), new T.MeshBasicMaterial({ map }))
-    board.position.set(x + 0.055 * Math.sin(angle), y, z + 0.055 * Math.cos(angle))
+    const board = new T.Mesh(new T.PlaneGeometry(width, height), new T.MeshBasicMaterial({ map }))
+    board.position.set(x, y, z)
     board.rotation.y = angle
     group.add(board)
+  }
+  function label(text: string, x: number, y: number, z: number, angle = 0, width = 2.6) {
+    panel(x + 0.055 * Math.sin(angle), y, z + 0.055 * Math.cos(angle), width, width / 4, angle, 128, ctx => {
+      ctx.fillStyle = '#252b31'
+      ctx.fillRect(0, 0, 512, 128)
+      ctx.strokeStyle = ctx.fillStyle = '#ffdf9c'
+      ctx.lineWidth = 4
+      ctx.strokeRect(7, 7, 498, 114)
+      ctx.font = 'bold 78px serif'
+      ctx.textAlign = 'center'
+      ctx.fillText(text, 256, 93, 466)
+    })
     box(x, y, z, width, width / 4, 0.1, iron).rotation.y = angle
   }
   function sign(text: string, x: number, z: number, angle = 0) {
     solid(x, z, 0.14, 0.14, 1.7, iron)
     label(text, x, 2, z, angle)
   }
-  return { group, walls, box, solid, cylinder, foliage, path, label, sign, finish }
+  return { group, walls, box, solid, cylinder, ball, awning, foliage, path, panel, label, sign, finish }
 }
 
 export type Greybox = ReturnType<typeof createGreybox>

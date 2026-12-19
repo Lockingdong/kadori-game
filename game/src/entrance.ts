@@ -1,9 +1,64 @@
 import * as T from 'three'
-import { createGreybox, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
+import { createGreybox, gold, green, iron, ivory, red, stone, teal, type Greybox } from './greybox'
 import { buildRoute } from './route'
 import { buildHillside } from './park'
 
-function ticketPlaza({ box, solid, walls, label }: Greybox) {
+// Six white tiles over the six awnings. Both faces read from right to left,
+// so each tile carries a different character on its street and park sides.
+function nameTiles({ box, panel }: Greybox, centres: number[]) {
+  const name = [...'卡哆里遊樂園']
+  for (const [i, x] of centres.entries()) {
+    for (const dx of [-0.4, 0.4]) box(x + dx, 4.7, 19, 0.07, 1.1, 0.07, iron)
+    box(x, 5.75, 19, 1.44, 1.44, 0.12, iron)
+    for (const side of [1, -1]) {
+      const char = name[side > 0 ? name.length - 1 - i : i]
+      panel(x, 5.75, 19 + side * 0.07, 1.36, 1.36, side > 0 ? 0 : Math.PI, 192, (ctx, w, h) => {
+        ctx.fillStyle = '#ece6d6'
+        ctx.fillRect(0, 0, w, h)
+        ctx.fillStyle = '#2b57a6'
+        ctx.font = 'bold 158px serif'
+        ctx.textAlign = 'center'
+        ctx.fillText(char, w / 2, 152)
+      })
+    }
+  }
+}
+
+// The painted retaining wall, across the street from the exit gate.
+function welcomeWall({ solid, box, panel }: Greybox) {
+  const x = -11, z = 37.2, width = 19, height = 5.4
+  solid(x, z, width, 0.5, height, 0x8a7a55)
+  box(x, height + 0.05, z, width + 0.3, 0.18, 0.7, stone)
+  panel(x, height / 2, z - 0.27, width, height, Math.PI, 512, (ctx, w, h) => {
+    ctx.fillStyle = '#d9a52e'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#96342b'
+    ctx.fillRect(0, h * 0.84, w, h * 0.1)
+    ctx.textAlign = 'center'
+    ctx.lineJoin = 'round'
+    function line(text: string, y: number, size: number, color: string, span: number) {
+      ctx.font = `bold ${size}px serif`
+      // Spread the characters evenly, as on the painted original.
+      const chars = [...text]
+      for (const [i, char] of chars.entries()) {
+        const cx = w / 2 + span * w * (i / (chars.length - 1) - 0.5)
+        ctx.lineWidth = size * 0.07
+        ctx.strokeStyle = '#4b2a1c'
+        ctx.strokeText(char, cx, y)
+        ctx.fillStyle = color
+        ctx.fillText(char, cx, y)
+      }
+    }
+    line('歡迎光臨', h * 0.25, 96, '#3565b5', 0.5)
+    line('卡哆里遊樂園', h * 0.6, 168, '#a8352c', 0.78)
+    ctx.font = 'bold 56px sans-serif'
+    ctx.fillStyle = '#3565b5'
+    ctx.fillText('WELCOME TO THE KADORI WORLD', w / 2, h * 0.77, w * 0.86)
+  })
+}
+
+function ticketPlaza(layout: Greybox) {
+  const { box, solid, walls, label, awning } = layout
   // The tall west wing and three covered bays share the front of the park.
   solid(-25, 15, 10, 8, 15, red)
   solid(-35, 14, 10, 7, 6, red)
@@ -23,17 +78,16 @@ function ticketPlaza({ box, solid, walls, label }: Greybox) {
   box(-17.8, 2.44, 17.62, 3.65, 0.11, 1, iron).rotation.x = -0.34
   label('售 票 亭', -17.8, 2.98, 17.9, Math.PI)
   for (const x of [-20, -12.25, -6.75, -1.25]) solid(x, 19, 0.64, 3, 3.5, red)
-  const stripes = [red, gold, teal, ivory]
-  for (let bay = 0; bay < 3; bay++) {
-    const cx = -15 + bay * 5.5
-    for (let i = -5; i <= 5; i++) {
-      const y = 4.25 - i * i * 0.035
-      box(cx + 0.5 * i, y, 19, 0.62, 0.2, 4.6, stripes[(i + 5 + bay) % 4]).rotation.z = -i * 0.125
-      box(cx + 0.5 * i, y - 0.21, 21.26, 0.52, 0.46, 0.1, stripes[(i + 5 + bay) % 4])
-    }
+  // Two plain awnings span each bay, in the order seen from the street.
+  const centres = Array.from({ length: 6 }, (_, i) => -16.375 + i * 2.75)
+  for (const [i, x] of centres.entries()) {
+    const color = [red, green, gold][i % 3]
+    awning(x, 3.5, 19, 1.36, 0.98, 3.4, color)
+    box(x, 3.42, 19, 2.72, 0.16, 3.4, ivory)
+    for (const z of [17.28, 20.72]) box(x, 3.36, z, 2.72, 0.34, 0.06, color)
   }
-  for (const x of [-14.5, -10]) box(x, 4.5, 21, 0.1, 1, 0.1, iron)
-  label('卡哆里遊樂園', -12.25, 5.1, 21, 0, 6)
+  nameTiles(layout, centres)
+  welcomeWall(layout)
   // The street ends at the canopy. The centre bay is a closed shutter.
   solid(-9.5, 19, 5.5, 0.35, 3.4, teal)
   for (let y = 0.2; y < 3.4; y += 0.3) box(-9.5, y, 19.2, 5.1, 0.05, 0.06, iron)

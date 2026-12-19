@@ -1,7 +1,8 @@
-import { gold, iron, ivory, paving, red, stone, teal, type Greybox } from './greybox'
+import * as T from 'three'
+import { blue, gold, green, iron, ivory, paving, red, stone, teal, type Greybox } from './greybox'
 
 // park-overview.png viewed from the south. +x is right, -z runs uphill.
-// Entry, the two middle rides, the front right spinner and the haunted
+// Entry, the two middle rides, the front right octopus and the haunted
 // facade are on different rows. Yaw zero looks north.
 const east = -Math.PI / 2, west = Math.PI / 2, south = Math.PI
 export const checkpoints = [
@@ -82,7 +83,35 @@ function station({ box, solid, label, sign, walls }: Greybox) {
   sign('← 鬼屋', 27, -38, south)
 }
 
-function clearing({ walls, cylinder, box, label }: Greybox) {
+// Domed octopus on the east turntable. Eight curled arms each hold a car.
+function octopus({ group, box, cylinder, ball, label }: Greybox, cx: number, cz: number) {
+  cylinder(cx, 2, cz, 1.15, 3, red)
+  cylinder(cx, 3.8, cz, 2.06, 0.9, blue)
+  ball(cx, 4.2, cz, 1.96, 1.8, ivory)
+  const arm = new T.CatmullRomCurve3([
+    [1.5, 3.1], [3, 4.1], [4.7, 3.7], [5.7, 2.5], [6.7, 2.35], [7.1, 3.1], [6.5, 3.6], [6.1, 3.2],
+  ].map(([r, y]) => new T.Vector3(0, y, r)))
+  const arms = new T.InstancedMesh(new T.TubeGeometry(arm, 36, 0.17, 6),
+    new T.MeshLambertMaterial({ color: ivory }), 8)
+  const pose = new T.Object3D()
+  for (let i = 0; i < 8; i++) {
+    const angle = (i + 0.5) * Math.PI / 4
+    const sin = Math.sin(angle), cos = Math.cos(angle)
+    pose.position.set(cx, 0, cz)
+    pose.rotation.y = angle
+    pose.updateMatrix()
+    arms.setMatrixAt(i, pose.matrix)
+    const color = [blue, gold, ivory, green][i % 4]
+    box(cx + 5.9 * sin, 1.8, cz + 5.9 * cos, 0.12, 1.2, 0.12, iron)
+    ball(cx + 5.9 * sin, 1.05, cz + 5.9 * cos, 1.05, 0.62, color)
+    box(cx + 6.5 * sin, 1.6, cz + 6.5 * cos, 1.35, 0.75, 0.2, color).rotation.y = angle
+  }
+  group.add(arms)
+  label('八爪章魚', cx - 1.3, 2.35, cz, east)
+}
+
+function clearing(layout: Greybox) {
+  const { walls, cylinder, box, label } = layout
   // A shared paved clearing, with round collision following the turntables.
   for (const [cx, cz, radius] of [[25, -18, 7.4], [52, -19, 6.9], [88, 2, 7.8]]) {
     walls.push({ x: cx, z: cz, radius })
@@ -91,7 +120,8 @@ function clearing({ walls, cylinder, box, label }: Greybox) {
     cylinder(cx, 0.48, cz, radius - 0.15, 0.12, stone)
     cylinder(cx, 1.6, cz, 0.85, 2.2, teal)
   }
-  // Carousel, teacups and the radial arms of the low spinner.
+  octopus(layout, 88, 2)
+  // Carousel and teacups.
   for (let i = 0; i < 12; i++) {
     const angle = i * Math.PI / 6
     const sin = Math.sin(angle), cos = Math.cos(angle)
@@ -106,8 +136,6 @@ function clearing({ walls, cylinder, box, label }: Greybox) {
     cylinder(cupX, 1, cupZ, 1.04, 1, [teal, ivory, red][i % 3])
     cylinder(cupX, 1.53, cupZ, 1.1, 0.12, gold)
     cylinder(cupX, 1.6, cupZ, 0.86, 0.05, iron)
-    box(88 + 3 * sin, 1.48, 2 + 3 * cos, 0.2, 0.22, 6, teal).rotation.set(0.15, angle, 0, 'YXZ')
-    box(88 + 6 * sin, 1, 2 + 6 * cos, 1.4, 1, 2.15, i % 2 ? red : gold).rotation.y = angle
   }
   cylinder(25, 4.1, -18, 6.6, 0.6, red)
   for (let i = 0; i < 24; i++) {
@@ -119,7 +147,6 @@ function clearing({ walls, cylinder, box, label }: Greybox) {
   cylinder(25, 7, -18, 0.35, 0.8, gold)
   label('旋轉木馬', 25, 4.1, -11.2)
   label('咖啡杯', 52, 2.45, -18)
-  label('飛天轉盤', 87, 2.45, 2, east)
 }
 
 function hauntedHouse({ box, solid, label }: Greybox) {
@@ -211,7 +238,7 @@ function paths({ path, sign, solid, walls, foliage }: Greybox) {
   sign('鬼屋 →', 64, -6.6, east)
   sign('鬼屋 ↑', 69.5, 16, south)
   sign('鬼屋 →', 72.5, 30.5, south)
-  // Optional east wander past the spinner, bounded by overgrown edges.
+  // Optional east wander past the octopus, bounded by overgrown edges.
   path(4, [66, 32], [86, 28], [100, 18], [102, 2], [96, -13])
   path(4, [72, 13], [82, 16], [92, 15])
 
