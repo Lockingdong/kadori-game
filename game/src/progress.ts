@@ -9,8 +9,15 @@ export type Stage = typeof stages[number]
 export const clues = ['poster_confirmed', 'photo_aligned', 'letter_read'] as const
 export type Clue = typeof clues[number]
 
+// The latest hour shown, for the player only. Nothing is ever locked by it.
+// 04:52 and 06:00 belong to scenes and are never saved. See clock.ts.
+export const hours = ['23:00', '00:00', '01:00', '02:00', '03:00', '04:00', '05:00', '05:55'] as const
+export type Hour = typeof hours[number]
+export type Place = 'exit' | 'platform' | 'house' | 'office'
+
 export type Progress = {
   stage: Stage
+  hour: Hour
   clues: Record<Clue, boolean>
   // The final choice resumes by the exit once it has been reached.
   at_exit: boolean
@@ -21,6 +28,7 @@ export type Progress = {
 export function newProgress(): Progress {
   return {
     stage: 'awake',
+    hour: '23:00',
     clues: { poster_confirmed: false, photo_aligned: false, letter_read: false },
     at_exit: false,
     retry_seen: false,
@@ -33,11 +41,46 @@ export function reached({ stage }: Progress, target: Stage) {
 
 const cluesLeft = (progress: Progress) => clues.filter(clue => !progress.clues[clue]).length
 
+// The hours a stage can be in. The first is certain from the main line alone,
+// the last needs a place to be reached as well.
+export function hoursOf(progress: Progress): [Hour, Hour] {
+  switch (progress.stage) {
+    case 'awake': case 'ticket': return ['23:00', '23:00']
+    case 'entrance': return ['00:00', '01:00']
+    case 'deposit': return ['01:00', '01:00']
+    case 'loop': return ['01:00', '02:00']
+    case 'height': return ['02:00', '03:00']
+    case 'mirror': return [cluesLeft(progress) < clues.length ? '04:00' : '03:00', '04:00']
+    case 'truth': return ['05:00', '05:00']
+    case 'finale': case 'farewell': return [progress.at_exit ? '05:55' : '05:00', '05:55']
+  }
+}
+
+// Time only moves forward.
+function pass(progress: Progress, hour: Hour) {
+  if (hours.indexOf(hour) <= hours.indexOf(progress.hour)) return false
+  progress.hour = hour
+  return true
+}
+
+const visits: Partial<Record<Stage, Place>> = {
+  entrance: 'exit', loop: 'platform', height: 'house', mirror: 'office', finale: 'exit',
+}
+
+// Reaching the place a stage leads to. Returns whether there is news to save.
+export function visit(progress: Progress, place: Place) {
+  if (visits[progress.stage] !== place) return false
+  const first = progress.stage === 'finale' && !progress.at_exit
+  if (first) progress.at_exit = true
+  return pass(progress, hoursOf(progress)[1]) || first
+}
+
 // Only the next event can complete. Early or repeated ones change nothing.
 export function advance(progress: Progress, target: Stage) {
   if (stages.indexOf(target) !== stages.indexOf(progress.stage) + 1) return false
   if (target === 'truth' && cluesLeft(progress)) return false
   progress.stage = target
+  pass(progress, hoursOf(progress)[0])
   return true
 }
 
@@ -45,6 +88,7 @@ export function advance(progress: Progress, target: Stage) {
 export function recordClue(progress: Progress, clue: Clue) {
   if (progress.stage !== 'mirror' || progress.clues[clue]) return false
   progress.clues[clue] = true
+  pass(progress, hoursOf(progress)[0])
   advance(progress, 'truth')
   return true
 }

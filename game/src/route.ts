@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Place } from './progress'
 import { climbHeight, climbZ, deck, onClimb } from './coaster'
 import { blue, gold, green, iron, ivory, paving, red, stone, teal, type Greybox } from './greybox'
 
@@ -22,6 +23,15 @@ export const checkpoints = [
 
 // Playable elevation changes on the public ramp west of the platform, the
 // red-railed stairs on its south edge and the mesh climb to the east.
+// Where an hour passes on the first visit. The exit matches its safe point.
+export function placeAt(x: number, z: number): Place | undefined {
+  const exit = checkpoints[3]
+  if (Math.hypot(x - exit.x, z - exit.z) <= exit.reach) return 'exit'
+  if (x >= deckWest && x <= 34 && z >= -72 && z <= deckSouth) return 'platform'
+  if (x > 40 && x < 68 && z > 12 && z < 26.5) return 'house'
+  if (x > 20 && x < 29 && z > 17 && z < 25) return 'office'
+}
+
 const rampStart = -4, deckWest = 22, deckSouth = -62, foot = -42
 export function floorHeight(x: number, z: number) {
   if (x >= deckWest && x <= 34 && z >= -72 && z <= deckSouth) return deck

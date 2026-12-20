@@ -1,5 +1,5 @@
 import { climbEnd, climbZ } from './coaster'
-import { clues, newProgress, reached, type Progress, type Stage } from './progress'
+import { clues, hoursOf, newProgress, reached, type Progress, type Stage } from './progress'
 import { checkpoints } from './route'
 
 // Test-only travel for ?test. Remove this file and its uses before release.
@@ -18,6 +18,7 @@ const stageNames: [Stage, string][] = [
 function progressAt(stage: Stage): Progress {
   const progress = { ...newProgress(), stage, at_exit: stage === 'finale' }
   for (const clue of clues) progress.clues[clue] = reached(progress, 'truth')
+  progress.hour = hoursOf(progress)[0]
   return progress
 }
 

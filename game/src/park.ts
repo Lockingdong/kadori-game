@@ -1,10 +1,11 @@
 import * as T from 'three'
+import type { SkyUniforms } from './daylight'
 import { buildCoaster, climbEnd, climbZ, nearTrack } from './coaster'
 import { gold, iron, ivory, red, teal, type Greybox } from './greybox'
 
 // Height of the hillside behind the fence. The wheel stands on the western
 // shoulder. The raceway lies on a low, even slope, so the top of the climb
-// looks down on it, and the saddle behind it keeps the setting sun in view.
+// looks down on it, and the saddle behind it keeps the horizon in view.
 function hill(x: number, z: number) {
   const back = -78 - z
   if (back <= 0) return 0
@@ -14,7 +15,12 @@ function hill(x: number, z: number) {
   return T.MathUtils.lerp(west, east, smoothstep(x, 34, 62))
 }
 
-function createSky() {
+// World directions. The moon stands over the hills to the north, right of the
+// wheel. The sun rises past the exit gate, ahead of anyone walking out.
+const moonAt = [0.42, 0.3, -1].map(n => n.toFixed(2))
+const sunAt = [0.45, 0.3, 1].map(n => n.toFixed(2))
+
+function createSky(uniforms: SkyUniforms) {
   const material = new T.ShaderMaterial({
     side: T.BackSide,
     depthWrite: false,
@@ -27,22 +33,30 @@ function createSky() {
         gl_Position = clip.xyww;
       }
     `,
+    uniforms,
     fragmentShader: `
       varying vec3 direction;
+      uniform vec3 zenith, middle, horizon, glow;
+      uniform float moon, sun;
       void main() {
         vec3 ray = normalize(direction);
-        vec3 sun = normalize(vec3(0.42, 0.13, -1.0));
-        float alignment = dot(ray, sun);
-        float west = smoothstep(-0.6, 1.0, alignment);
-        vec3 horizon = mix(vec3(0.14, 0.105, 0.15), vec3(0.74, 0.20, 0.10), west);
-        vec3 dusk = mix(vec3(0.035, 0.045, 0.08), vec3(0.16, 0.085, 0.105), west);
-        vec3 sky = mix(horizon, dusk, smoothstep(0.0, 0.27, ray.y));
-        sky = mix(sky, vec3(0.006, 0.018, 0.034), smoothstep(0.15, 0.62, ray.y));
-        sky = mix(vec3(0.008, 0.017, 0.025), sky, smoothstep(-0.22, 0.0, ray.y));
-        float distanceSq = max(0.0, 2.0 - 2.0 * alignment);
-        sky += vec3(0.6, 0.40, 0.19) * exp(-10.0 * distanceSq);
-        sky += vec3(0.6, 0.35, 0.16) * exp(-170.0 * distanceSq);
-        sky = mix(sky, vec3(1.0, 0.94, 0.72), 1.0 - smoothstep(0.00028, 0.0004, distanceSq));
+        vec3 sky = mix(horizon, middle, smoothstep(0.0, 0.27, ray.y));
+        sky = mix(sky, zenith, smoothstep(0.15, 0.62, ray.y));
+        // Slow bands of cloud left by the rain.
+        float cloud = 0.5 + 0.5 * sin(ray.y * 34.0 + 2.2 * sin(ray.x * 4.1 + 1.0) + 1.6 * sin(ray.z * 5.3));
+        cloud *= smoothstep(0.02, 0.2, ray.y) * (1.0 - smoothstep(0.3, 0.8, ray.y));
+        sky *= 1.0 - 0.2 * cloud;
+
+        float east = dot(ray, normalize(vec3(${sunAt.join()})));
+        sky += glow * smoothstep(-0.2, 1.0, east) * (1.0 - smoothstep(-0.05, 0.45, ray.y));
+        float fromSun = max(0.0, 2.0 - 2.0 * east);
+        sky += sun * vec3(0.75, 0.45, 0.2) * (exp(-9.0 * fromSun) + exp(-120.0 * fromSun)) * (1.0 - 0.45 * cloud);
+        sky = mix(sky, vec3(1.0, 0.94, 0.76), sun * (1.0 - smoothstep(0.0008, 0.0016, fromSun)));
+
+        float fromMoon = max(0.0, 2.0 - 2.0 * dot(ray, normalize(vec3(${moonAt.join()}))));
+        sky += moon * vec3(0.13, 0.17, 0.24) * (0.6 * exp(-14.0 * fromMoon) + exp(-190.0 * fromMoon));
+        sky = mix(sky, vec3(0.76, 0.82, 0.88), moon * (1.0 - smoothstep(0.0002, 0.0004, fromMoon)));
+        sky = mix(0.2 * horizon, sky, smoothstep(-0.22, 0.0, ray.y));
         gl_FragColor = vec4(sky, 1.0);
         #include <colorspace_fragment>
       }
@@ -58,13 +72,14 @@ function createSky() {
 // and the raceway the right. Moving either one changes the second comparison.
 const wheelAt = { x: 22, z: -128 }
 
-export function createPark() {
+export function createPark(uniforms: SkyUniforms, fog: T.FogExp2) {
   const scene = new T.Scene()
-  scene.add(createSky())
+  scene.add(createSky(uniforms))
   const wheel = new T.Group()
   scene.add(wheel)
   const steel = new T.MeshBasicMaterial({ color: 0x19232b })
-  const light = new T.MeshBasicMaterial({ color: 0xffda8a })
+  // The power has been off for years. Pale cabins only catch the moon.
+  const cabin = new T.MeshBasicMaterial({ color: 0x8593a0 })
   const cube = new T.BoxGeometry()
   function box(x: number, y: number, z: number, w: number, h: number, d: number, material = steel) {
     const mesh = new T.Mesh(cube, material)
@@ -93,7 +108,7 @@ export function createPark() {
     box(x / 2, hub + y / 2, 0, 5.5, 0.043, 0.05).rotation.z = angle
     box(x, hub + y, 0, 0.1, 0.45, 1.25)
     box(x, hub + y - 0.23, 0, 0.84, 0.1, 1)
-    box(x, hub + y - 0.51, 0, 0.68, 0.5, 0.9, i % 3 ? light : steel)
+    box(x, hub + y - 0.51, 0, 0.68, 0.5, 0.9, i % 3 ? cabin : steel)
     box(x, hub + y - 0.83, 0, 0.76, 0.33, 1)
   }
 
@@ -108,7 +123,7 @@ export function createPark() {
     }
     ridge.lineTo(100, -60)
     const hill = new T.Mesh(new T.ShapeGeometry(ridge),
-      new T.MeshBasicMaterial({ color: [0x855451, 0x493d44, 0x19232b][layer], side: T.DoubleSide }))
+      new T.MeshBasicMaterial({ color: [0x34465c, 0x24323f, 0x141d27][layer], side: T.DoubleSide }))
     hill.position.z = -18 + layer * 8
     backdrop.add(hill)
   }
@@ -119,7 +134,10 @@ export function createPark() {
     wheel.position.set(wheelAt.x, hill(wheelAt.x, wheelAt.z) - 0.5, wheelAt.z)
     wheel.scale.setScalar(2.4)
     wheel.rotation.y = 0.35
-    scene.fog = new T.FogExp2(0x938288, 0.0036)
+    // Pale enough to stand out against the night from the top of the climb.
+    steel.color.set(0x5c6c7b)
+    cabin.color.set(0xa3afba)
+    scene.fog = fog
   }
   return { scene, enterPark }
 }
@@ -184,7 +202,7 @@ export function buildHillside(layout: Greybox) {
   }
   for (let i = 0; i < 24; i++) {
     const x = i * 20 - 180
-    // The far range dips where the sun goes down.
+    // The far range dips behind the raceway.
     const dip = 1 - 0.45 * Math.exp(-(((x - 95) / 55) ** 2))
     foliage(x, 4, -225 - random() * 10, 46, (26 + random() * 18) * dip, 0x465363)
   }

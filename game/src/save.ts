@@ -1,4 +1,4 @@
-import { clues, newProgress, reached, stages, type Progress } from './progress'
+import { clues, hours, hoursOf, newProgress, reached, stages, type Progress } from './progress'
 
 // Raise only when a field is renamed, removed or changes meaning, and convert
 // older formats in `parse`. New fields just need a default there.
@@ -39,8 +39,14 @@ function parse(text: string): Parsed {
   const expected = reached(saved, 'truth') ? found === clues.length
     : saved.stage === 'mirror' ? found < clues.length : !found
   if (!expected) return damaged
+  // Added in D04. Older saves, and builds that did not know the hour, get the
+  // earliest one their stage allows.
+  const [earliest, latest] = hoursOf(saved)
+  const { hour = earliest } = saved
+  if (!hours.includes(hour) || hours.indexOf(hour) > hours.indexOf(latest)) return damaged
+  const kept = hours.indexOf(hour) < hours.indexOf(earliest) ? earliest : hour
   // Unknown fields stay, so a rollback does not drop what a later build added.
-  return { kind: 'ok', progress: { ...newProgress(), ...saved } }
+  return { kind: 'ok', progress: { ...newProgress(), ...saved, hour: kept } }
 }
 
 export class Save {

@@ -198,9 +198,11 @@ function ticketPlaza(layout: Greybox) {
 export function createEntrance() {
   const layout = createGreybox()
   const { group, box } = layout
-  const sun = new T.DirectionalLight(0xffd7a9, 2.1)
-  sun.position.set(4, 5, -2)
-  group.add(sun, new T.HemisphereLight(0xffedd7, 0x767b9d, 1.65))
+  // Coloured by daylight.ts.
+  const beam = new T.DirectionalLight()
+  beam.position.set(4, 5, -2)
+  const ambient = new T.HemisphereLight()
+  group.add(beam, ambient)
   box(58, -0.13, -58, 236, 0.1, 196, 0x465744)
   const exitSign = ticketPlaza(layout)
   buildRoute(layout)
@@ -229,5 +231,5 @@ export function createEntrance() {
       mesh.instanceColor!.needsUpdate = true
     }
   }
-  return { ...finished, tickets, exitSign, marker, restoreAwnings }
+  return { ...finished, tickets, exitSign, marker, restoreAwnings, beam, ambient }
 }

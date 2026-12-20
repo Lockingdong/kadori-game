@@ -5,7 +5,9 @@ import { bindObjective, stuckAfter } from './objective'
 import { Comparison, viewFov } from './compare'
 import { Recall, murmur } from './recall'
 import { broadcastOf, fragment, schedule } from './broadcast'
+import { Clock } from './clock'
 import { Cues } from './cues'
+import { Daylight } from './daylight'
 import { Hand, handTime } from './hand'
 import { newProgress, reached, resumePoint } from './progress'
 import { Save } from './save'
@@ -33,7 +35,10 @@ const header = document.querySelector('header')!
 const footer = document.querySelector('footer')!
 const notice = document.querySelector('#notice')!
 const caption = document.querySelector('#caption')!
+const hour = document.querySelector<HTMLElement>('#hour')!
 const hint = document.querySelector('#hint')!
+// The thunder that wakes the child, then the announcement.
+const thunderAt = 1, announceAt = 5
 const takenOver = '另一個分頁已更新進度，請重新整理後再繼續。'
 const notSaved = '進度無法儲存，關閉頁面會遺失。'
 function fail(message: string) {
@@ -50,7 +55,8 @@ function start() {
     return
   }
   const renderer = new THREE.WebGLRenderer({ canvas, context })
-  const { scene, enterPark } = createPark()
+  const sky = new Daylight()
+  const { scene, enterPark } = createPark(sky.uniforms, sky.fog)
   const save = new Save(() => testing ? sessionStorage : localStorage, version)
   const found = save.find()
   const { writable } = save
@@ -60,6 +66,7 @@ function start() {
 
   const entrance = createEntrance()
   entrance.group.visible = false
+  sky.bind(entrance)
   scene.add(entrance.group)
   const touch = matchMedia('(pointer: coarse)').matches
   const comparison = new Comparison(queueSpot, ['window', 'awnings', 'pillars'], entrance.marks, touch)
@@ -71,6 +78,7 @@ function start() {
   const thoughts = new Cues()
   const effects = new Cues()
   const air = new Cues()
+  const clock = new Clock(sky, on => sound?.still(on))
   if (testing) player.testSpeed = testSpeed
   const hud = document.querySelector<HTMLElement>('#hud')!
   const prompt = document.querySelector('#prompt')!
@@ -102,6 +110,12 @@ function start() {
     sound?.announce(lines, chime)
   }
 
+  // Waking up. The broadcast replaces these cues once it starts.
+  const wake = () => air.start([
+    { at: thunderAt, text: '［遠處悶雷，窗框輕震］', run: () => sound?.thunder() },
+    { at: announceAt, text: '', run: () => broadcast(broadcastOf(player.progress)) },
+  ], announceAt)
+
   player.took = () => hand.raise()
   player.deposited = () => {
     effects.start([
@@ -125,7 +139,7 @@ function start() {
     ], 3.6)
   }
   // Goals wait until what leads to them has been seen or heard.
-  const telling = () => gates.opening || (player.progress.stage === 'loop' && (thoughts.active || air.active))
+  const telling = () => gates.opening || clock.holding || (player.progress.stage === 'loop' && (thoughts.active || air.active))
 
   // Counts only time in play since the ticket was taken.
   let solving = 0
@@ -189,6 +203,12 @@ function start() {
       dirty = true
     }
     for (const cues of [thoughts, effects, air]) cues.step(seconds)
+    clock.step(seconds, player.progress, player.ending,
+      thoughts.active || air.active || recall.active || player.raised)
+    if (sky.changing) {
+      sky.step(seconds)
+      dirty = true
+    }
     if (recall.active) {
       recall.step(seconds)
       entrance.restoreAwnings(recall.colour)
@@ -359,7 +379,7 @@ function start() {
     // The drawing is put away, so it must not stay behind the menu.
     paint()
     if (document.pointerLockElement === canvas) document.exitPointerLock()
-    caption.textContent = hint.textContent = ''
+    caption.textContent = hint.textContent = hour.textContent = ''
   }
 
   function updateMenu(reason = '') {
@@ -456,6 +476,7 @@ function start() {
     load(progress) {
       settle()
       player.load(progress)
+      clock.load(progress)
       store()
     },
   }) : undefined
@@ -464,6 +485,8 @@ function start() {
     const text = thoughts.text || (!subtitles.checked ? ''
       : recall.caption || effects.text || air.text || (player.raised ? murmur(comparison.closeness(camera)) : sound?.caption() ?? ''))
     if (caption.textContent !== text) caption.textContent = text
+    if (hour.textContent !== clock.text) hour.textContent = clock.text
+    hour.style.opacity = String(clock.opacity)
   }
 
   function play() {
@@ -479,6 +502,7 @@ function start() {
       camera.fov = viewFov
       camera.updateProjectionMatrix()
       player.load(next.progress)
+      clock.load(next.progress)
       // Continuing an intact save has nothing to write yet.
       if (next.fresh || found.kind !== 'ok') store(next.progress, next.fresh)
     }
@@ -503,7 +527,7 @@ function start() {
     }, 100)
     timer = session
     try {
-      sound ??= new ParkSound(() => pause('音訊已中斷，請點「繼續」恢復。'), waking ? schedule(broadcastOf(player.progress)).end : 0)
+      sound ??= new ParkSound(() => pause('音訊已中斷，請點「繼續」恢復。'), waking ? announceAt + schedule(broadcastOf(player.progress)).end : 0)
       sound.volume(volume.valueAsNumber)
       void sound.play().then(() => {
         if (state === 'playing' && timer === session) updateCaption()
@@ -511,7 +535,7 @@ function start() {
     } catch {
       silent()
     }
-    if (waking) broadcast(broadcastOf(player.progress))
+    if (waking) wake()
   }
 
   function begin() {
@@ -592,7 +616,7 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
-  status.textContent = (testing ? '測試模式 / ' : '') + 'D03 / v' + version + ' · WebGL 2'
+  status.textContent = (testing ? '測試模式 / ' : '') + 'D04 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>
