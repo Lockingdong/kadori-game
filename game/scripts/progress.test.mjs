@@ -6,7 +6,7 @@ import { transformWithOxc } from 'vite'
 const file = new URL('../src/progress.ts', import.meta.url)
 const { code } = await transformWithOxc(readFileSync(file, 'utf8'), 'progress.ts', { sourcemap: false })
 const {
-  advance, canRetry, clues, goalOf, itemsOf, newProgress, recordClue, recordRetry, resumePoint, stages, worldOf,
+  advance, canRetry, clues, goalOf, itemsOf, newProgress, recordClue, recordRetry, resumePoint, stages, visit, worldOf,
 } = await import('data:text/javascript,' + encodeURIComponent(code))
 
 // Every stage reached in order, with the clues gathered where they belong.
@@ -92,5 +92,26 @@ test('試投只在循環後算一次，不改主線與手上的門票', () => {
     assert.equal(recordRetry(progress), false)
     assert.equal(progress.stage, stage)
     assert.equal(JSON.stringify([worldOf(progress), goalOf(progress), itemsOf(progress), resumePoint(progress)]), before)
+  }
+})
+
+test('時段隨首次到達前進，重訪、提前與折返都不改', () => {
+  const places = ['exit', 'platform', 'house', 'office']
+  const expected = {
+    awake: ['23:00'], ticket: ['23:00'], entrance: ['00:00', 'exit', '01:00'], deposit: ['01:00'],
+    loop: ['01:00', 'platform', '02:00'], height: ['02:00', 'house', '03:00'],
+    mirror: ['03:00', 'office', '04:00'], truth: ['05:00'], finale: ['05:00', 'exit', '05:55'],
+  }
+  for (const [stage, [before, where, after]] of Object.entries(expected)) {
+    const progress = at(stage)
+    assert.equal(progress.hour, before, stage)
+    for (const place of places) if (place !== where) assert.equal(visit(progress, place), false)
+    assert.equal(progress.hour, before, stage)
+    if (!where) continue
+    assert.equal(visit(progress, where), true)
+    assert.equal(progress.hour, after)
+    assert.equal(visit(progress, where), false)
+    assert.equal(progress.at_exit, stage === 'finale')
+    assert.equal(progress.stage, stage)
   }
 })

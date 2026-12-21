@@ -49,7 +49,7 @@ test('每個可存的進度都能原樣讀回，備份是上一份', () => {
     recordClue(progress, clue)
     saved.push(progress)
   }
-  saved.push({ ...at('finale'), at_exit: true })
+  saved.push({ ...at('finale'), at_exit: true, hour: '05:55' })
   let previous = null
   for (const progress of saved) {
     save.write(progress)
@@ -164,4 +164,25 @@ test('試投紀錄原樣讀回，D03 前的存檔視為沒試過', () => {
   assert.equal(open(disk({ [main]: text(older) })).find().progress.retry_seen, false)
   for (const wrong of [{ ...at('deposit'), retry_seen: true }, { ...at('loop'), retry_seen: 1 }])
     assert.equal(open(disk({ [main]: text(wrong) })).find().kind, 'lost')
+})
+
+test('時段原樣讀回，舊檔取主線能確定的最早時段', () => {
+  const late = { ...at('loop'), hour: '02:00' }
+  assert.equal(open(disk({ [main]: text(late) })).find().progress.hour, '02:00')
+  const expected = {
+    awake: '23:00', ticket: '23:00', entrance: '00:00', deposit: '01:00', loop: '01:00',
+    height: '02:00', mirror: '03:00', truth: '05:00', finale: '05:00',
+  }
+  const read = progress => open(disk({ [main]: text(progress) })).find()
+  for (const [stage, hour] of Object.entries(expected)) {
+    const { hour: _, ...older } = at(stage)
+    assert.equal(read(older).progress.hour, hour, stage)
+  }
+  const { hour: _, ...older } = at('finale')
+  assert.equal(read({ ...older, at_exit: true }).progress.hour, '05:55')
+  const { hour: __, ...office } = at('mirror')
+  assert.equal(read({ ...office, clues: { ...office.clues, letter_read: true } }).progress.hour, '04:00')
+  // Played on by a build that did not know the hour.
+  assert.equal(read({ ...at('height'), hour: '00:00' }).progress.hour, '02:00')
+  for (const hour of ['04:52', '06:00', 3, null, '05:00']) assert.equal(read({ ...at('loop'), hour }).kind, 'lost')
 })

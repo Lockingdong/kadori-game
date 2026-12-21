@@ -2,11 +2,11 @@ import type { createGates } from './gates'
 import type { Comparison } from './compare'
 import { climbEnd, onClimb } from './coaster'
 import { exitSeat } from './entrance'
-import { checkpoints, floorHeight } from './route'
+import { checkpoints, floorHeight, placeAt } from './route'
 import * as T from 'three'
 import type { Wall } from './greybox'
 import {
-  advance, canRetry, goalOf, itemsOf, newProgress, reached, recordClue, recordRetry, resumePoint, worldOf,
+  advance, canRetry, goalOf, itemsOf, newProgress, reached, recordClue, recordRetry, resumePoint, visit, worldOf,
   type Clue, type Progress, type Stage,
 } from './progress'
 
@@ -57,7 +57,7 @@ export class Player {
   // Set only in test mode, where running also works on the climb.
   testSpeed = 0
   private glide?: { x: number; z: number; yaw: number; pitch: number; time: number }
-  private ending: '' | 'leaving' | 'left' | 'seated' = ''
+  ending: '' | 'leaving' | 'left' | 'seated' = ''
 
   get seated() { return this.ending === 'seated' }
   get leaving() { return this.ending === 'leaving' }
@@ -351,14 +351,12 @@ export class Player {
       return
     }
     const landing = checkpoints.find(p => this.near(p.x, p.z, p.reach))
-    if (!landing) return
-    const atExit = landing.name === '出口'
-    if (atExit || landing.name === '回程入口') this.complete('finale')
-    this.checkpoint = landing
-    if (atExit && this.progress.stage === 'finale' && !this.progress.at_exit) {
-      this.progress.at_exit = true
-      this.saved(this.progress)
+    if (landing) {
+      if (landing.name === '出口' || landing.name === '回程入口') this.complete('finale')
+      this.checkpoint = landing
     }
+    const place = placeAt(pos.x, pos.z)
+    if (place && visit(this.progress, place)) this.saved(this.progress)
   }
 
   // The first crossing loops back. Only a chosen farewell really leaves.

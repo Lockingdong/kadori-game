@@ -1,6 +1,8 @@
 import { chimeTime, schedule, spoken } from './broadcast'
 import { deposit } from './gates'
 
+const windLevel = 0.22
+
 // The audio clock stops on suspension, keeping captions aligned across pauses.
 export class ParkSound {
   private context = new AudioContext()
@@ -22,6 +24,8 @@ export class ParkSound {
   private melody?: GainNode
   private speaker?: GainNode
   private hiss?: AudioBuffer
+  private wind?: GainNode
+  private quiet = false
 
   // Something like speech under static. Words are left to the captions until a
   // licensed recording exists.
@@ -220,6 +224,33 @@ export class ParkSound {
     }
   }
 
+  // The wind dies down while time stands at 04:52, then comes back.
+  still(on: boolean) {
+    this.quiet = on
+    this.wind?.gain.setTargetAtTime(on ? 0 : windLevel, this.context.currentTime, on ? 0.6 : 1.2)
+  }
+
+  // Far off and slow to rise, so it never startles. The window frames answer.
+  thunder() {
+    const ctx = this.context
+    if (!this.hiss) return
+    const now = ctx.currentTime
+    const roll = ctx.createBufferSource()
+    roll.buffer = this.hiss
+    const low = ctx.createBiquadFilter()
+    low.type = 'lowpass'
+    low.frequency.setValueAtTime(150, now)
+    low.frequency.linearRampToValueAtTime(60, now + 4)
+    const level = ctx.createGain()
+    level.gain.setValueAtTime(0, now)
+    for (const [at, gain] of [[0.5, 1.1], [1, 0.5], [1.5, 0.9], [2.3, 0.4], [4, 0]])
+      level.gain.linearRampToValueAtTime(gain, now + at)
+    roll.connect(low).connect(level).connect(this.output)
+    roll.start(now)
+    roll.stop(now + 4)
+    for (let i = 0; i < 7; i++) this.scrape(2100, now + 0.6 + i * 0.13, 0.07 * (1 - i / 8), 0.05)
+  }
+
   volume(value: number) {
     this.output.gain.value = value / 100
   }
@@ -250,8 +281,8 @@ export class ParkSound {
     const filter = ctx.createBiquadFilter()
     filter.type = 'lowpass'
     filter.frequency.value = 420
-    const level = ctx.createGain()
-    level.gain.value = 0.22
+    const level = this.wind = ctx.createGain()
+    level.gain.value = this.quiet ? 0 : windLevel
     wind.connect(filter).connect(level).connect(this.output)
     wind.start(this.startTime + this.windAt)
     this.remember(buffer)

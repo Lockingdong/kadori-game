@@ -1,29 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1160" font-family="PingFang TC, Noto Sans CJK TC, Noto Sans TC, WenQuanYi Zen Hei, sans-serif"><rect width="100%" height="100%" fill="#101f24"/>
 <text x="65.0" y="63.0" font-size="39" fill="#f6eedc" text-anchor="start" font-weight="650">卡哆里：最後一位遊客</text>
-<text x="67.0" y="107.0" font-size="22" fill="#afc4c2" text-anchor="start" font-weight="500">遊戲節奏圖　／　首輪約 50 分鐘　・　六章完整劇情與三個結局（含劇透）</text>
+<text x="67.0" y="107.0" font-size="22" fill="#afc4c2" text-anchor="start" font-weight="500">遊戲節奏圖　／　首輪約 50 分鐘　・　2005 年 23:00 至翌日 06:00　・　六章完整劇情與三個結局（含劇透）</text>
 <rect x="1130" y="67" width="43" height="5" fill="#ff866c"/>
 <text x="1185.0" y="78.0" font-size="23" fill="#ff866c" text-anchor="start" font-weight="500">緊張感</text>
 <rect x="1330" y="67" width="43" height="5" fill="#f7cd72"/>
 <text x="1385.0" y="78.0" font-size="23" fill="#f7cd72" text-anchor="start" font-weight="500">情感強度</text>
 <rect x="115.0" y="146" width="113.6" height="485" fill="#192d32"/>
-<text x="171.8" y="183.0" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">序章</text>
+<text x="171.8" y="170.0" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">序章</text>
+<text x="171.8" y="191.0" font-size="16" fill="#8fc7c0" text-anchor="middle" font-weight="500">23:00</text>
 <path d="M115.0 146 L115.0 640" stroke="#34484b"/>
 <text x="115.0" y="668.0" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">0</text>
-<text x="313.8" y="183.0" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">似曾相識</text>
+<text x="313.8" y="170.0" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">似曾相識</text>
+<text x="313.8" y="191.0" font-size="16" fill="#8fc7c0" text-anchor="middle" font-weight="500">00:00 – 01:00</text>
 <path d="M228.6 146 L228.6 640" stroke="#34484b"/>
 <text x="228.6" y="668.0" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">4</text>
 <rect x="399.0" y="146" width="340.8" height="485" fill="#192d32"/>
-<text x="569.4" y="183.0" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">無法離開</text>
+<text x="569.4" y="170.0" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">無法離開</text>
+<text x="569.4" y="191.0" font-size="16" fill="#8fc7c0" text-anchor="middle" font-weight="500">01:00 – 02:00</text>
 <path d="M399.0 146 L399.0 640" stroke="#34484b"/>
 <text x="399.0" y="668.0" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">10</text>
-<text x="881.8" y="183.0" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">消失的倒影</text>
+<text x="881.8" y="170.0" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">消失的倒影</text>
+<text x="881.8" y="191.0" font-size="16" fill="#8fc7c0" text-anchor="middle" font-weight="500">03:00</text>
 <path d="M739.8 146 L739.8 640" stroke="#34484b"/>
 <text x="739.8" y="668.0" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">22</text>
 <rect x="1023.8" y="146" width="340.8" height="485" fill="#192d32"/>
-<text x="1194.2" y="183.0" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">被遺忘的人</text>
+<text x="1194.2" y="170.0" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">被遺忘的人</text>
+<text x="1194.2" y="191.0" font-size="16" fill="#8fc7c0" text-anchor="middle" font-weight="500">04:00 – 04:52</text>
 <path d="M1023.8 146 L1023.8 640" stroke="#34484b"/>
 <text x="1023.8" y="668.0" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">32</text>
-<text x="1449.8" y="183.0" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">最後一次閉園</text>
+<text x="1449.8" y="170.0" font-size="22" fill="#f6eedc" text-anchor="middle" font-weight="500">最後一次閉園</text>
+<text x="1449.8" y="191.0" font-size="16" fill="#8fc7c0" text-anchor="middle" font-weight="500">05:00 – 06:00</text>
 <path d="M1364.6 146 L1364.6 640" stroke="#34484b"/>
 <text x="1364.6" y="668.0" font-size="20" fill="#afc4c2" text-anchor="middle" font-weight="500">44</text>
 <path d="M1535 146 L1535 640" stroke="#34484b"/>
@@ -89,11 +95,11 @@
 <rect x="70.0" y="880" width="472.3" height="118" rx="8" fill="#192d32" stroke="#f7cd72" stroke-opacity="0.6"/>
 <text x="90.0" y="916.0" font-size="22" fill="#f7cd72" text-anchor="start" font-weight="600">真結局「回家」</text>
 <text x="90.0" y="950.0" font-size="18" fill="#f6eedc" text-anchor="start" font-weight="500">投入門票即回家，收齊三件再接隱藏演出</text>
-<text x="90.0" y="980.0" font-size="18" fill="#afc4c2" text-anchor="start" font-weight="500">穿過鐵門，走向晨光。</text>
+<text x="90.0" y="980.0" font-size="18" fill="#afc4c2" text-anchor="start" font-weight="500">06:00，穿過鐵門，走向晨光。</text>
 <rect x="566.3" y="880" width="472.3" height="118" rx="8" fill="#192d32" stroke="#f7cd72" stroke-opacity="0.6"/>
 <text x="586.3" y="916.0" font-size="22" fill="#f7cd72" text-anchor="start" font-weight="600">隱藏結局「他們一直都有來」</text>
 <text x="586.3" y="950.0" font-size="18" fill="#f6eedc" text-anchor="start" font-weight="500">三件齊全，穿門後、結尾字幕前追加</text>
-<text x="586.3" y="980.0" font-size="18" fill="#afc4c2" text-anchor="start" font-weight="500">長椅上的十五年。白髮家人把搭乘券留在左座。</text>
+<text x="586.3" y="980.0" font-size="18" fill="#afc4c2" text-anchor="start" font-weight="500">回頭看見街邊家人的背影，跟著走向晨光。</text>
 <rect x="1062.7" y="880" width="472.3" height="118" rx="8" fill="#192d32" stroke="#ff866c" stroke-opacity="0.6"/>
 <text x="1082.7" y="916.0" font-size="22" fill="#ff866c" text-anchor="start" font-weight="600">遺憾結局「繼續等待」</text>
 <text x="1082.7" y="950.0" font-size="18" fill="#f6eedc" text-anchor="start" font-weight="500">長按「坐下」，重聽即將閉園的廣播</text>
@@ -105,5 +111,5 @@
 <text x="1060.0" y="1062.0" font-size="24" fill="#f6eedc" text-anchor="start" font-weight="600">32–50 分　理解與告別</text>
 <text x="1060.0" y="1100.0" font-size="21" fill="#afc4c2" text-anchor="start" font-weight="500">拼合照片、啟事與家書，在出口做出選擇。</text>
 <path d="M68 1124 L1535 1124" stroke="#34484b"/>
-<text x="68.0" y="1154.0" font-size="18" fill="#afc4c2" text-anchor="start" font-weight="500">設計預估　・　章節時長依關卡設計。章內事件時間與曲線為示意，尚無試玩數據。</text>
+<text x="68.0" y="1154.0" font-size="18" fill="#afc4c2" text-anchor="start" font-weight="500">設計預估　・　章節時長依關卡設計。橫軸為遊玩分鐘，章名下為故事時刻。章內事件時間與曲線為示意，尚無試玩數據。</text>
 </svg>

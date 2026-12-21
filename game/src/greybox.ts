@@ -14,6 +14,9 @@ export const iron = 0x293944, red = 0xa34436, ivory = 0xf3daac, gold = 0xe3aa59
 export const teal = 0x497778, stone = 0x82756e, paving = 0xa58e78
 export const green = 0x4c8a55, blue = 0x2f5da8
 
+// Printed faces ignore the lights, so daylight.ts tints them all at once.
+export const paint = new T.Color()
+
 const paperMaterial = new T.MeshBasicMaterial({ color: 0xffdf92 })
 const stripeMaterial = new T.MeshLambertMaterial({ color: red })
 export function createTicket() {
@@ -114,14 +117,16 @@ export function createGreybox() {
   }
   // One printed face. `pixels` is the texture height.
   function panel(x: number, y: number, z: number, width: number, height: number, angle: number,
-    pixels: number, draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void) {
+    pixels: number, draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void, lit = false) {
     const face = document.createElement('canvas')
     face.height = pixels
     face.width = Math.round(pixels * width / height)
     draw(face.getContext('2d')!, face.width, face.height)
     const map = new T.CanvasTexture(face)
     map.colorSpace = T.SRGBColorSpace
-    const board = new T.Mesh(new T.PlaneGeometry(width, height), new T.MeshBasicMaterial({ map }))
+    const material = new T.MeshBasicMaterial({ map })
+    if (!lit) material.color = paint
+    const board = new T.Mesh(new T.PlaneGeometry(width, height), material)
     board.position.set(x, y, z)
     board.rotation.y = angle
     group.add(board)
@@ -137,7 +142,7 @@ export function createGreybox() {
       ctx.font = 'bold 78px serif'
       ctx.textAlign = 'center'
       ctx.fillText(text, 256, 93, 466)
-    })
+    }, lit)
     box(x, y, z, width, width / 4, 0.1, iron).rotation.y = angle
     return board
   }

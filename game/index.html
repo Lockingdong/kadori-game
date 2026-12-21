@@ -67,6 +67,8 @@
     #caption,#hint {position:fixed;left:50%;transform:translateX(-50%);background:#121c26ee;padding:9px 16px;text-align:center;width:max-content;max-width:84%;letter-spacing:.08em}
     #caption {bottom:10%;font-size:clamp(16px,2vw,22px)}
     #hint {top:5%;font-size:14px}
+    #hour {position:fixed;left:50%;top:27%;transform:translateX(-50%);width:max-content;max-width:84%;font:clamp(18px,2.6vw,30px) serif;letter-spacing:.16em;text-align:center;text-shadow:0 0 3px #0b1424,0 1px 12px #0b1424;pointer-events:none}
+    #hour:empty {display:none}
     #caption:empty,#hint:empty {display:none}
     @media (max-aspect-ratio: 1/1) {header {top:6%}}
     @media (max-height:540px) {header {top:5%} h1 {font-size:36px} p {margin:6px 0}}
@@ -125,7 +127,7 @@
   </script>
 </head>
 <body>
-  <canvas aria-label="暮色中的摩天輪"></canvas>
+  <canvas aria-label="月夜中的摩天輪"></canvas>
   <header><small>KADORI</small><h1>卡哆里</h1><p>最後一位遊客</p>
     <div id="starts"><button id="enter" hidden>進入樂園</button><button id="fresh" hidden>新遊戲</button></div>
     <div id="saveNote" role="status"></div>
@@ -143,6 +145,7 @@
     <div id="action" hidden>Ｅ　拿票</div>
   </div>
   <div id="hint"></div>
+  <div id="hour" role="status"></div>
   <div id="caption" aria-live="polite"></div>
   <button id="pause" hidden>暫停</button>
   <dialog id="reader" aria-labelledby="bookTitle">

@@ -75,9 +75,9 @@ export class Hand {
   get active() { return this.time < handTime }
 
   constructor() {
-    const sun = new T.DirectionalLight(0xffd7a9, 2)
-    sun.position.set(1, 3, 3)
-    this.scene.add(this.arm, sun, new T.HemisphereLight(0xffedd7, 0x767b9d, 1.4))
+    const moon = new T.DirectionalLight(0xc3d2ee, 1.5)
+    moon.position.set(1, 3, 3)
+    this.scene.add(this.arm, moon, new T.HemisphereLight(0xb4c2dc, 0x525c74, 1.5))
     const skin = new T.MeshLambertMaterial({ color: 0xd9a27e })
     const add = (shape: T.BufferGeometry, material: T.Material, x: number, y: number, z: number, turn = 0) => {
       const part = new T.Mesh(shape, material)
