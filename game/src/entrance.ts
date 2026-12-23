@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { createGreybox, createTicket, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
 import { buildRoute } from './route'
-import { buildHillside } from './park'
+import type { Spot } from './compare'
+import { climbHeight } from './coaster'
+import { buildHillside, summitSpot } from './park'
 
 // Six white tiles over the six awnings. Both faces read from right to left,
 // so each tile carries a different character on its street and park sides.
@@ -105,8 +107,9 @@ const awningColors = [
 // On the queue, looking back at the ticket window and the awnings.
 export const queueSpot = { x: -15, y: 1.18, z: 10, yaw: Math.PI, pitch: 0.1 }
 
-// Two small footprints in a ring, shown only on request.
-function createMarker() {
+// Two small footprints in a ring, shown only on request. `slope` is the rise
+// of the ground towards the east.
+function createMarker(spot: Spot, slope = 0) {
   const marker = new T.Group()
   const material = new T.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.75, depthWrite: false })
   marker.add(new T.Mesh(new T.RingGeometry(0.42, 0.5, 48), material))
@@ -118,10 +121,13 @@ function createMarker() {
     heel.position.set(side * 0.13, -0.15, 0)
     marker.add(sole, heel)
   }
-  marker.position.set(queueSpot.x, 0.03, queueSpot.z)
-  marker.rotation.set(-Math.PI / 2, 0, queueSpot.yaw)
-  marker.visible = false
-  return marker
+  marker.rotation.set(-Math.PI / 2, 0, spot.yaw)
+  const ground = new T.Group()
+  ground.add(marker)
+  ground.position.set(spot.x, spot.y - 1.18 + 0.03, spot.z)
+  ground.rotation.z = Math.atan(slope)
+  ground.visible = false
+  return ground
 }
 
 function ticketPlaza(layout: Greybox) {
@@ -215,8 +221,12 @@ export function createEntrance() {
   }
   const tickets = [ticket(-15, 0.03, 14.32), ticket(-17.8, 0.99, 17.8)]
   tickets[1].rotation.x = -0.7
-  const marker = createMarker()
-  group.add(marker)
+  const { x } = summitSpot
+  const markers = {
+    queue: createMarker(queueSpot),
+    summit: createMarker(summitSpot, (climbHeight(x + 0.4) - climbHeight(x - 0.4)) / 0.8),
+  }
+  group.add(markers.queue, markers.summit)
   const finished = layout.finish()
   const awnings = finished.marks.filter(mark => ['awnings', 'street valance'].includes(mark.name)).map(mark => ({
     ...mark, bright: new T.Color(awningColors.find(c => c.faded === mark.color)!.bright), faded: new T.Color(mark.color),
@@ -229,5 +239,5 @@ export function createEntrance() {
       mesh.instanceColor!.needsUpdate = true
     }
   }
-  return { ...finished, tickets, exitSign, marker, restoreAwnings, beam, ambient }
+  return { ...finished, tickets, exitSign, markers, restoreAwnings, beam, ambient }
 }

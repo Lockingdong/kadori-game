@@ -1,6 +1,6 @@
 import type { createGates } from './gates'
 import type { Comparison } from './compare'
-import { climbEnd, onClimb } from './coaster'
+import { climbEnd, climbStart, onClimb } from './coaster'
 import { checkpoints, floorHeight, placeAt } from './route'
 import * as T from 'three'
 import type { Wall } from './greybox'
@@ -24,7 +24,7 @@ const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']
 // F6 marks interactions that still stand in for unbuilt puzzles.
 export const actionKeys = {
   拿票: 'KeyE', 對齊: 'KeyE', 投入門票: 'KeyE', 返回月台: 'KeyE',
-  高處比對: 'F6', 鏡中線索: 'F6', 確認啟事: 'F6', 對齊照片: 'F6', 讀完家書: 'F6',
+  鏡中線索: 'F6', 確認啟事: 'F6', 對齊照片: 'F6', 讀完家書: 'F6',
 } as const
 type Action = keyof typeof actionKeys
 
@@ -45,7 +45,7 @@ export class Player {
   progress = newProgress()
   // Called after every event worth saving. Leaving is not: it resumes at the choice.
   saved: (progress: Progress) => void = () => {}
-  // Called once the drawing on the ticket has been matched.
+  // Called once a drawing on the ticket has been matched.
   aligned: () => void = () => {}
   took: () => void = () => {}
   deposited: () => void = () => {}
@@ -55,12 +55,18 @@ export class Player {
   raised = false
   // Set only in test mode, where running also works on the climb.
   testSpeed = 0
+  // The top of the climb is left without directions at first.
+  guided = false
   private glide?: { x: number; z: number; yaw: number; pitch: number; time: number }
   ending: '' | 'leaving' | 'left' = ''
 
   get leaving() { return this.ending === 'leaving' }
   get ended() { return this.ending === 'left' }
-  get canRaise() { return this.progress.stage === 'ticket' && !this.ended }
+  // The ticket carries one drawing for each stage that has a comparison.
+  get comparison() { return this.comparisons[this.progress.stage] }
+  get canRaise() { return !!this.comparison && !this.ended && this.arriving >= arrivalTime }
+  // Where time spent without a match counts as being stuck.
+  get searching() { return this.canRaise && (this.progress.stage !== 'loop' || this.atTop) }
   get gliding() { return !!this.glide }
   // With reduced motion the view is covered, moved at once and shown again.
   get veil() {
@@ -75,8 +81,8 @@ export class Player {
   raise(up = !this.raised) {
     if (this.glide) return
     this.raised = up && this.canRaise
-    if (this.raised) this.comparison.update(this.camera)
-    else this.comparison.lower()
+    if (this.raised) this.comparison?.update(this.camera)
+    else this.comparison?.lower()
   }
   get goal() { return this.ended ? { title: '', detail: '' } : goalOf(this.progress, this.leaving) }
   get items() { return itemsOf(this.progress, this.leaving) }
@@ -86,6 +92,7 @@ export class Player {
   private sync() {
     const world = this.world
     this.gates.exit(world.exitOpen, world.flapOpen)
+    this.gates.side(!world.houseOpen)
     this.gates.house(!world.houseOpen)
     this.gates.staff(!world.staffOpen)
     this.gates.office(!world.officeOpen)
@@ -125,30 +132,34 @@ export class Player {
     return onClimb(p.x, p.z)
   }
 
-  private get atTop() { return this.climbing && this.camera.position.x > climbEnd - 2.5 }
+  get atTop() { return this.climbing && this.camera.position.x > climbEnd - 2.5 }
+  // The far end of the platform and the first steps up.
+  get atPlatformEnd() {
+    const { x, z } = this.camera.position
+    return this.near(33, -67.5, 3) || (onClimb(x, z) && x < climbStart + 11)
+  }
 
   // Radians off north, positive to the left.
   private get bearing() { return Math.atan2(Math.sin(this.yaw), Math.cos(this.yaw)) }
   private get level() { return Math.abs(this.pitch) < 0.32 }
   // The wheel and the raceway share the view only when facing north. Going back
   // needs a turn west, so a double tap on the comparison cannot trigger it.
-  private get facingView() { return Math.abs(this.bearing) < Math.PI / 12 }
+  get facingView() { return Math.abs(this.bearing) < Math.PI / 12 }
   private get facingDown() { return Math.abs(this.bearing - Math.PI / 2) < Math.PI / 4 }
 
   get action(): Action | '' {
     if (this.ended || this.leaving) return ''
     const { stage } = this.progress
     if (stage === 'awake') return this.canTake() ? '拿票' : ''
-    if (this.raised) return !this.glide && this.comparison.within(this.camera) ? '對齊' : ''
+    if (this.raised) return !this.glide && this.comparison?.within(this.camera) ? '對齊' : ''
     const choosing = stage === 'finale' && this.progress.at_exit
     if ((stage === 'entrance' || choosing || canRetry(this.progress)) && this.near(-6, 16.2, 1.5)) return '投入門票'
-    if (stage === 'loop' && this.atTop) return this.facingView && this.level ? '高處比對' : ''
     if (stage === 'height' && this.near(66.2, 18.2, 1.7)) return '鏡中線索'
     if (stage === 'mirror') {
       const spot = clueSpots.find(s => !this.progress.clues[s.clue] && this.near(s.x, s.z, s.reach))
       if (spot) return spot.action
     }
-    if (this.atTop && this.facingDown) return '返回月台'
+    if (stage !== 'loop' && this.atTop && this.facingDown) return '返回月台'
     return ''
   }
 
@@ -166,11 +177,16 @@ export class Player {
       if (reached(this.progress, 'loop')) return canRetry(this.progress) ? '' : '投入口關著。'
       return (stage === 'awake' ? '離園要投入門票。' : '投入口關著。') + title
     }
-    if (!this.climbing) return stage === 'loop' && this.near(28.5, -65, 7) ? '從紅色車頭旁踏上鋼網。' : ''
+    if (!this.climbing) {
+      const boarding = stage === 'loop' && this.near(28.5, -65, 7) ? '從紅色車頭旁踏上鋼網。' : ''
+      return !world.houseOpen && this.near(28.5, -62, 1.8) ? '側門鎖著。' + (boarding || title) : boarding
+    }
     if (!reached(this.progress, 'loop')) return title
     if (stage === 'loop' && this.atTop) {
+      if (!this.guided) return ''
       if (!this.facingView) return `往${this.bearing < 0 ? '左' : '右'}看，找摩天輪和賽車場。`
-      return this.level ? '左側摩天輪，右側賽車場。' : '視線放平，找摩天輪和賽車場。'
+      if (!this.level) return '視線放平，找摩天輪和賽車場。'
+      return this.raised ? '' : '票背也畫著摩天輪和賽車場。舉起門票比對。'
     }
     if (stage === 'loop') return '沿鋼網往上走。'
     return this.atTop ? '回頭下坡，或直接返回月台。' : '回頭下坡就是月台。'
@@ -192,7 +208,6 @@ export class Player {
       this.held.clear()
       this.glide = { x, z, yaw: this.yaw, pitch: this.pitch, time: 0 }
     }
-    else if (action === '高處比對') this.complete('height')
     else if (action === '鏡中線索') this.complete('mirror')
     else if (action === '返回月台') this.place(checkpoints[4])
     else if (action === '投入門票') {
@@ -215,7 +230,7 @@ export class Player {
     private walls: Wall[],
     private tickets: T.Mesh[],
     private gates: ReturnType<typeof createGates> & { sign: (lit: boolean) => void },
-    private comparison: Comparison,
+    private comparisons: Partial<Record<Stage, Comparison>>,
   ) {
     this.ray.far = 2.15
     this.sync()
@@ -265,28 +280,28 @@ export class Player {
     this.yaw -= dx
     this.pitch = T.MathUtils.clamp(this.pitch - dy, -1.55, 1.45)
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
-    if (this.raised) this.comparison.update(this.camera)
+    if (this.raised) this.comparison?.update(this.camera)
   }
 
   // The player asked for this move, so it may turn the view. It takes the
   // short way round and ends exactly where the drawing was made.
   private settle(dt: number) {
-    const from = this.glide!
+    const from = this.glide!, comparison = this.comparison!
     from.time += dt
     const time = Math.min(1, from.time / glideTime)
     const t = this.still.matches ? Number(time >= 0.5) : time * time * (3 - 2 * time)
-    const { x, z, yaw, pitch } = this.comparison.spot
+    const { x, z, yaw, pitch } = comparison.spot
     const turn = Math.atan2(Math.sin(yaw - from.yaw), Math.cos(yaw - from.yaw))
     const px = T.MathUtils.lerp(from.x, x, t), pz = T.MathUtils.lerp(from.z, z, t)
     this.camera.position.set(px, eye + floorHeight(px, pz), pz)
     this.yaw = from.yaw + turn * t
     this.pitch = T.MathUtils.lerp(from.pitch, pitch, t)
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
-    this.comparison.update(this.camera)
+    comparison.update(this.camera)
     if (time < 1) return
     this.glide = undefined
     this.raise(false)
-    if (this.complete('entrance')) this.aligned()
+    if (this.complete(this.progress.stage === 'ticket' ? 'entrance' : 'height')) this.aligned()
   }
 
   step(dt: number) {
@@ -329,7 +344,7 @@ export class Player {
     if (!blocked(pos.x + dx, pos.z)) pos.x += dx
     if (!blocked(pos.x, pos.z + dz)) pos.z += dz
     pos.y = eye + floorHeight(pos.x, pos.z)
-    if (this.raised) this.comparison.update(this.camera)
+    if (this.raised) this.comparison?.update(this.camera)
     if (this.ended) return
     if (this.world.exitOpen) {
       if (this.throughExit(pos.x) && pos.z > (this.leaving ? 19.4 : dark) && pos.z < 20.5) this.leave()

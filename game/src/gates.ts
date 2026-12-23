@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { deck } from './coaster'
 import { createTicket, iron, red, type Wall } from './greybox'
 
 // One deposit, in seconds: the ticket slides in, the flap shuts, then after a
@@ -11,9 +12,9 @@ export function createGates(group: T.Group, walls: Wall[]) {
   const cube = new T.BoxGeometry()
   const metal = new T.MeshLambertMaterial({ color: iron })
   const stripe = new T.MeshLambertMaterial({ color: red })
-  function gate(x: number, z: number, span: number, height: number, sideways = false) {
+  function gate(x: number, z: number, span: number, height: number, sideways = false, floor = 0) {
     const bars = new T.Group()
-    bars.position.set(x, 0, z)
+    bars.position.set(x, floor, z)
     if (sideways) bars.rotation.y = Math.PI / 2
     group.add(bars)
     const wall = { x, z, width: sideways ? 0.16 : span, depth: sideways ? span : 0.16 }
@@ -35,6 +36,8 @@ export function createGates(group: T.Group, walls: Wall[]) {
     }
   }
   gate(-14.15, 19, 3.9, 1.1)(true)
+  // From the platform down the red-railed stairs.
+  const side = gate(28.5, -62, 5, 2.2, false, deck)
   const house = gate(52, 27, 4, 2.9)
   // Stands in for the sealed passage behind the curtain until E02.
   const staff = gate(66, 16, 2.2, 2.5)
@@ -91,7 +94,7 @@ export function createGates(group: T.Group, walls: Wall[]) {
   // Once open, the gate follows progress again.
   function settle() { if (time >= deposit.end) time = Infinity }
   return {
-    house, staff, office,
+    side, house, staff, office,
     get opening() { return time < deposit.end },
     get moving() { return time < deposit.end || refusing < refusal },
     receive() {

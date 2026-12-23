@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { SkyUniforms } from './daylight'
-import { buildCoaster, climbEnd, climbZ, nearTrack } from './coaster'
-import { gold, iron, ivory, red, teal, type Greybox } from './greybox'
+import { buildCoaster, climbEnd, climbHeight, climbZ, nearTrack } from './coaster'
+import { gold, iron, ivory, red, teal, type Greybox, type Outline } from './greybox'
 
 // Height of the hillside behind the fence. The wheel stands on the western
 // shoulder. The raceway lies on a low, even slope, so the top of the climb
@@ -71,6 +71,7 @@ function createSky(uniforms: SkyUniforms) {
 // Facing north from the broken end, the wheel fills the left half of the view
 // and the raceway the right. Moving either one changes the second comparison.
 const wheelAt = { x: 22, z: -128 }
+export const summitSpot = { x: climbEnd - 0.8, y: 1.18 + climbHeight(climbEnd - 0.8), z: climbZ, yaw: 0, pitch: 0.08 }
 
 export function createPark(uniforms: SkyUniforms, fog: T.FogExp2) {
   const scene = new T.Scene()
@@ -79,7 +80,12 @@ export function createPark(uniforms: SkyUniforms, fog: T.FogExp2) {
   scene.add(wheel)
   const steel = new T.MeshBasicMaterial({ color: 0x19232b })
   // The power has been off for years. Pale cabins only catch the moon.
-  const cabin = new T.MeshBasicMaterial({ color: 0x8593a0 })
+  // Each third of them had its own colour once.
+  const cabins = [0xb8483c, 0xc99a3c, 0x4d8d5b].map(bright => ({
+    bright: new T.Color(bright),
+    body: new T.MeshBasicMaterial({ color: 0x8593a0 }), base: new T.MeshBasicMaterial({ color: 0x19232b }),
+  }))
+  const pale = new T.Color(0xa3afba), dull = new T.Color(0x5c6c7b)
   const cube = new T.BoxGeometry()
   function box(x: number, y: number, z: number, w: number, h: number, d: number, material = steel) {
     const mesh = new T.Mesh(cube, material)
@@ -91,14 +97,18 @@ export function createPark(uniforms: SkyUniforms, fog: T.FogExp2) {
 
   // Two rims with crossbars, radial spokes and suspended cabins.
   const hub = 8
+  const drawn: T.Mesh[] = []
   for (const z of [-0.55, 0.55]) {
     for (const radius of [0.6, 5.1, 5.5]) {
       const rim = new T.Mesh(new T.TorusGeometry(radius, 0.05, 6, 96), steel)
       rim.position.set(0, hub, z)
       wheel.add(rim)
+      drawn.push(rim)
     }
     for (const side of [-1, 1]) {
-      box(side * 1.6, 4, z, 0.22, 8.65, 0.22).rotation.z = side * Math.atan(0.4)
+      const leg = box(side * 1.6, 4, z, 0.22, 8.65, 0.22)
+      leg.rotation.z = side * Math.atan(0.4)
+      drawn.push(leg)
     }
   }
   for (let i = 0; i < 20; i++) {
@@ -108,8 +118,8 @@ export function createPark(uniforms: SkyUniforms, fog: T.FogExp2) {
     box(x / 2, hub + y / 2, 0, 5.5, 0.043, 0.05).rotation.z = angle
     box(x, hub + y, 0, 0.1, 0.45, 1.25)
     box(x, hub + y - 0.23, 0, 0.84, 0.1, 1)
-    box(x, hub + y - 0.51, 0, 0.68, 0.5, 0.9, i % 3 ? cabin : steel)
-    box(x, hub + y - 0.83, 0, 0.76, 0.33, 1)
+    drawn.push(box(x, hub + y - 0.51, 0, 0.68, 0.5, 0.9, cabins[i % 3].body))
+    box(x, hub + y - 0.83, 0, 0.76, 0.33, 1, cabins[i % 3].base)
   }
 
   // Title composition remains independent of the in-game horizon.
@@ -129,17 +139,34 @@ export function createPark(uniforms: SkyUniforms, fog: T.FogExp2) {
   }
   const base = box(0, -11, 1, 160, 22, 1)
   backdrop.add(base)
+  const placed = new T.Object3D()
+  placed.position.set(wheelAt.x, hill(wheelAt.x, wheelAt.z) - 0.5, wheelAt.z)
+  placed.scale.setScalar(2.4)
+  placed.rotation.y = 0.35
+  placed.updateMatrix()
+  // Where the wheel stands in the park, whatever the title shows.
+  const outlines: Outline[] = drawn.map(mesh => {
+    mesh.updateMatrix()
+    return { name: 'wheel', shape: mesh.geometry, matrix: placed.matrix.clone().multiply(mesh.matrix) }
+  })
+  // 0 as found, 1 as remembered. Paint, never light.
+  function restoreWheel(amount: number) {
+    for (const { body, base, bright } of cabins) {
+      body.color.lerpColors(pale, bright, amount)
+      base.color.lerpColors(dull, bright, amount)
+    }
+  }
   function enterPark() {
     backdrop.visible = false
-    wheel.position.set(wheelAt.x, hill(wheelAt.x, wheelAt.z) - 0.5, wheelAt.z)
-    wheel.scale.setScalar(2.4)
-    wheel.rotation.y = 0.35
+    wheel.position.copy(placed.position)
+    wheel.scale.copy(placed.scale)
+    wheel.rotation.copy(placed.rotation)
     // Pale enough to stand out against the night from the top of the climb.
-    steel.color.set(0x5c6c7b)
-    cabin.color.set(0xa3afba)
+    steel.color.copy(dull)
+    restoreWheel(0)
     scene.fog = fog
   }
-  return { scene, enterPark }
+  return { scene, enterPark, restoreWheel, outlines }
 }
 
 const track = { x: 82, z: -124, w: 26, d: 18 }
@@ -153,7 +180,7 @@ function blocksTrack(x: number, z: number) {
   return z > track.z - track.d && across > 0.02 * ahead && across < 1.15 * ahead
 }
 
-function raceway({ group, box }: Greybox) {
+function raceway({ group, box, outline }: Greybox) {
   const circuit = new T.CatmullRomCurve3([
     [-21, 2.5], [-13.6, -9.9], [3.7, -13.6], [18.6, -7.4], [21.1, 3.7], [13.6, 12.4],
     [12.4, -2.5], [3.7, -6.2], [-7.4, -2.5], [2.5, 1.2], [3.7, 8.7], [-7.4, 9.9],
@@ -166,6 +193,7 @@ function raceway({ group, box }: Greybox) {
     at.setY(i, at.getY(i) * 0.06 + hill(at.getX(i), at.getZ(i)) + 0.15)
   }
   road.computeVertexNormals()
+  outline('raceway', road)
   group.add(new T.Mesh(road, new T.MeshLambertMaterial({ color: 0x888380 })))
   for (let i = 0; i < 14; i++) {
     const x = track.x - 10 + i * 1.2, z = track.z + 14

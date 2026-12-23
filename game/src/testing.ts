@@ -1,4 +1,4 @@
-import { climbEnd, climbZ } from './coaster'
+import { summitSpot } from './park'
 import { clues, hoursOf, newProgress, reached, type Progress, type Stage } from './progress'
 import { checkpoints } from './route'
 
@@ -7,7 +7,7 @@ export const testing = new URLSearchParams(location.search).has('test')
 export const testSpeed = 20
 
 type Place = { name: string; x: number; z: number; yaw: number; pitch: number }
-const places: Place[] = [...checkpoints, { name: '坡頂', x: climbEnd - 0.8, z: climbZ, yaw: 0, pitch: 0 }]
+const places: Place[] = [...checkpoints, { ...summitSpot, name: '坡頂', yaw: -Math.PI / 2, pitch: 0 }]
 
 const stageNames: [Stage, string][] = [
   ['awake', '剛醒來'], ['ticket', '已拿票'], ['entrance', '已對齊入口'], ['deposit', '已投票'],

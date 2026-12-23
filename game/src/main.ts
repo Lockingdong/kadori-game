@@ -3,8 +3,8 @@ import { bindBook } from './book'
 import { bindFps } from './fps'
 import { bindObjective, stuckAfter } from './objective'
 import { Comparison, viewFov } from './compare'
-import { Recall, murmur } from './recall'
-import { broadcastOf, fragment, schedule } from './broadcast'
+import { Recall, murmur, promise } from './recall'
+import { broadcastOf, fragment, schedule, type Broadcast } from './broadcast'
 import { Clock } from './clock'
 import { Cues } from './cues'
 import { Daylight } from './daylight'
@@ -19,7 +19,7 @@ import { Player, actionKeys, arrivalTime } from './player'
 import { ParkSound } from './sound'
 import * as THREE from 'three'
 import { version } from '../package.json'
-import { createPark } from './park'
+import { createPark, summitSpot } from './park'
 
 const canvas = document.querySelector('canvas')!
 const status = document.querySelector('footer span')!
@@ -39,6 +39,8 @@ const hour = document.querySelector<HTMLElement>('#hour')!
 const hint = document.querySelector('#hint')!
 // The thunder that wakes the child, then the announcement.
 const thunderAt = 1, announceAt = 5
+// Time to take in the height before any directions appear.
+const quietFor = 8
 const takenOver = '另一個分頁已更新進度，請重新整理後再繼續。'
 const notSaved = '進度無法儲存，關閉頁面會遺失。'
 function fail(message: string) {
@@ -56,7 +58,7 @@ function start() {
   }
   const renderer = new THREE.WebGLRenderer({ canvas, context })
   const sky = new Daylight()
-  const { scene, enterPark } = createPark(sky.uniforms, sky.fog)
+  const { scene, enterPark, restoreWheel, outlines } = createPark(sky.uniforms, sky.fog)
   const save = new Save(() => testing ? sessionStorage : localStorage, version)
   const found = save.find()
   const { writable } = save
@@ -69,13 +71,37 @@ function start() {
   sky.bind(entrance)
   scene.add(entrance.group)
   const touch = matchMedia('(pointer: coarse)').matches
-  const comparison = new Comparison(queueSpot, ['window', 'awnings', 'pillars'], entrance.marks, touch)
+  const views = [...entrance.outlines, ...outlines]
+  const lift = touch ? '點「舉票」' : '按右鍵或 Q 舉起門票'
+  // One drawing for each stage that has a comparison.
+  const puzzles = {
+    ticket: {
+      comparison: new Comparison(queueSpot, ['window', 'awnings', 'pillars'], views, touch),
+      marker: entrance.markers.queue,
+      words: '……走散了……鐵門……',
+      tip: `站到排隊線上，回頭找售票窗和三色彩棚，再${lift}。`,
+    },
+    loop: {
+      comparison: new Comparison(summitSpot, ['wheel', 'raceway'], views, touch),
+      marker: entrance.markers.summit,
+      words: '……小朋友……鬼屋旁……',
+      tip: `走到鋼網盡頭，往左看，讓摩天輪在左、賽車場在右，再${lift}。`,
+    },
+  }
+  const puzzle = () => {
+    const { stage } = player.progress
+    return stage === 'ticket' || stage === 'loop' ? puzzles[stage] : undefined
+  }
   const gates = Object.assign(createGates(entrance.group, entrance.walls), { sign: entrance.exitSign })
-  const player = new Player(camera, entrance.walls, entrance.tickets, gates, comparison)
+  const player = new Player(camera, entrance.walls, entrance.tickets, gates, {
+    ticket: puzzles.ticket.comparison, loop: puzzles.loop.comparison,
+  })
   const recall = new Recall()
   const hand = new Hand()
   // What the child thinks shows even with sound captions off.
   const thoughts = new Cues()
+  // Passing remarks on the way up. Unlike thoughts they never hold back the goal.
+  const remarks = new Cues()
   const effects = new Cues()
   const air = new Cues()
   const clock = new Clock(sky, on => sound?.still(on))
@@ -96,18 +122,34 @@ function start() {
   let previous = 0
   const measure = bindFps()
 
+  // Whatever gets its old colour back during the memory.
+  let restore = entrance.restoreAwnings
   player.aligned = () => {
-    recall.start()
-    air.stop()
     note.left = 0
+    if (player.progress.stage === 'height') {
+      // Two broken calls at once, then the way down opens far below.
+      remarks.stop()
+      const end = broadcast(broadcastOf(player.progress))
+      restore = restoreWheel
+      recall.start('', end)
+      effects.start([
+        { at: end + 0.4, text: '［下方月台傳來鐵門打開的聲音］', run: () => sound?.sideGate() },
+      ], end + 3.4)
+      return
+    }
+    restore = entrance.restoreAwnings
+    recall.start(promise)
+    air.stop()
     sound?.promise()
   }
 
-  function broadcast(lines: string[], chime = true) {
-    const { starts, end } = schedule(lines, chime)
+  function broadcast(message: Broadcast) {
+    const { lines, chime } = message
+    const { starts, end } = schedule(message)
     const captions = lines.map((text, i) => ({ at: starts[i], text: '廣播：' + text }))
     air.start([...(chime ? [{ at: 0, text: '［園區廣播響起三聲提示音］' }] : []), ...captions], end)
-    sound?.announce(lines, chime)
+    sound?.announce(message)
+    return end
   }
 
   // Waking up. The broadcast replaces these cues once it starts.
@@ -135,14 +177,34 @@ function start() {
     sound?.hush()
     sound?.refuse()
     thoughts.start([
-      { at: 0.9, text: '……剛才明明還可以。' }, { at: 3.6, text: '', run: () => broadcast([fragment], false) },
+      { at: 0.9, text: '……剛才明明還可以。' }, { at: 3.6, text: '', run: () => broadcast(fragment) },
     ], 3.6)
   }
   // Goals wait until what leads to them has been seen or heard.
-  const telling = () => gates.opening || clock.holding || (player.progress.stage === 'loop' && (thoughts.active || air.active))
+  // At the top the goal to get there is already met.
+  const telling = () => gates.opening || clock.holding || (player.progress.stage === 'loop' && player.atTop) ||
+    (['loop', 'height'].includes(player.progress.stage) && (thoughts.active || air.active || effects.active))
 
-  // Counts only time in play since the ticket was taken.
+  // What the child thinks on the way up, once each until the page is reloaded.
+  let atopFor = 0
+  const thought = { below: false, above: false }
+  function wonder() {
+    if (player.progress.stage !== 'loop') return
+    // Matching the drawing matters more than the remark.
+    if (player.atTop && player.raised) thought.above = true
+    if (thoughts.active || remarks.active || air.active || recall.active || player.raised) return
+    if (!thought.below && player.atPlatformEnd) {
+      thought.below = true
+      remarks.start([{ at: 0, text: '如果從上面看……會不會就能找到他們？' }], 4.5)
+    } else if (!thought.above && player.atTop) {
+      thought.above = true
+      remarks.start([{ at: 0.4, text: '……一個人都沒有。' }], 4)
+    }
+  }
+
+  // Counts only time in play where the current drawing can be matched.
   let solving = 0
+  let current: ReturnType<typeof puzzle>
   let everRaised = false
   let taught = false
   let note = { text: '', left: 0 }
@@ -150,26 +212,32 @@ function start() {
     note = { text, left: seconds }
     dirty = true
   }
-  const marked = () => entrance.marker.visible
-  const tipName = () => !player.canRaise || marked() || solving < stuckAfter ? ''
+  const marked = () => !!puzzle()?.marker.visible
+  const tipName = () => !player.searching || marked() || solving < stuckAfter ? ''
     : solving < 2 * stuckAfter ? '提示' : '標示站位'
 
   function showTip() {
     const name = tipName()
-    if (name === '提示') say(`站到排隊線上，回頭找售票窗和三色彩棚，再${touch ? '點「舉票」' : '按右鍵或 Q 舉起門票'}。`, 8)
-    else if (name) {
-      entrance.marker.visible = true
+    const now = puzzle()
+    if (!name || !now) return
+    if (name === '提示') say(now.tip, 8)
+    else {
+      now.marker.visible = true
       say('站到地上的腳印上，朝腳尖的方向看。', 8)
     }
   }
 
+  // The ticket that came back has to be seen before it can be put to use.
+  const showing = () => player.progress.stage === 'loop' && hand.active
+
   function toggleTicket() {
+    if (showing()) return
     if (player.canRaise) {
       player.raise()
       hand.lower()
       everRaised = true
       if (note.text.startsWith('按右鍵')) note.left = 0
-    } else if (reached(player.progress, 'entrance') && player.items.includes('ticket'))
+    } else if (reached(player.progress, 'entrance') && player.progress.stage !== 'loop' && player.items.includes('ticket'))
       say('票背的圖案已經對過了。', 3)
     dirty = true
   }
@@ -178,21 +246,27 @@ function start() {
   function tick(seconds: number) {
     if (note.left > 0 && (note.left -= seconds) <= 0) dirty = true
     const before = tipName()
-    if (player.canRaise) {
+    if (current !== puzzle()) {
+      if (current) current.marker.visible = false
+      current = puzzle()
+      solving = 0
+      taught = false
+      dirty = true
+    }
+    if (player.atTop && current === puzzles.loop) atopFor += seconds
+    if (player.guided !== atopFor >= quietFor) {
+      player.guided = !player.guided
+      dirty = true
+    }
+    if (player.searching) {
       // Below the hand, so it waits until the hand is down.
-      if (!taught && !everRaised && !touch && !hand.active) {
+      if (!taught && (current === puzzles.ticket || (player.guided && player.facingView)) && !everRaised && !touch && !hand.active) {
         taught = true
         say('按右鍵或 Q 舉起門票。', 8)
       }
       solving += seconds
-    } else {
-      solving = 0
-      taught = false
-      if (marked()) {
-        entrance.marker.visible = false
-        dirty = true
-      }
     }
+    wonder()
     if (tipName() !== before) dirty = true
     if (gates.moving) {
       gates.step(seconds)
@@ -202,25 +276,25 @@ function start() {
       hand.step(seconds)
       dirty = true
     }
-    for (const cues of [thoughts, effects, air]) cues.step(seconds)
+    for (const cues of [thoughts, remarks, effects, air]) cues.step(seconds)
     clock.step(seconds, player.progress, player.ending,
-      thoughts.active || air.active || recall.active || player.raised)
+      thoughts.active || remarks.active || air.active || recall.active || player.raised)
     if (sky.changing) {
       sky.step(seconds)
       dirty = true
     }
     if (recall.active) {
       recall.step(seconds)
-      entrance.restoreAwnings(recall.colour)
+      restore(recall.colour)
       dirty = true
     }
-    sound?.listen(player.raised ? comparison.closeness(camera) : undefined)
+    sound?.listen(player.raised ? player.comparison?.closeness(camera) : undefined)
     updateCaption()
   }
 
   function paint() {
     renderer.render(scene, camera)
-    if (player.raised) comparison.draw(renderer, scene)
+    if (player.raised) player.comparison?.draw(renderer, scene)
     hand.draw(renderer, camera.aspect)
   }
 
@@ -236,7 +310,7 @@ function start() {
     book.hidden = player.ended
     stick.classList.toggle('fast', player.running)
     hud.classList.toggle('active', !action.hidden)
-    raise.hidden = !touch || !player.canRaise
+    raise.hidden = !touch || !player.canRaise || showing()
     raise.classList.toggle('new', !everRaised)
     const label = player.raised ? '放下' : '舉票'
     if (raise.textContent !== label) raise.textContent = label
@@ -451,11 +525,14 @@ function start() {
     recall.stop()
     hand.stop()
     gates.finish()
-    for (const cues of [thoughts, effects, air]) cues.stop()
+    for (const cues of [thoughts, remarks, effects, air]) cues.stop()
     entrance.restoreAwnings(0)
+    restoreWheel(0)
     sound?.hush()
     solving = note.left = 0
-    entrance.marker.visible = false
+    thought.below = thought.above = false
+    atopFor = 0
+    for (const { marker } of Object.values(puzzles)) marker.visible = false
   }
   const travel = testing ? bindTesting({
     open() {
@@ -481,8 +558,8 @@ function start() {
   }) : undefined
 
   function updateCaption() {
-    const text = thoughts.text || (!subtitles.checked ? ''
-      : recall.caption || effects.text || air.text || (player.raised ? murmur(comparison.closeness(camera)) : sound?.caption() ?? ''))
+    const text = thoughts.text || remarks.text || (!subtitles.checked ? ''
+      : recall.caption || effects.text || air.text || (player.raised ? murmur(player.comparison?.closeness(camera) ?? 0, puzzle()?.words ?? '') : sound?.caption() ?? ''))
     if (caption.textContent !== text) caption.textContent = text
     if (hour.textContent !== clock.text) hour.textContent = clock.text
     hour.style.opacity = String(clock.opacity)
@@ -615,7 +692,7 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
-  status.textContent = (testing ? '測試模式 / ' : '') + 'D04 / v' + version + ' · WebGL 2'
+  status.textContent = (testing ? '測試模式 / ' : '') + 'E01 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Mark } from './greybox'
+import type { Outline } from './greybox'
 
 // Every comparison uses the same vertical view angle, so the drawing made from
 // the target spot matches the player's view at any screen shape. Wider screens
@@ -13,7 +13,7 @@ const tolerance = T.MathUtils.degToRad(15)
 const litWithin = 0.04, litUntil = 0.06
 const narrowest = 16 / 10
 const drawingHeight = 900
-const black = new T.MeshBasicMaterial({ color: 0 })
+const black = new T.MeshBasicMaterial({ color: 0, fog: false })
 
 const idMaterial = (id: T.Vector3, boxy: boolean) => new T.ShaderMaterial({
   uniforms: { id: { value: id } },
@@ -91,14 +91,14 @@ export class Comparison {
   private tracingScene = quad(this.tracing)
   private paperScene = quad(this.paper)
 
-  constructor(readonly spot: Spot, parts: string[], marks: Mark[], bold: boolean) {
+  constructor(readonly spot: Spot, parts: string[], outlines: Outline[], bold: boolean) {
     this.paper.uniforms.weight.value = bold ? 1.45 : 1.2
     this.eye.position.set(spot.x, spot.y, spot.z)
     this.eye.rotation.set(spot.pitch, spot.yaw, 0, 'YXZ')
     this.eye.updateMatrixWorld()
     this.lit = parts.map(() => false)
     this.points = parts.map(() => [])
-    marks.forEach(({ name, shape, matrix }, i) => {
+    outlines.forEach(({ name, shape, matrix }, i) => {
       const part = parts.indexOf(name)
       if (part < 0) return
       const id = new T.Vector3((part + 1) / 3, (i % 80 + 1) / 85, 0)
@@ -202,7 +202,7 @@ export class Comparison {
   // Call after the scene itself has been rendered.
   draw(renderer: T.WebGLRenderer, scene: T.Scene) {
     this.trace(renderer, scene)
-    this.paper.uniforms.lit.value.fromArray(this.lit.map(Number))
+    this.paper.uniforms.lit.value.fromArray([...this.lit.map(Number), 0, 0])
     const { autoClear } = renderer
     renderer.autoClear = false
     renderer.render(this.paperScene, this.flat)

@@ -1,4 +1,4 @@
-import { chimeTime, schedule, spoken } from './broadcast'
+import { chimeTime, schedule, spoken, type Broadcast } from './broadcast'
 import { deposit } from './gates'
 
 const windLevel = 0.22
@@ -115,11 +115,12 @@ export class ParkSound {
   // A park loudspeaker: the chime, then something like speech. The words are
   // in the captions, and the same sentence always makes the same sound. A
   // licensed recording only has to replace this.
-  announce(lines: string[], chime = true) {
+  announce(broadcast: Broadcast) {
+    const { lines, chime, doubled } = broadcast
     const ctx = this.context
     this.hush()
     const now = ctx.currentTime + 0.05
-    const { starts, end } = schedule(lines, chime)
+    const { starts, end } = schedule(broadcast)
     const speaker = this.speaker = ctx.createGain()
     const echo = ctx.createDelay(1), again = ctx.createGain()
     echo.delayTime.value = 0.21
@@ -131,6 +132,12 @@ export class ParkSound {
     for (const [i, hz] of (chime ? [659, 494, 392] : []).entries())
       this.ring(speaker, hz, now + i * 0.65, 0.14, Math.min(1.6, chimeTime))
 
+    this.speak(speaker, lines, starts, now, end, 205, 0.3)
+    if (doubled) this.speak(speaker, lines, starts, now + 0.5, end, 158, 0.17)
+  }
+
+  private speak(to: AudioNode, lines: string[], starts: number[], now: number, end: number, pitch: number, level: number) {
+    const ctx = this.context
     const throat = ctx.createOscillator()
     throat.type = 'sawtooth'
     const mouth = ctx.createBiquadFilter()
@@ -141,15 +148,15 @@ export class ParkSound {
     lines.forEach((text, i) => {
       for (const { at, code } of spoken(text).syllables) {
         const t = now + starts[i] + at
-        throat.frequency.setValueAtTime(205 + code % 7 * 9, t)
+        throat.frequency.setValueAtTime(pitch + code % 7 * 9, t)
         mouth.frequency.setValueAtTime(600 + code % 11 * 110, t)
         voice.gain.setValueAtTime(0, t)
-        voice.gain.linearRampToValueAtTime(0.3, t + 0.04)
-        voice.gain.linearRampToValueAtTime(0.02, t + 0.19)
+        voice.gain.linearRampToValueAtTime(level, t + 0.04)
+        voice.gain.linearRampToValueAtTime(level / 15, t + 0.19)
         voice.gain.linearRampToValueAtTime(0, t + 0.215)
       }
     })
-    throat.connect(mouth).connect(voice).connect(speaker)
+    throat.connect(mouth).connect(voice).connect(to)
     throat.start(now)
     throat.stop(now + end)
   }
@@ -214,6 +221,14 @@ export class ParkSound {
     hinge.start(from)
     hinge.stop(to)
     this.ring(this.output, 96, to, 0.2, 0.5, 'triangle')
+  }
+
+  // Heard from the top of the climb, so it is faint.
+  sideGate() {
+    const now = this.context.currentTime
+    this.scrape(1500, now, 0.12, 0.08)
+    this.scrape(700, now + 0.15, 0.1, 0.9)
+    this.ring(this.output, 96, now + 1.05, 0.13, 0.6, 'triangle')
   }
 
   refuse() {

@@ -61,7 +61,7 @@ export function bindBook(player: Player, replay: (what: 'promise' | 'broadcast')
     const heard = document.createElement('button')
     heard.textContent = '園區廣播'
     heard.onclick = () => {
-      find('announced').textContent = broadcastOf(player.progress).join('')
+      find('announced').textContent = broadcastOf(player.progress).lines.join('')
       show(radio)
       contents.focus()
     }

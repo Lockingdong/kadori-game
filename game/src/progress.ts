@@ -112,6 +112,7 @@ export function worldOf(progress: Progress, leaving = false) {
     flapOpen: stage === 'entrance' || (reached(progress, 'truth') && !farewell && !leaving),
     exitOpen: stage === 'deposit' || leaving,
     exitLit: reached(progress, 'entrance'),
+    // The platform's side gate and the house itself.
     houseOpen: reached(progress, 'height'),
     staffOpen: reached(progress, 'mirror'),
     officeOpen: reached(progress, 'truth'),
@@ -140,7 +141,7 @@ export function goalOf(progress: Progress, leaving = false): Goal {
     case 'ticket': return { title: '到排隊線那邊，看看彩棚。', detail: '沿著地上的排隊線往園內走幾步，回頭舉起門票，和售票窗、彩棚對在一起。' }
     case 'entrance': return { title: '去出口的鐵門邊。', detail: '沿木馬旁的步道走到出口，把門票投入票箱。' }
     case 'deposit': return { title: '門開了，走出去吧。', detail: '穿過出口的鐵門。' }
-    case 'loop': return { title: '去月台，從高處看看。', detail: '沿步道上月台，從紅色車頭旁踏上鋼網。' }
+    case 'loop': return { title: '去月台，從高處看看。', detail: '沿步道上月台，從紅色車頭旁踏上鋼網。走到盡頭往左看，舉起門票比對。' }
     case 'height': return { title: '去鬼屋找失物招領處。', detail: '回月台，走紅扶手階梯下去，再繞到鬼屋正面。' }
     case 'mirror': {
       const left = cluesLeft(progress)

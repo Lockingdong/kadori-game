@@ -4,11 +4,10 @@ export type Wall = { x: number; z: number } & (
   { width: number; depth: number } | { radius: number }
 )
 type Point = [number, number]
-// Named pieces can be recoloured later and drawn as lines in a comparison.
-export type Mark = {
-  name: string; shape: T.BufferGeometry; matrix: T.Matrix4; color: number
-  mesh: T.InstancedMesh; index: number
-}
+// Named shapes are drawn as lines in a comparison. Batched ones can also be
+// recoloured later.
+export type Outline = { name: string; shape: T.BufferGeometry; matrix: T.Matrix4 }
+export type Mark = Outline & { color: number; mesh: T.InstancedMesh; index: number }
 
 export const iron = 0x293944, red = 0xa34436, ivory = 0xf3daac, gold = 0xe3aa59
 export const teal = 0x497778, stone = 0x82756e, paving = 0xa58e78
@@ -45,11 +44,16 @@ export function createGreybox() {
   const barrel = new T.CylinderGeometry(1, 1, 1, 16, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2)
   const batches = new Map<T.BufferGeometry, { part: T.Object3D; color: number; name: string }[]>()
   const marks: Mark[] = []
+  const outlines: Outline[] = []
   let marking = ''
   function mark(name: string, build: () => void) {
     marking = name
     build()
     marking = ''
+  }
+  // For a mesh of its own, already in world coordinates.
+  function outline(name: string, shape: T.BufferGeometry) {
+    outlines.push({ name, shape, matrix: new T.Matrix4() })
   }
   function piece(shape: T.BufferGeometry, x: number, y: number, z: number,
     w: number, h: number, d: number, color: number) {
@@ -73,7 +77,7 @@ export function createGreybox() {
       group.add(mesh)
     }
     batches.clear()
-    return { group, walls, marks }
+    return { group, walls, marks, outlines: [...marks, ...outlines] }
   }
   function box(x: number, y: number, z: number, w: number, h: number, d: number, color: number) {
     return piece(cube, x, y, z, w, h, d, color)
@@ -150,7 +154,7 @@ export function createGreybox() {
     solid(x, z, 0.14, 0.14, 1.7, iron)
     label(text, x, 2, z, angle)
   }
-  return { group, walls, mark, box, solid, cylinder, ball, awning, foliage, path, panel, label, sign, finish }
+  return { group, walls, mark, outline, box, solid, cylinder, ball, awning, foliage, path, panel, label, sign, finish }
 }
 
 export type Greybox = ReturnType<typeof createGreybox>
