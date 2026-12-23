@@ -26,6 +26,7 @@ export class ParkSound {
   private hiss?: AudioBuffer
   private wind?: GainNode
   private quiet = false
+  private gears?: GainNode
 
   // Something like speech under static. Words are left to the captions until a
   // licensed recording exists.
@@ -230,6 +231,46 @@ export class ParkSound {
     this.scrape(700, now + 0.15, 0.1, 0.9)
     this.ring(this.output, 96, now + 1.05, 0.13, 0.6, 'triangle')
   }
+
+  // A small dynamo and its gears, for as long as the crank turns.
+  crank(on: boolean) {
+    if (!this.hiss || (!on && !this.gears)) return
+    const ctx = this.context
+    if (!this.gears) {
+      const whirr = ctx.createBufferSource()
+      whirr.buffer = this.hiss
+      whirr.loop = true
+      const band = ctx.createBiquadFilter()
+      band.type = 'bandpass'
+      band.frequency.value = 1300
+      band.Q.value = 2
+      const teeth = ctx.createGain()
+      teeth.gain.value = 0.5
+      const beat = ctx.createOscillator()
+      beat.type = 'square'
+      beat.frequency.value = 17
+      const depth = ctx.createGain()
+      depth.gain.value = 0.45
+      beat.connect(depth).connect(teeth.gain)
+      this.gears = ctx.createGain()
+      this.gears.gain.value = 0
+      whirr.connect(band).connect(teeth).connect(this.gears).connect(this.output)
+      whirr.start()
+      beat.start()
+    }
+    this.gears.gain.setTargetAtTime(on ? 0.3 : 0, ctx.currentTime, 0.06)
+  }
+
+  // Loose wire stirring behind the dummy. Quiet, never a jolt.
+  wire() {
+    const now = this.context.currentTime
+    for (const [at, level] of [[0.2, 0.06], [0.95, 0.09], [1.2, 0.05]]) {
+      this.scrape(3400, now + at, level, 0.22)
+      this.ring(this.output, 1750, now + at, level / 5, 0.5)
+    }
+  }
+
+  cloth() { this.scrape(900, this.context.currentTime, 0.14, 1.3) }
 
   refuse() {
     const now = this.context.currentTime

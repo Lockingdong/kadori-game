@@ -78,6 +78,8 @@
     .touch #objective {font-size:13px;padding:8px 12px}
     .touch #prompt {max-width:44%;font-size:13px;padding:8px 12px}
     #stick {position:absolute;left:max(15%,calc(var(--left) + 68px));top:min(73%,calc(100% - var(--bottom) - 68px));width:clamp(92px,28vh,130px);aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid #fff2cf96;border-radius:50%;background:#131e304d;box-shadow:inset 0 0 0 8px #ffe2a21a}
+    #take.hold,#action.hold {background-image:linear-gradient(#e08a2ecc,#e08a2ecc);background-repeat:no-repeat;background-position:left bottom;background-size:var(--held,0%) 100%}
+    #take.hold {background-size:100% var(--held,0%);padding:0 14px}
     #stick i {position:absolute;inset:30%;background:#fff1d699;border:1px solid #fff1d6;border-radius:50%}
     #stick.fast {border-color:#ffce69;background:#cc7d2944}
     #take {position:absolute;pointer-events:auto;right:max(9%,var(--right));bottom:max(15%,var(--bottom));border-radius:50%;width:76px;height:76px;padding:0;background:#ffe2a2;color:#222936;font-weight:bold;box-shadow:0 0 0 5px #10172266}

@@ -39,8 +39,6 @@ export function createGates(group: T.Group, walls: Wall[]) {
   // From the platform down the red-railed stairs.
   const side = gate(28.5, -62, 5, 2.2, false, deck)
   const house = gate(52, 27, 4, 2.9)
-  // Stands in for the sealed passage behind the curtain until E02.
-  const staff = gate(66, 16, 2.2, 2.5)
   const office = gate(20, 23.5, 2, 2.5, true)
 
   const leaves = [-1, 1].map(side => {
@@ -94,7 +92,7 @@ export function createGates(group: T.Group, walls: Wall[]) {
   // Once open, the gate follows progress again.
   function settle() { if (time >= deposit.end) time = Infinity }
   return {
-    side, house, staff, office,
+    side, house, office,
     get opening() { return time < deposit.end },
     get moving() { return time < deposit.end || refusing < refusal },
     receive() {

@@ -9,6 +9,7 @@ import { Clock } from './clock'
 import { Cues } from './cues'
 import { Daylight } from './daylight'
 import { Hand, handTime } from './hand'
+import { House, flickerTime } from './house'
 import { newProgress, reached, resumePoint } from './progress'
 import { Save } from './save'
 import { bindSettings } from './settings'
@@ -88,11 +89,21 @@ function start() {
       tip: `走到鋼網盡頭，往左看，讓摩天輪在左、賽車場在右，再${lift}。`,
     },
   }
+  // The house has hints too, but nothing to hold the ticket up to.
+  const searches = {
+    lamp: { marker: entrance.markers.lamp, words: '', tip: '剛才轉彎的地方，好像有一盞燈。' },
+    mirror: { marker: entrance.markers.mirror, words: '', tip: '對著鏡子，搖搖看手上的燈。' },
+  }
   const puzzle = () => {
     const { stage } = player.progress
+    if (stage === 'height') return player.hasLamp ? searches.mirror : searches.lamp
     return stage === 'ticket' || stage === 'loop' ? puzzles[stage] : undefined
   }
-  const gates = Object.assign(createGates(entrance.group, entrance.walls), { sign: entrance.exitSign })
+  const house = new House(entrance.group, entrance.walls)
+  house.watch(camera)
+  const gates = Object.assign(createGates(entrance.group, entrance.walls), {
+    sign: entrance.exitSign, dark: house.dark, staff: house.staff,
+  })
   const player = new Player(camera, entrance.walls, entrance.tickets, gates, {
     ticket: puzzles.ticket.comparison, loop: puzzles.loop.comparison,
   })
@@ -180,6 +191,17 @@ function start() {
       { at: 0.9, text: '……剛才明明還可以。' }, { at: 3.6, text: '', run: () => broadcast(fragment) },
     ], 3.6)
   }
+  player.tookLamp = () => {
+    // Whatever was said about the dark no longer holds.
+    remarks.stop()
+    note.left = 0
+  }
+  player.found = () => {
+    note.left = 0
+    house.part()
+    sound?.cloth()
+    effects.start([{ at: 0, text: '［左側的布幕被風掀開］' }], 3)
+  }
   // Goals wait until what leads to them has been seen or heard.
   // At the top the goal to get there is already met.
   const telling = () => gates.opening || clock.holding || (player.progress.stage === 'loop' && player.atTop) ||
@@ -187,8 +209,18 @@ function start() {
 
   // What the child thinks on the way up, once each until the page is reloaded.
   let atopFor = 0
-  const thought = { below: false, above: false }
+  const thought = { below: false, above: false, dark: false }
   function wonder() {
+    // Said again only after walking away and coming back.
+    if (player.atDark !== thought.dark) {
+      thought.dark = player.atDark
+      if (thought.dark) remarks.start([{ at: 0, text: '……好暗。我不敢過去。' }], 3.5)
+    }
+    if (player.atWire && house.flickerDue) {
+      house.flicker()
+      sound?.wire()
+      effects.start([{ at: 0.2, text: '［鐵網發出細微的金屬聲］' }], flickerTime + 0.6)
+    }
     if (player.progress.stage !== 'loop') return
     // Matching the drawing matters more than the remark.
     if (player.atTop && player.raised) thought.above = true
@@ -223,7 +255,7 @@ function start() {
     if (name === '提示') say(now.tip, 8)
     else {
       now.marker.visible = true
-      say('站到地上的腳印上，朝腳尖的方向看。', 8)
+      say(now === searches.lamp ? '燈在地上的腳印前面。' : '站到地上的腳印上，朝腳尖的方向看。', 8)
     }
   }
 
@@ -237,7 +269,7 @@ function start() {
       hand.lower()
       everRaised = true
       if (note.text.startsWith('按右鍵')) note.left = 0
-    } else if (reached(player.progress, 'entrance') && player.progress.stage !== 'loop' && player.items.includes('ticket'))
+    } else if (!player.hasLamp && reached(player.progress, 'entrance') && player.progress.stage !== 'loop' && player.items.includes('ticket'))
       say('票背的圖案已經對過了。', 3)
     dirty = true
   }
@@ -260,7 +292,7 @@ function start() {
     }
     if (player.searching) {
       // Below the hand, so it waits until the hand is down.
-      if (!taught && (current === puzzles.ticket || (player.guided && player.facingView)) && !everRaised && !touch && !hand.active) {
+      if (!taught && player.canRaise && (current === puzzles.ticket || (player.guided && player.facingView)) && !everRaised && !touch && !hand.active) {
         taught = true
         say('按右鍵或 Q 舉起門票。', 8)
       }
@@ -272,6 +304,12 @@ function start() {
       gates.step(seconds)
       dirty = true
     }
+    if (house.step(seconds, {
+      waiting: !reached(player.progress, 'mirror') && !player.hasLamp,
+      held: player.hasLamp, charge: player.crank.value, pressed: player.crank.pressed,
+      found: reached(player.progress, 'mirror'), over: reached(player.progress, 'truth'),
+    }, camera)) dirty = true
+    sound?.crank(player.crank.pressed)
     if (hand.active) {
       hand.step(seconds)
       dirty = true
@@ -295,6 +333,7 @@ function start() {
   function paint() {
     renderer.render(scene, camera)
     if (player.raised) player.comparison?.draw(renderer, scene)
+    if (entrance.group.visible) house.draw(renderer, camera.aspect)
     hand.draw(renderer, camera.aspect)
   }
 
@@ -305,6 +344,8 @@ function start() {
     const name = key === 'E' ? verb : '測試' + verb
     const text = touch ? name : key + '　' + name
     if (action.textContent !== text) action.textContent = text
+    action.classList.toggle('hold', verb === '按住搖燈')
+    action.style.setProperty('--held', Math.round(player.crank.value * 100) + '%')
     const message = note.left > 0 ? note.text : player.message
     if (prompt.textContent !== message) prompt.textContent = message
     book.hidden = player.ended
@@ -346,6 +387,7 @@ function start() {
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
     renderer.setSize(innerWidth, innerHeight, false)
+    house.size(canvas.width, canvas.height)
     paint()
   }
 
@@ -424,6 +466,7 @@ function start() {
       dirty = true
     },
     take: () => interact(),
+    drop: () => player.crank.release(),
     raise: toggleTicket,
     tip: showTip,
     pause: () => pause('觸控已中斷。'),
@@ -447,6 +490,7 @@ function start() {
     if (travel) travel.opener.hidden = true
     clearInterval(timer)
     sound?.listen()
+    sound?.crank(false)
     void sound?.pause()
     veil.style.opacity = '0'
     // The drawing is put away, so it must not stay behind the menu.
@@ -525,14 +569,15 @@ function start() {
     recall.stop()
     hand.stop()
     gates.finish()
+    house.finish()
     for (const cues of [thoughts, remarks, effects, air]) cues.stop()
     entrance.restoreAwnings(0)
     restoreWheel(0)
     sound?.hush()
     solving = note.left = 0
-    thought.below = thought.above = false
+    thought.below = thought.above = thought.dark = false
     atopFor = 0
-    for (const { marker } of Object.values(puzzles)) marker.visible = false
+    for (const { marker } of [...Object.values(puzzles), ...Object.values(searches)]) marker.visible = false
   }
   const travel = testing ? bindTesting({
     open() {
@@ -547,6 +592,8 @@ function start() {
     pause: () => pause(),
     go(place) {
       settle()
+      // Past the point where nobody gets without the lamp.
+      if (place.name === '布幕前' && player.progress.stage === 'height') player.takeLamp()
       player.place(place)
     },
     load(progress) {
@@ -671,7 +718,10 @@ function start() {
   document.addEventListener('mousedown', event => {
     if (event.button === 2 && state === 'playing' && document.pointerLockElement === canvas) toggleTicket()
   })
-  document.addEventListener('keyup', event => player.key(event.code, false))
+  document.addEventListener('keyup', event => {
+    player.key(event.code, false)
+    if (event.code === 'KeyE') player.crank.release()
+  })
   reset.onclick = () => {
     player.reset()
     draw()
@@ -692,7 +742,7 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
-  status.textContent = (testing ? '測試模式 / ' : '') + 'E01 / v' + version + ' · WebGL 2'
+  status.textContent = (testing ? '測試模式 / ' : '') + 'E02 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>

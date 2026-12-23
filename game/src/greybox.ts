@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { litByLamp } from './lantern'
 
 export type Wall = { x: number; z: number } & (
   { width: number; depth: number } | { radius: number }
@@ -65,7 +66,7 @@ export function createGreybox() {
     return part
   }
   function finish() {
-    const material = new T.MeshLambertMaterial()
+    const material = litByLamp(new T.MeshLambertMaterial())
     for (const [shape, parts] of batches) {
       const mesh = new T.InstancedMesh(shape, material, parts.length)
       parts.forEach(({ part, color, name }, i) => {
@@ -99,7 +100,7 @@ export function createGreybox() {
     piece(crown, x, y, z, r, h, r, color)
   }
   // A planar ribbon keeps path junctions level and bends the same width.
-  const pathMaterial = new T.MeshLambertMaterial({ color: paving })
+  const pathMaterial = litByLamp(new T.MeshLambertMaterial({ color: paving }))
   function path(width: number, ...points: Point[]) {
     const curve = new T.CatmullRomCurve3(points.map(([x, z]) => new T.Vector3(x, 0, z)))
     const vertices = [], indices = []
@@ -128,7 +129,7 @@ export function createGreybox() {
     draw(face.getContext('2d')!, face.width, face.height)
     const map = new T.CanvasTexture(face)
     map.colorSpace = T.SRGBColorSpace
-    const material = new T.MeshBasicMaterial({ map })
+    const material = litByLamp(new T.MeshBasicMaterial({ map }))
     if (!lit) material.color = paint
     const board = new T.Mesh(new T.PlaneGeometry(width, height), material)
     board.position.set(x, y, z)
@@ -155,6 +156,29 @@ export function createGreybox() {
     label(text, x, 2, z, angle)
   }
   return { group, walls, mark, outline, box, solid, cylinder, ball, awning, foliage, path, panel, label, sign, finish }
+}
+
+// The same red spray marks what comes down first, at the entrance and inside.
+export function condemned(ctx: CanvasRenderingContext2D, w: number, h: number, ground: string) {
+  ctx.fillStyle = ground
+  ctx.fillRect(0, 0, w, h)
+  ctx.strokeStyle = ctx.fillStyle = '#c2281d'
+  ctx.lineWidth = w * 0.045
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  ctx.ellipse(w / 2, h * 0.44, w * 0.38, w * 0.36, -0.2, 0.3, 6.35)
+  ctx.stroke()
+  ctx.font = `bold ${w * 0.46}px serif`
+  ctx.textAlign = 'center'
+  ctx.fillText('拆', w / 2, h * 0.44 + w * 0.17)
+  // Runs where the can was held too long.
+  for (const [x, length] of [[0.27, 0.2], [0.44, 0.13], [0.7, 0.24]]) {
+    ctx.lineWidth = w * 0.014
+    ctx.beginPath()
+    ctx.moveTo(w * x, h * 0.44 + w * 0.3)
+    ctx.lineTo(w * x, h * (0.44 + length) + w * 0.3)
+    ctx.stroke()
+  }
 }
 
 export type Greybox = ReturnType<typeof createGreybox>

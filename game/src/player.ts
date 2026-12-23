@@ -1,5 +1,7 @@
 import type { createGates } from './gates'
 import type { Comparison } from './compare'
+import { Hold } from './hold'
+import { darkFrom, lampSpot, mirrorSpot } from './house'
 import { climbEnd, climbStart, onClimb } from './coaster'
 import { checkpoints, floorHeight, placeAt } from './route'
 import * as T from 'three'
@@ -19,12 +21,14 @@ const glideTime = 0.6
 const dusk = 18.7, dark = 19.9
 const darkFor = 0.3
 export const arrivalTime = 0.9
+// The arrow is left in view for a moment before anything else happens.
+const lookTime = 2
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'])
 
 // F6 marks interactions that still stand in for unbuilt puzzles.
 export const actionKeys = {
-  拿票: 'KeyE', 對齊: 'KeyE', 投入門票: 'KeyE', 返回月台: 'KeyE',
-  鏡中線索: 'F6', 確認啟事: 'F6', 對齊照片: 'F6', 讀完家書: 'F6',
+  拿票: 'KeyE', 對齊: 'KeyE', 投入門票: 'KeyE', 返回月台: 'KeyE', 拿燈: 'KeyE', 按住搖燈: 'KeyE',
+  確認啟事: 'F6', 對齊照片: 'F6', 讀完家書: 'F6',
 } as const
 type Action = keyof typeof actionKeys
 
@@ -51,6 +55,13 @@ export class Player {
   deposited: () => void = () => {}
   refused: () => void = () => {}
   looped: () => void = () => {}
+  tookLamp: () => void = () => {}
+  // The arrow has been seen and the way behind the curtain is open.
+  found: () => void = () => {}
+  // Picked up but not yet used. Saved progress only knows what follows.
+  private picked = false
+  readonly crank = new Hold(2)
+  private looking = 0
   private arriving = Infinity
   raised = false
   // Set only in test mode, where running also works on the climb.
@@ -65,8 +76,23 @@ export class Player {
   // The ticket carries one drawing for each stage that has a comparison.
   get comparison() { return this.comparisons[this.progress.stage] }
   get canRaise() { return !!this.comparison && !this.ended && this.arriving >= arrivalTime }
+  get hasLamp() { return this.progress.stage === 'mirror' || (this.progress.stage === 'height' && this.picked) }
+  get inHouse() { return placeAt(this.camera.position.x, this.camera.position.z) === 'house' }
+  // Past the corner, where the light from the door gives out.
+  get atDark() {
+    const { x, z } = this.camera.position
+    return this.progress.stage === 'height' && !this.picked && x > darkFrom - 0.9 && x < darkFrom + 1 && z > 16 && z < 20
+  }
+  // First sight of the wire, with the old lampshade above it.
+  get atWire() {
+    const { x, z } = this.camera.position
+    return this.progress.stage === 'height' && this.picked && x > darkFrom - 0.4 && x < 59 && z > 16 && z < 20
+  }
   // Where time spent without a match counts as being stuck.
-  get searching() { return this.canRaise && (this.progress.stage !== 'loop' || this.atTop) }
+  get searching() {
+    if (this.progress.stage === 'height') return this.inHouse && !this.crank.full
+    return this.canRaise && (this.progress.stage !== 'loop' || this.atTop)
+  }
   get gliding() { return !!this.glide }
   // With reduced motion the view is covered, moved at once and shown again.
   get veil() {
@@ -94,6 +120,7 @@ export class Player {
     this.gates.exit(world.exitOpen, world.flapOpen)
     this.gates.side(!world.houseOpen)
     this.gates.house(!world.houseOpen)
+    this.gates.dark(this.progress.stage === 'height' && !this.picked)
     this.gates.staff(!world.staffOpen)
     this.gates.office(!world.officeOpen)
     this.gates.sign(world.exitLit)
@@ -108,6 +135,9 @@ export class Player {
   load(progress: Progress) {
     this.progress = progress
     this.ending = ''
+    this.picked = false
+    this.looking = 0
+    this.crank.reset()
     this.gates.finish()
     this.resume()
     this.sync()
@@ -154,13 +184,22 @@ export class Player {
     if (this.raised) return !this.glide && this.comparison?.within(this.camera) ? '對齊' : ''
     const choosing = stage === 'finale' && this.progress.at_exit
     if ((stage === 'entrance' || choosing || canRetry(this.progress)) && this.near(-6, 16.2, 1.5)) return '投入門票'
-    if (stage === 'height' && this.near(66.2, 18.2, 1.7)) return '鏡中線索'
+    if (stage === 'height' && !this.picked && this.near(lampSpot.x, lampSpot.z, 1.7)) return '拿燈'
+    if (stage === 'height' && this.picked && !this.crank.full && this.near(mirrorSpot.x, mirrorSpot.z, 1.7)
+      && this.facingGlass) return '按住搖燈'
     if (stage === 'mirror') {
       const spot = clueSpots.find(s => !this.progress.clues[s.clue] && this.near(s.x, s.z, s.reach))
       if (spot) return spot.action
     }
     if (stage !== 'loop' && this.atTop && this.facingDown) return '返回月台'
     return ''
+  }
+
+  private get facingGlass() { return Math.abs(this.bearing + Math.PI / 2) < Math.PI / 4 && Math.abs(this.pitch) < 0.6 }
+
+  takeLamp() {
+    this.picked = true
+    this.sync()
   }
 
   // Only what matters right here. The goal itself is shown separately.
@@ -171,7 +210,7 @@ export class Player {
     const world = this.world
     const { title } = this.goal
     if (!world.houseOpen && this.near(52, 27, 4)) return '鬼屋鎖著。' + title
-    if (!world.staffOpen && this.near(66, 16, 2)) return '布幕後面過不去。旁邊有一面鏡子。'
+    if (!world.staffOpen && this.near(66, 16, 2)) return this.crank.full ? '' : '布幕後面好像沒有路。'
     if (!world.officeOpen && this.near(20, 23.5, 2.5)) return '側門鎖著。' + title
     if (!world.flapOpen && !world.exitOpen && this.near(-5, 16, 4)) {
       if (reached(this.progress, 'loop')) return canRetry(this.progress) ? '' : '投入口關著。'
@@ -208,7 +247,11 @@ export class Player {
       this.held.clear()
       this.glide = { x, z, yaw: this.yaw, pitch: this.pitch, time: 0 }
     }
-    else if (action === '鏡中線索') this.complete('mirror')
+    else if (action === '拿燈') {
+      this.takeLamp()
+      this.tookLamp()
+    }
+    else if (action === '按住搖燈') this.crank.press()
     else if (action === '返回月台') this.place(checkpoints[4])
     else if (action === '投入門票') {
       if (recordRetry(this.progress)) {
@@ -229,7 +272,9 @@ export class Player {
     private camera: T.PerspectiveCamera,
     private walls: Wall[],
     private tickets: T.Mesh[],
-    private gates: ReturnType<typeof createGates> & { sign: (lit: boolean) => void },
+    private gates: ReturnType<typeof createGates> & {
+      sign: (lit: boolean) => void; dark: (locked: boolean) => void; staff: (locked: boolean) => void
+    },
     private comparisons: Partial<Record<Stage, Comparison>>,
   ) {
     this.ray.far = 2.15
@@ -253,6 +298,7 @@ export class Player {
   stop() {
     this.glide = undefined
     this.raise(false)
+    this.crank.release()
     this.held.clear()
     this.setStick(0, 0)
   }
@@ -307,7 +353,17 @@ export class Player {
   step(dt: number) {
     const arriving = this.arriving < arrivalTime
     if (arriving) this.arriving += Math.min(dt, 0.1)
-    return this.walk(dt) || arriving
+    return [this.walk(dt), this.turnCrank(Math.min(dt, 0.1)), arriving].some(Boolean)
+  }
+
+  private turnCrank(dt: number) {
+    if (this.progress.stage !== 'height') return false
+    if (this.crank.pressed && this.action !== '按住搖燈') this.crank.release()
+    const moved = this.crank.step(dt)
+    if (!this.crank.full) return moved
+    this.looking += dt
+    if (this.looking >= lookTime && this.complete('mirror')) this.found()
+    return true
   }
 
   private walk(dt: number) {

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Place } from './progress'
 import { climbHeight, climbZ, deck, onClimb } from './coaster'
-import { blue, gold, green, iron, ivory, paving, red, stone, teal, type Greybox } from './greybox'
+import { blue, condemned, gold, green, iron, ivory, paving, red, stone, teal, type Greybox } from './greybox'
 
 // park-overview.png viewed from the south. +x is right, -z runs uphill.
 // Entry, the two middle rides, the front right octopus and the haunted
@@ -165,7 +165,7 @@ function clearing(layout: Greybox) {
   label('咖啡杯', 52, 2.45, -18)
 }
 
-function hauntedHouse({ box, solid, label }: Greybox) {
+function hauntedHouse({ box, solid, label, panel, cylinder, ball, walls }: Greybox) {
   // South-facing entrance. From the straight hall turn right to lost
   // property, pass the curtain, then head west behind the partition.
   const brick = 0x823e38, trim = 0x51434a
@@ -193,14 +193,55 @@ function hauntedHouse({ box, solid, label }: Greybox) {
   label('鬼屋 →', 55.55, 2.22, 28.9, west)
   solid(59, 19.45, 3.2, 1.1, 0.85, teal)
   label('失物招領 →', 52, 1.72, 16.25)
-  label('失物招領', 59, 1.85, 19.92, south)
-  box(67.8, 1.5, 18.15, 0.12, 2.45, 2.8, 0x8da5a7)
+  label('失物招領', 58.6, 2.5, 19.92, south, 2.2)
+  // The box for the lost cap goes on the clear end of the counter, x 60.
+  box(58.6, 1.5, 19.96, 1.9, 1.08, 0.06, 0x5d4636)
+  panel(58.6, 1.5, 19.92, 1.8, 0.98, south, 400, (ctx, w, h) => {
+    ctx.fillStyle = '#e9dcbb'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#7d2a21'
+    ctx.fillRect(0, 0, w, 26)
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#2b2620'
+    ctx.font = 'bold 84px serif'
+    ctx.fillText('遺失物', w / 2, 128)
+    ctx.fillText('請洽員工辦公室', w / 2, 232, w * 0.92)
+    ctx.font = '40px serif'
+    ctx.fillText('走失兒童協尋資料由員工辦公室保管。', w / 2, 330, w * 0.92)
+  })
+  // Behind the wire a dummy stands with its nose to one square, under an old
+  // lampshade that has had no power for years.
+  walls.push({ x: 59, z: 16.55, width: 4, depth: 0.86 })
+  for (let x = 57; x <= 61.01; x += 0.2) box(x, 1.1, 17, 0.018, 2.2, 0.018, iron)
+  for (let y = 0.1; y <= 2.21; y += 0.2) box(59, y, 17, 4, 0.018, 0.018, iron)
+  for (const x of [57, 61]) box(x, 1.1, 16.56, 0.07, 2.2, 0.86, iron)
+  box(59, 2.2, 16.56, 4.05, 0.07, 0.9, iron)
+  box(60, 0.62, 16.62, 0.46, 1.24, 0.28, 0x77736b)
+  box(60, 1.42, 16.62, 0.62, 0.62, 0.3, 0x858075)
+  cylinder(60, 1.78, 16.64, 0.07, 0.16, 0xa39a86)
+  ball(60, 1.96, 16.72, 0.15, 0.19, 0xb0a78f)
+  box(60, 1.95, 16.9, 0.05, 0.07, 0.16, 0xb0a78f)
+  box(60, 2.85, 16.9, 0.03, 0.65, 0.03, iron)
+  cylinder(60, 2.46, 16.9, 0.2, 0.2, 0x8f8a78)
+  // The lamp waits on a crate beside the way ahead.
+  solid(53.45, 16.7, 0.6, 0.55, 0.6, 0x6b5138)
+  // A loose flat across the hall. Its far side carries the arrow.
+  solid(62.3, 19.3, 0.08, 1.45, 2.5, 0x3e342c)
+  // Keeps faces off the glass.
+  walls.push({ x: 67.7, z: 18.15, width: 0.7, depth: 1.9 })
+  for (const dz of [-1, 1]) box(67.78, 1.3, 18.15 + dz * 0.91, 0.14, 2.44, 0.12, gold)
+  for (const dy of [-1, 1]) box(67.78, 1.3 + dy * 1.16, 18.15, 0.14, 0.12, 1.94, gold)
   for (const x of [64.45, 67.55]) {
     solid(x, 16, 0.95, 0.24, 3, red)
     for (const fold of [-0.34, 0, 0.34]) box(x + fold, 1.48, 16.15, 0.14, 2.85, 0.09, 0xb23a36)
   }
-  label('員工通道', 66, 2.72, 16)
-  label('← 辦公室', 66, 1.8, 12.22)
+  // Only past the curtain, so the arrow is what gives the way away.
+  label('員工通道', 65.6, 2.4, 12.22, 0, 1.4)
+  label('← 辦公室', 65.6, 1.9, 12.22, 0, 1.4)
+  // The board that used to close this off, taken down this afternoon.
+  walls.push({ x: 67.05, z: 12.4, width: 1.4, depth: 0.5 })
+  box(67.05, 1.08, 12.4, 1.4, 2.15, 0.06, 0x7a5f45).rotation.x = -0.12
+  panel(67.05, 1.08, 12.436, 1.34, 2.1, 0, 420, (ctx, w, h) => condemned(ctx, w, h, '#866a4d')).rotation.x = -0.12
 
   // The low annex links the back passage to the office north doorway.
   solid(31.75, 12, 16.5, 0.25, 3.3, trim)

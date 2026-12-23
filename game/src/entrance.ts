@@ -1,8 +1,9 @@
 import * as T from 'three'
-import { createGreybox, createTicket, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
+import { condemned, createGreybox, createTicket, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
 import { buildRoute } from './route'
 import type { Spot } from './compare'
 import { climbHeight } from './coaster'
+import { lampMarkSpot, mirrorSpot } from './house'
 import { buildHillside, summitSpot } from './park'
 
 // Six white tiles over the six awnings. Both faces read from right to left,
@@ -142,6 +143,10 @@ function ticketPlaza(layout: Greybox) {
   for (let z = 11; z < 24; z += 2) box(-15, 0.012, z, 4, 0.004, 0.025, iron)
   for (const x of [-16.84, -13.16]) box(x, 0.014, 17, 0.055, 0.008, 14, gold)
 
+  // Put up today, clear of the view back to the awnings.
+  box(-19.96, 1.7, 13, 0.06, 1.9, 1.5, iron)
+  layout.panel(-19.92, 1.7, 13, 1.4, 1.8, Math.PI / 2, 360, (ctx, w, h) => condemned(ctx, w, h, '#d9ceb4'))
+
   // Low window on the left of the queue.
   solid(-17.8, 19, 3.6, 2, 2.65, red)
   solid(-17.8, 17.88, 3.45, 0.4, 0.88, red)
@@ -225,8 +230,10 @@ export function createEntrance() {
   const markers = {
     queue: createMarker(queueSpot),
     summit: createMarker(summitSpot, (climbHeight(x + 0.4) - climbHeight(x - 0.4)) / 0.8),
+    lamp: createMarker(lampMarkSpot),
+    mirror: createMarker(mirrorSpot),
   }
-  group.add(markers.queue, markers.summit)
+  group.add(...Object.values(markers))
   const finished = layout.finish()
   const awnings = finished.marks.filter(mark => ['awnings', 'street valance'].includes(mark.name)).map(mark => ({
     ...mark, bright: new T.Color(awningColors.find(c => c.faded === mark.color)!.bright), faded: new T.Color(mark.color),

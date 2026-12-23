@@ -6,6 +6,7 @@ export function bindTouch(canvas: HTMLCanvasElement, player: Player, controls: {
   playing: () => boolean
   look: (dx: number, dy: number) => void
   take: () => void
+  drop: () => void
   raise: () => void
   tip: () => void
   pause: () => void
@@ -82,5 +83,11 @@ export function bindTouch(canvas: HTMLCanvasElement, player: Player, controls: {
       if (event.detail === 0 && controls.playing()) controls[name]()
     }
   }
+  // Some actions last as long as the finger stays on them.
+  const take = document.querySelector<HTMLButtonElement>('#take')!
+  take.addEventListener('pointerdown', event => {
+    if (take.hasPointerCapture(event.pointerId)) take.releasePointerCapture(event.pointerId)
+  })
+  for (const name of ['pointerup', 'pointerleave', 'pointercancel'] as const) take.addEventListener(name, controls.drop)
   return clear
 }
