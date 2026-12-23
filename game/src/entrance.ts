@@ -57,12 +57,10 @@ function welcomeWall({ solid, box, panel }: Greybox) {
   })
 }
 
-// One low wall runs through the east gate post. The child waits on the park
-// side, the family on the street side. The gate and fence keep them apart.
-export const exitSeat = { x: -1.65, z: 16.2 }
+// One low wall runs through the east gate post. The child was told to wait
+// on the park side, the family sits on the street side. The gate and fence keep them apart.
 function exitWall({ box, solid }: Greybox) {
-  const { x, z: inside } = exitSeat
-  const outside = 22.15
+  const x = -1.65, inside = 16.2, outside = 22.15
   for (const [z, length] of [[inside, 2.4], [outside, 3.2]]) {
     solid(x, z, 0.6, length, 0.42, red)
     box(x, 0.46, z, 0.68, 0.08, length + 0.06, stone)

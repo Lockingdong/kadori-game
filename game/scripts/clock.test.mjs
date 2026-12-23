@@ -58,18 +58,18 @@ test('04:52 停留 6 秒再到 05:00 並開始天亮，讀檔不重播', () => {
   assert.equal(loaded.clock.holding, false)
 })
 
-test('投票與坐下都到 06:00，只有穿門才有晨光，重載回 05:55', () => {
-  for (const [endings, looks] of [[['leaving', 'left'], ['day 5', 'sunrise 5']], [['seated'], ['day 5']]]) {
-    const { clock, log, run } = start('05:55')
-    run(5, '05:55')
-    log.length = 0
-    for (const ending of endings) {
-      run(0.1, '05:55', ending)
-      assert.equal(clock.text, '翌日 06:00')
-    }
-    assert.deepEqual(log, looks)
-    clock.load({ hour: '05:55' })
-    assert.equal(clock.text, '翌日 05:55')
-    assert.equal(log.at(-1), 'set morning')
+test('不投票就停在 05:55，投票才到 06:00，穿門才有晨光，重載回 05:55', () => {
+  const { clock, log, run } = start('05:55')
+  log.length = 0
+  run(60, '05:55')
+  assert.equal(clock.text, '')
+  assert.deepEqual(log, [])
+  for (const ending of ['leaving', 'left']) {
+    run(0.1, '05:55', ending)
+    assert.equal(clock.text, '翌日 06:00')
   }
+  assert.deepEqual(log, ['day 5', 'sunrise 5'])
+  clock.load({ hour: '05:55' })
+  assert.equal(clock.text, '翌日 05:55')
+  assert.equal(log.at(-1), 'set morning')
 })

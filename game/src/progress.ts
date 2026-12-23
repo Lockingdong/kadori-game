@@ -149,7 +149,7 @@ export function goalOf(progress: Progress, leaving = false): Goal {
     }
     case 'truth': return { title: '側門開了，回出口去。', detail: '從辦公室側門走回入口。' }
     case 'finale': return progress.at_exit
-      ? { title: '要走，還是繼續等？', detail: '把門票投入票箱，或到鐵門邊的矮牆坐下。' }
+      ? { title: '準備好了，就把門票投進去。', detail: '票箱在鐵門旁。投票之前，還可以回園區走走。' }
       : { title: '回出口去。', detail: '沿步道走到出口的鐵門邊。' }
     case 'farewell': return { title: '', detail: '' }
   }

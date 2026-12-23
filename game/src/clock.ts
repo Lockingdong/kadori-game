@@ -11,7 +11,7 @@ const dawnTime = 20
 const titleOf = (hour: string) => (hour === '23:00' ? '2005 年，台中大空 · ' : '翌日 ') + hour
 const lookOf = (hour: Hour): LookName => hour === '05:00' ? 'dawn' : hour === '05:55' ? 'morning' : 'night'
 
-type Ending = '' | 'leaving' | 'left' | 'seated'
+type Ending = '' | 'leaving' | 'left'
 
 export class Clock {
   private hour: Hour = '23:00'
@@ -74,7 +74,7 @@ export class Clock {
       }
     }
     if (ending !== this.ending) {
-      // Both choices bring the day. Only walking out brings the sun.
+      // The ticket brings the day. Only walking out brings the sun.
       if (!this.ending) this.show('06:00')
       if (this.holding) this.release()
       this.sky.go(ending === 'left' ? 'sunrise' : 'day', 5)

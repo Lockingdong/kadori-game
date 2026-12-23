@@ -234,7 +234,6 @@ function start() {
     const message = note.left > 0 ? note.text : player.message
     if (prompt.textContent !== message) prompt.textContent = message
     book.hidden = player.ended
-    if (touch) stick.hidden = player.seated
     stick.classList.toggle('fast', player.running)
     hud.classList.toggle('active', !action.hidden)
     raise.hidden = !touch || !player.canRaise

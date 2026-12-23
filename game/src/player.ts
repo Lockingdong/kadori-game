@@ -1,7 +1,6 @@
 import type { createGates } from './gates'
 import type { Comparison } from './compare'
 import { climbEnd, onClimb } from './coaster'
-import { exitSeat } from './entrance'
 import { checkpoints, floorHeight, placeAt } from './route'
 import * as T from 'three'
 import type { Wall } from './greybox'
@@ -24,7 +23,7 @@ const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight']
 
 // F6 marks interactions that still stand in for unbuilt puzzles.
 export const actionKeys = {
-  拿票: 'KeyE', 對齊: 'KeyE', 投入門票: 'KeyE', 坐下: 'KeyE', 返回月台: 'KeyE',
+  拿票: 'KeyE', 對齊: 'KeyE', 投入門票: 'KeyE', 返回月台: 'KeyE',
   高處比對: 'F6', 鏡中線索: 'F6', 確認啟事: 'F6', 對齊照片: 'F6', 讀完家書: 'F6',
 } as const
 type Action = keyof typeof actionKeys
@@ -57,11 +56,10 @@ export class Player {
   // Set only in test mode, where running also works on the climb.
   testSpeed = 0
   private glide?: { x: number; z: number; yaw: number; pitch: number; time: number }
-  ending: '' | 'leaving' | 'left' | 'seated' = ''
+  ending: '' | 'leaving' | 'left' = ''
 
-  get seated() { return this.ending === 'seated' }
   get leaving() { return this.ending === 'leaving' }
-  get ended() { return this.ending === 'left' || this.ending === 'seated' }
+  get ended() { return this.ending === 'left' }
   get canRaise() { return this.progress.stage === 'ticket' && !this.ended }
   get gliding() { return !!this.glide }
   // With reduced motion the view is covered, moved at once and shown again.
@@ -144,7 +142,6 @@ export class Player {
     if (this.raised) return !this.glide && this.comparison.within(this.camera) ? '對齊' : ''
     const choosing = stage === 'finale' && this.progress.at_exit
     if ((stage === 'entrance' || choosing || canRetry(this.progress)) && this.near(-6, 16.2, 1.5)) return '投入門票'
-    if (choosing && this.near(exitSeat.x, exitSeat.z, 1.5)) return '坐下'
     if (stage === 'loop' && this.atTop) return this.facingView && this.level ? '高處比對' : ''
     if (stage === 'height' && this.near(66.2, 18.2, 1.7)) return '鏡中線索'
     if (stage === 'mirror') {
@@ -158,7 +155,6 @@ export class Player {
   // Only what matters right here. The goal itself is shown separately.
   get message() {
     if (this.ending === 'left') return '已離開卡哆里樂園'
-    if (this.seated) return '你選擇留下來。'
     if (this.near(-14.2, 19, 2.5)) return '單向入口，請從出口離園。'
     const { stage } = this.progress
     const world = this.world
@@ -210,14 +206,6 @@ export class Player {
       this.gates.receive()
       if (!this.complete('deposit')) this.ending = 'leaving'
       this.deposited()
-    } else if (action === '坐下') {
-      this.ending = 'seated'
-      this.stop()
-      // On the park end of the wall, back to the gate and feet off the ground.
-      this.camera.position.set(exitSeat.x, 1.08, exitSeat.z - 0.9)
-      this.yaw = 0
-      this.pitch = 0.08
-      this.look(0, 0)
     }
     this.sync()
   }
@@ -275,8 +263,6 @@ export class Player {
   look(dx: number, dy: number) {
     if (this.glide) return
     this.yaw -= dx
-    // Far enough over the left shoulder to see the gate and awnings.
-    if (this.seated) this.yaw = T.MathUtils.clamp(this.yaw, -1.05, 2.1)
     this.pitch = T.MathUtils.clamp(this.pitch - dy, -1.55, 1.45)
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
     if (this.raised) this.comparison.update(this.camera)
@@ -310,7 +296,6 @@ export class Player {
   }
 
   private walk(dt: number) {
-    if (this.seated) return false
     if (this.glide) {
       this.settle(dt)
       return true
