@@ -158,11 +158,11 @@ export function goalOf(progress: Progress, leaving = false): Goal {
 
 export type Item = 'ticket' | 'poster' | 'photo' | 'letter'
 
+// The family photo is only carried for a while, so `Player` adds it.
 export function itemsOf(progress: Progress, leaving = false) {
   const items: Item[] = []
   if (worldOf(progress, leaving).hasTicket) items.push('ticket')
   if (progress.clues.poster_confirmed) items.push('poster')
-  if (progress.clues.photo_aligned) items.push('photo')
   if (progress.clues.letter_read) items.push('letter')
   return items
 }

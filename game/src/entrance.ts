@@ -4,6 +4,7 @@ import { buildRoute } from './route'
 import type { Spot } from './compare'
 import { climbHeight } from './coaster'
 import { lampMarkSpot, mirrorSpot } from './house'
+import { photoSpot } from './photo'
 import { buildHillside, summitSpot } from './park'
 
 // Six white tiles over the six awnings. Both faces read from right to left,
@@ -28,10 +29,12 @@ function nameTiles({ box, panel }: Greybox, centres: number[]) {
 }
 
 // The painted retaining wall, across the street from the exit gate.
-function welcomeWall({ solid, box, panel }: Greybox) {
+function welcomeWall({ solid, box, panel, mark }: Greybox) {
   const x = -11, z = 37.2, width = 19, height = 5.4
-  solid(x, z, width, 0.5, height, 0x8a7a55)
-  box(x, height + 0.05, z, width + 0.3, 0.18, 0.7, stone)
+  mark('welcome', () => {
+    solid(x, z, width, 0.5, height, 0x8a7a55)
+    box(x, height + 0.05, z, width + 0.3, 0.18, 0.7, stone)
+  })
   panel(x, height / 2, z - 0.27, width, height, Math.PI, 512, (ctx, w, h) => {
     ctx.fillStyle = '#d9a52e'
     ctx.fillRect(0, 0, w, h)
@@ -134,7 +137,7 @@ function createMarker(spot: Spot, slope = 0) {
 function ticketPlaza(layout: Greybox) {
   const { box, solid, label, awning, mark } = layout
   // The tall west wing and three covered bays share the front of the park.
-  solid(-25, 15, 10, 8, 15, red)
+  mark('tower', () => solid(-25, 15, 10, 8, 15, red))
   solid(-35, 14, 10, 7, 6, red)
   box(-24.5, 9.5, 19, 7, 8.8, 0.15, ivory)
   box(-35, 3.7, 17.5, 8, 2, 0.12, iron)
@@ -145,7 +148,7 @@ function ticketPlaza(layout: Greybox) {
 
   // Put up today, clear of the view back to the awnings.
   box(-19.96, 1.7, 13, 0.06, 1.9, 1.5, iron)
-  layout.panel(-19.92, 1.7, 13, 1.4, 1.8, Math.PI / 2, 360, (ctx, w, h) => condemned(ctx, w, h, '#d9ceb4'))
+  const notice = layout.panel(-19.92, 1.7, 13, 1.4, 1.8, Math.PI / 2, 360, (ctx, w, h) => condemned(ctx, w, h, '#d9ceb4'))
 
   // Low window on the left of the queue.
   solid(-17.8, 19, 3.6, 2, 2.65, red)
@@ -198,9 +201,12 @@ function ticketPlaza(layout: Greybox) {
   box(-13.02, 1.34, 5.6, 0.06, 2.4, 2.7, iron)
   for (const z of [4.7, 6.5]) box(-13.08, 1.34, z, 0.1, 2.2, 0.85, red)
   label('即拍即取', -13.12, 2.7, 5.6, -Math.PI / 2)
-  return (lit: boolean) => {
-    exitSign.visible = !lit
-    exitSignLit.visible = lit
+  return {
+    notice,
+    exitSign(lit: boolean) {
+      exitSign.visible = !lit
+      exitSignLit.visible = lit
+    },
   }
 }
 
@@ -213,7 +219,7 @@ export function createEntrance() {
   const ambient = new T.HemisphereLight()
   group.add(beam, ambient)
   box(58, -0.13, -58, 236, 0.1, 196, 0x465744)
-  const exitSign = ticketPlaza(layout)
+  const { exitSign, notice } = ticketPlaza(layout)
   buildRoute(layout)
   buildHillside(layout)
 
@@ -226,12 +232,24 @@ export function createEntrance() {
   }
   const tickets = [ticket(-15, 0.03, 14.32), ticket(-17.8, 0.99, 17.8)]
   tickets[1].rotation.x = -0.7
+  // The family photo, leaning in the office window whenever it is not in the hand.
+  const photo = layout.panel(20.06, 0.87, photoSpot.z, 0.26, 0.2, Math.PI / 2, 160, (ctx, w, h) => {
+    for (const [color, left, top, width, height] of [
+      ['#eee3cc', 0, 0, 1, 1], ['#b9c0b4', 0.05, 0.06, 0.9, 0.7], ['#a89a74', 0.05, 0.5, 0.9, 0.26],
+      ['#5b5c42', 0.05, 0.12, 0.2, 0.64], ['#241d1a', 0.41, 0.36, 0.14, 0.12], ['#d8aa49', 0.37, 0.56, 0.22, 0.2],
+    ] as const) {
+      ctx.fillStyle = color
+      ctx.fillRect(left * w, top * h, width * w, height * h)
+    }
+  })
+  photo.rotation.set(-0.3, Math.PI / 2, 0, 'YXZ')
   const { x } = summitSpot
   const markers = {
     queue: createMarker(queueSpot),
     summit: createMarker(summitSpot, (climbHeight(x + 0.4) - climbHeight(x - 0.4)) / 0.8),
     lamp: createMarker(lampMarkSpot),
     mirror: createMarker(mirrorSpot),
+    photo: createMarker(photoSpot),
   }
   group.add(...Object.values(markers))
   const finished = layout.finish()
@@ -246,5 +264,5 @@ export function createEntrance() {
       mesh.instanceColor!.needsUpdate = true
     }
   }
-  return { ...finished, tickets, exitSign, markers, restoreAwnings, beam, ambient }
+  return { ...finished, tickets, photo, notice, exitSign, markers, restoreAwnings, beam, ambient }
 }

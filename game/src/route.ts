@@ -253,7 +253,7 @@ function hauntedHouse({ box, solid, label, panel, cylinder, ball, walls }: Greyb
   label('← 辦公室', 23.7, 1.8, 14, west)
 }
 
-function office({ box, solid, label }: Greybox) {
+function office({ box, solid, label, panel }: Greybox) {
   box(24.5, -0.03, 21, 9, 0.1, 8, 0x98775b)
   solid(22.25, 17, 4.5, 0.2, 3.5, stone)
   solid(28.25, 17, 1.5, 0.2, 3.5, stone)
@@ -266,7 +266,32 @@ function office({ box, solid, label }: Greybox) {
   box(20, 3, 23.5, 0.2, 1, 2, stone)
   box(24.5, 3.55, 21, 9.6, 0.2, 8.6, iron)
   solid(22.7, 18.4, 2.4, 1.1, 0.8, gold)
-  box(27.75, 1.5, 24.83, 1.4, 1.8, 0.05, ivory)
+  box(27.75, 1.5, 24.83, 1.4, 1.8, 0.05, 0x8a6540)
+  panel(27.75, 1.5, 24.78, 0.72, 1.02, Math.PI, 400, (ctx, w, h) => {
+    ctx.fillStyle = '#e9dcbb'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#2b2620'
+    ctx.textAlign = 'center'
+    ctx.font = 'bold 58px serif'
+    ctx.fillText('尋人啟事', w / 2, 70, w * 0.9)
+    ctx.fillStyle = '#8d877b'
+    ctx.fillRect(w * 0.28, 96, w * 0.44, 150)
+    ctx.fillStyle = '#6d6453'
+    for (let i = 0; i < 5; i++) ctx.fillRect(w * 0.14, 272 + i * 22, w * (i % 2 ? 0.6 : 0.72), 7)
+  })
+  // The letter and the folder it was kept in.
+  box(22.95, 0.815, 18.55, 0.46, 0.03, 0.34, 0x9a7b46)
+  panel(22.62, 0.834, 18.68, 0.3, 0.2, 0, 200, (ctx, w, h) => {
+    ctx.fillStyle = '#efe6d0'
+    ctx.fillRect(0, 0, w, h)
+    ctx.strokeStyle = '#b09f80'
+    ctx.lineWidth = 5
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.lineTo(w / 2, h * 0.55)
+    ctx.lineTo(w, 0)
+    ctx.stroke()
+  }).rotation.x = -Math.PI / 2
   label('員工辦公室', 25.5, 2.62, 16.85, south)
   label('回入口', 20.2, 2.87, 23.5, west)
 }

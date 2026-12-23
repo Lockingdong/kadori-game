@@ -1,7 +1,7 @@
 import * as T from 'three'
 import type { Outline } from './greybox'
 
-// Every comparison uses the same vertical view angle, so the drawing made from
+// A comparison uses the same vertical view angle as the player, so the drawing made from
 // the target spot matches the player's view at any screen shape. Wider screens
 // only add to the sides.
 export const viewFov = 70
@@ -91,7 +91,9 @@ export class Comparison {
   private tracingScene = quad(this.tracing)
   private paperScene = quad(this.paper)
 
-  constructor(readonly spot: Spot, parts: string[], outlines: Outline[], bold: boolean) {
+  // A narrower angle looks closer. The view has to use the same one.
+  constructor(readonly spot: Spot, parts: string[], outlines: Outline[], bold: boolean, readonly fov = viewFov) {
+    this.eye.fov = fov
     this.paper.uniforms.weight.value = bold ? 1.45 : 1.2
     this.eye.position.set(spot.x, spot.y, spot.z)
     this.eye.rotation.set(spot.pitch, spot.yaw, 0, 'YXZ')
@@ -122,7 +124,7 @@ export class Comparison {
   private project(point: T.Vector3, camera: T.Camera) {
     const p = point.clone().applyMatrix4(camera.matrixWorldInverse)
     if (p.z > -0.1) return
-    const scale = -1 / (2 * Math.tan(T.MathUtils.degToRad(viewFov / 2)) * p.z)
+    const scale = -1 / (2 * Math.tan(T.MathUtils.degToRad(this.fov / 2)) * p.z)
     return new T.Vector2(p.x * scale, p.y * scale)
   }
 

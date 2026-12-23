@@ -16,8 +16,12 @@ import { bindSettings } from './settings'
 import { bindTesting, testing, testSpeed } from './testing'
 import { bindTouch } from './touch'
 import { createEntrance, queueSpot } from './entrance'
-import { Player, actionKeys, arrivalTime } from './player'
+import { Player, arrivalTime } from './player'
 import { ParkSound } from './sound'
+import { photoFov, photoSpot, takePhoto } from './photo'
+import { Truth } from './truth'
+import { Vision } from './vision'
+import { lantern } from './lantern'
 import * as THREE from 'three'
 import { version } from '../package.json'
 import { createPark, summitSpot } from './park'
@@ -88,6 +92,12 @@ function start() {
       words: '……小朋友……鬼屋旁……',
       tip: `走到鋼網盡頭，往左看，讓摩天輪在左、賽車場在右，再${lift}。`,
     },
+    photo: {
+      comparison: new Comparison(photoSpot, ['welcome', 'awnings', 'tower'], views, touch, photoFov),
+      marker: entrance.markers.photo,
+      words: '',
+      tip: `站到窗邊往外看，找歡迎牆、彩棚和後面的高樓，再${lift.replace('票」', '照片」').replace('門票', '照片')}。`,
+    },
   }
   // The house has hints too, but nothing to hold the ticket up to.
   const searches = {
@@ -97,6 +107,7 @@ function start() {
   const puzzle = () => {
     const { stage } = player.progress
     if (stage === 'height') return player.hasLamp ? searches.mirror : searches.lamp
+    if (player.hasPhoto) return puzzles.photo
     return stage === 'ticket' || stage === 'loop' ? puzzles[stage] : undefined
   }
   const house = new House(entrance.group, entrance.walls)
@@ -105,8 +116,38 @@ function start() {
     sign: entrance.exitSign, dark: house.dark, staff: house.staff,
   })
   const player = new Player(camera, entrance.walls, entrance.tickets, gates, {
-    ticket: puzzles.ticket.comparison, loop: puzzles.loop.comparison,
+    ticket: puzzles.ticket.comparison, loop: puzzles.loop.comparison, mirror: puzzles.photo.comparison,
   })
+  // Taken the first time it is needed, with the awnings as they were that day
+  // and nothing of tonight in it.
+  const vision = new Vision(() => {
+    const level = lantern.lampLevel.value
+    const hidden = [...Object.values(entrance.markers), entrance.photo, entrance.notice].filter(item => item.visible)
+    for (const item of hidden) item.visible = false
+    lantern.lampLevel.value = 0
+    entrance.restoreAwnings(1)
+    let canvas!: HTMLCanvasElement
+    sky.during('sunrise', () => { canvas = takePhoto(renderer, scene) })
+    entrance.restoreAwnings(0)
+    lantern.lampLevel.value = level
+    for (const item of hidden) item.visible = true
+    return canvas
+  })
+  house.watch(vision.eye)
+  const truth = new Truth({
+    ticket() {
+      hand.raise()
+      effects.start([{ at: 0.6, text: promise, run: () => sound?.promise() }, { at: 6, text: '' }], 6)
+    },
+    clank: () => effects.start([{ at: 0, text: '（出口方向）喀。', run: () => sound?.flap() }], 3.2),
+    done(again) {
+      if (again) sound?.still(false)
+      clock.dawn()
+    },
+  })
+  // Whether the photo itself is being remembered over the window.
+  let pictured = false
+  const remembering = () => pictured && recall.active
   const recall = new Recall()
   const hand = new Hand()
   // What the child thinks shows even with sound captions off.
@@ -132,11 +173,18 @@ function start() {
   let dirty = false
   let previous = 0
   const measure = bindFps()
+  const calm = matchMedia('(prefers-reduced-motion: reduce)')
 
   // Whatever gets its old colour back during the memory.
   let restore = entrance.restoreAwnings
   player.aligned = () => {
     note.left = 0
+    pictured = player.progress.clues.photo_aligned
+    if (pictured) {
+      restore = entrance.restoreAwnings
+      recall.start('', 4.5)
+      return
+    }
     if (player.progress.stage === 'height') {
       // Two broken calls at once, then the way down opens far below.
       remarks.stop()
@@ -204,7 +252,7 @@ function start() {
   }
   // Goals wait until what leads to them has been seen or heard.
   // At the top the goal to get there is already met.
-  const telling = () => gates.opening || clock.holding || (player.progress.stage === 'loop' && player.atTop) ||
+  const telling = () => gates.opening || remembering() || clock.holding || truth.active || (player.progress.stage === 'truth' && effects.active) || (player.progress.stage === 'loop' && player.atTop) ||
     (['loop', 'height'].includes(player.progress.stage) && (thoughts.active || air.active || effects.active))
 
   // What the child thinks on the way up, once each until the page is reloaded.
@@ -239,6 +287,9 @@ function start() {
   let current: ReturnType<typeof puzzle>
   let everRaised = false
   let taught = false
+  // Seconds the photo stays in the hand before it is put away.
+  let carried = 0
+  const slide = 0.5
   let note = { text: '', left: 0 }
   function say(text: string, seconds: number) {
     note = { text, left: seconds }
@@ -263,11 +314,12 @@ function start() {
   const showing = () => player.progress.stage === 'loop' && hand.active
 
   function toggleTicket() {
-    if (showing()) return
+    if (showing() || player.frozen) return
     if (player.canRaise) {
       player.raise()
       hand.lower()
-      everRaised = true
+      if (player.hasPhoto) carried = 0
+      else everRaised = true
       if (note.text.startsWith('按右鍵')) note.left = 0
     } else if (!player.hasLamp && reached(player.progress, 'entrance') && player.progress.stage !== 'loop' && player.items.includes('ticket'))
       say('票背的圖案已經對過了。', 3)
@@ -276,6 +328,21 @@ function start() {
 
   // Everything that moves by itself while playing.
   function tick(seconds: number) {
+    if (truth.active) {
+      truth.step(seconds)
+      dirty = true
+    } else if (clock.holding && !recall.active && !thoughts.active && !effects.active) truth.start()
+    const frozen = clock.holding || truth.active || remembering()
+    if (player.frozen !== frozen) {
+      player.frozen = frozen
+      dirty = true
+    }
+    entrance.photo.visible = !player.hasPhoto && !remembering()
+    if (carried > 0) {
+      carried -= seconds
+      dirty = true
+    }
+    if (truth.mirror) vision.sway(truth.mirrorTime)
     if (note.left > 0 && (note.left -= seconds) <= 0) dirty = true
     const before = tipName()
     if (current !== puzzle()) {
@@ -292,7 +359,7 @@ function start() {
     }
     if (player.searching) {
       // Below the hand, so it waits until the hand is down.
-      if (!taught && player.canRaise && (current === puzzles.ticket || (player.guided && player.facingView)) && !everRaised && !touch && !hand.active) {
+      if (!taught && player.canRaise && !player.hasPhoto && (current === puzzles.ticket || (player.guided && player.facingView)) && !everRaised && !touch && !hand.active) {
         taught = true
         say('按右鍵或 Q 舉起門票。', 8)
       }
@@ -304,11 +371,13 @@ function start() {
       gates.step(seconds)
       dirty = true
     }
-    if (house.step(seconds, {
+    if (house.step(seconds, truth.mirror ? {
+      waiting: false, held: true, charge: 1, pressed: false, found: true, over: false,
+    } : {
       waiting: !reached(player.progress, 'mirror') && !player.hasLamp,
       held: player.hasLamp, charge: player.crank.value, pressed: player.crank.pressed,
       found: reached(player.progress, 'mirror'), over: reached(player.progress, 'truth'),
-    }, camera)) dirty = true
+    }, truth.mirror ? vision.carrier : camera)) dirty = true
     sound?.crank(player.crank.pressed)
     if (hand.active) {
       hand.step(seconds)
@@ -326,34 +395,48 @@ function start() {
       restore(recall.colour)
       dirty = true
     }
-    sound?.listen(player.raised ? player.comparison?.closeness(camera) : undefined)
+    zoom(seconds)
+    sound?.listen(player.raised && !player.hasPhoto ? player.comparison?.closeness(camera) : undefined)
     updateCaption()
   }
 
+  // Looking through the photo brings the far side of the plaza closer.
+  function zoom(seconds: number) {
+    const target = (player.raised && player.comparison?.fov) || (remembering() && photoFov) || viewFov
+    if (camera.fov === target) return
+    const step = 110 * seconds
+    camera.fov = calm.matches ? target : camera.fov + Math.max(-step, Math.min(step, target - camera.fov))
+    camera.updateProjectionMatrix()
+    dirty = true
+  }
+
   function paint() {
-    renderer.render(scene, camera)
+    renderer.render(scene, truth.mirror ? vision.eye : camera)
     if (player.raised) player.comparison?.draw(renderer, scene)
-    if (entrance.group.visible) house.draw(renderer, camera.aspect)
+    if (entrance.group.visible && !truth.active && !remembering() && !(player.raised && player.hasPhoto)) house.draw(renderer, camera.aspect)
+    if (player.hasPhoto && carried > 0) vision.carry(renderer, camera.aspect, calm.matches ? 1 : Math.min(1, carried / slide))
+    if (remembering()) vision.overlay(renderer, camera.aspect, recall.colour)
+    vision.draw(renderer, camera.aspect, truth)
     hand.draw(renderer, camera.aspect)
   }
 
   function renderView() {
-    const verb = player.action
-    const key = verb ? actionKeys[verb].replace('Key', '') : ''
+    const verb = truth.skippable ? '略過' : player.action
     action.hidden = !verb
-    const name = key === 'E' ? verb : '測試' + verb
-    const text = touch ? name : key + '　' + name
+    const text = touch ? verb : 'E　' + verb
     if (action.textContent !== text) action.textContent = text
     action.classList.toggle('hold', verb === '按住搖燈')
     action.style.setProperty('--held', Math.round(player.crank.value * 100) + '%')
     const message = note.left > 0 ? note.text : player.message
     if (prompt.textContent !== message) prompt.textContent = message
     book.hidden = player.ended
+    hud.classList.toggle('watching', player.frozen)
+    showTruth()
     stick.classList.toggle('fast', player.running)
     hud.classList.toggle('active', !action.hidden)
     raise.hidden = !touch || !player.canRaise || showing()
-    raise.classList.toggle('new', !everRaised)
-    const label = player.raised ? '放下' : '舉票'
+    raise.classList.toggle('new', !(player.hasPhoto ? player.photoRaised : everRaised))
+    const label = player.raised ? '放下' : player.hasPhoto ? '舉照片' : '舉票'
     if (raise.textContent !== label) raise.textContent = label
     const hintName = tipName()
     tip.hidden = !hintName
@@ -362,6 +445,20 @@ function start() {
     veil.style.opacity = String(player.veil)
     paint()
     dirty = false
+  }
+
+  const truthText = document.querySelector<HTMLElement>('#truth')!
+  const lines = truth.lines.map(() => document.createElement('p'))
+  truthText.append(...lines)
+  function showTruth() {
+    truthText.hidden = !truth.active
+    if (!truth.active) return
+    truth.lines.forEach(({ text, level }, i) => {
+      // Empty until it shows, so it is read out in its turn.
+      const now = level > 0 ? text : ''
+      if (lines[i].textContent !== now) lines[i].textContent = now
+      lines[i].style.opacity = String(level)
+    })
   }
 
   function frame(now: number) {
@@ -385,6 +482,8 @@ function start() {
     const x = portrait ? 0 : -distance * camera.aspect * 0.15
     if (!entrance.group.visible) camera.position.set(x, portrait ? 11 : 7, distance)
     camera.updateProjectionMatrix()
+    vision.eye.aspect = camera.aspect
+    vision.eye.updateProjectionMatrix()
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
     renderer.setSize(innerWidth, innerHeight, false)
     house.size(canvas.width, canvas.height)
@@ -453,15 +552,20 @@ function start() {
   }
 
   let state: 'title' | 'locking' | 'playing' | 'paused' | 'reading' | 'failed' = 'title'
-  function interact(code?: string) {
-    player.interact(code)
-    renderView()
+  function interact() {
+    if (truth.skip()) {
+      hand.stop()
+      effects.stop()
+      sound?.hush()
+    } else player.interact()
+    // A paper opens the reader, which has drawn the view already.
+    if (state === 'playing') renderView()
   }
 
   const clearTouch = touch ? bindTouch(canvas, player, {
     playing: () => state === 'playing',
     look(dx, dy) {
-      const scale = speed.valueAsNumber * 0.32 / innerHeight
+      const scale = speed.valueAsNumber * 0.32 / innerHeight * camera.fov / viewFov
       player.look(dx * scale, dy * scale)
       dirty = true
     },
@@ -493,6 +597,7 @@ function start() {
     sound?.crank(false)
     void sound?.pause()
     veil.style.opacity = '0'
+    truthText.hidden = true
     // The drawing is put away, so it must not stay behind the menu.
     paint()
     if (document.pointerLockElement === canvas) document.exitPointerLock()
@@ -529,7 +634,7 @@ function start() {
     if (replayed) sound?.hush()
     replayed = false
   }
-  const { reader, open } = bindBook(player, what => {
+  const { reader, open, read } = bindBook(player, () => vision.photo, what => {
     // Silent phones still get the words on the page.
     sound?.play().then(() => {
       if (state === 'reading') {
@@ -540,11 +645,35 @@ function start() {
       }
       else if (state !== 'playing') void sound?.pause()
     }).catch(() => {})
+  }, () => {
+    closeBook()
+    truth.start(true)
+    sound?.still(true)
+    begin()
   })
-  if (!touch) book.textContent = 'Tab　物品冊'
+  player.opened = item => {
+    if (state !== 'playing') return
+    suspend('reading')
+    read(item, () => {
+      closeBook()
+      player.finish(item)
+      if (item === 'photo') carried = 2 + (calm.matches ? 0 : slide)
+      begin()
+    })
+  }
+  if (!touch) {
+    book.textContent = 'Tab　物品冊'
+    player.raiseKey = '按右鍵或 Q '
+  }
+
+  function closeBook() {
+    reader.close()
+    endReplay()
+    state = 'paused'
+  }
 
   function openBook() {
-    if (state !== 'playing') return
+    if (state !== 'playing' || player.frozen) return
     suspend('reading')
     open()
   }
@@ -554,9 +683,7 @@ function start() {
     if (event.pointerType === 'touch' && !event.isPrimary) openBook()
   }
   document.querySelector<HTMLButtonElement>('#close')!.onclick = () => {
-    reader.close()
-    endReplay()
-    state = 'paused'
+    closeBook()
     begin()
   }
   reader.oncancel = event => {
@@ -567,6 +694,10 @@ function start() {
   // A jump must not carry over anything from the place or stage before it.
   function settle() {
     recall.stop()
+    pictured = false
+    if (truth.active) sound?.still(false)
+    truth.stop()
+    clock.dawn()
     hand.stop()
     gates.finish()
     house.finish()
@@ -606,7 +737,7 @@ function start() {
 
   function updateCaption() {
     const text = thoughts.text || remarks.text || (!subtitles.checked ? ''
-      : recall.caption || effects.text || air.text || (player.raised ? murmur(player.comparison?.closeness(camera) ?? 0, puzzle()?.words ?? '') : sound?.caption() ?? ''))
+      : recall.caption || effects.text || air.text || (player.raised && !player.hasPhoto ? murmur(player.comparison?.closeness(camera) ?? 0, puzzle()?.words ?? '') : sound?.caption() ?? ''))
     if (caption.textContent !== text) caption.textContent = text
     if (hour.textContent !== clock.text) hour.textContent = clock.text
     hour.style.opacity = String(clock.opacity)
@@ -690,7 +821,7 @@ function start() {
   })
   document.addEventListener('mousemove', event => {
     if (state !== 'playing' || document.pointerLockElement !== canvas) return
-    const sensitivity = speed.valueAsNumber * 0.0004
+    const sensitivity = speed.valueAsNumber * 0.0004 * camera.fov / viewFov
     player.look(event.movementX * sensitivity, event.movementY * sensitivity)
     dirty = true
   })
@@ -698,11 +829,6 @@ function start() {
     if (event.key === 'Escape') return pause()
     if (event.code === 'KeyT' && travel?.dialog.open && !event.repeat) return travel.leave()
     if (state !== 'playing' || document.pointerLockElement !== canvas) return
-    if (event.code === 'F6') {
-      event.preventDefault()
-      if (!event.repeat) interact(event.code)
-      return
-    }
     if (event.code === 'Tab' && !player.ended) {
       event.preventDefault()
       if (!event.repeat) openBook()
@@ -710,7 +836,7 @@ function start() {
     }
     if (event.repeat) return
     player.key(event.code, true)
-    if (event.code === 'KeyE') interact(event.code)
+    if (event.code === 'KeyE') interact()
     if (event.code === 'KeyQ') toggleTicket()
     if (event.code === 'KeyH') showTip()
     if (event.code === 'KeyT') travel?.opener.click()
@@ -742,7 +868,7 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
-  status.textContent = (testing ? '測試模式 / ' : '') + 'E02 / v' + version + ' · WebGL 2'
+  status.textContent = (testing ? '測試模式 / ' : '') + 'E03 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>

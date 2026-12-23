@@ -84,6 +84,14 @@
     #stick.fast {border-color:#ffce69;background:#cc7d2944}
     #take {position:absolute;pointer-events:auto;right:max(9%,var(--right));bottom:max(15%,var(--bottom));border-radius:50%;width:76px;height:76px;padding:0;background:#ffe2a2;color:#222936;font-weight:bold;box-shadow:0 0 0 5px #10172266}
     #veil {position:fixed;inset:0;background:#0d1925;opacity:0;pointer-events:none}
+    #truth {position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center}
+    #truth[hidden] {display:none}
+    #truth p {position:absolute;margin:0;width:84%;font:clamp(20px,3.4vw,40px)/1.6 serif;letter-spacing:.14em;text-shadow:0 0 4px #060a10,0 1px 14px #060a10}
+    #truth p:nth-child(2) {top:24%}
+    #truth p:nth-child(3) {top:calc(24% + 1.9em)}
+    .watching > :not(#action,#take,#unsaved) {visibility:hidden}
+    .watching::before {display:none}
+    .watching #action {top:auto;left:auto;right:var(--right);bottom:max(6%,var(--bottom));transform:none}
     #raise {position:absolute;pointer-events:auto;right:calc(max(9%,var(--right)) + 92px);bottom:calc(max(15%,var(--bottom)) + 44px);border-radius:50%;width:64px;height:64px;padding:0;letter-spacing:0}
     #raise.new {border-color:#ffce69;box-shadow:0 0 0 5px #ffce6966}
     #tip {position:absolute;top:calc(var(--top) + 58px);right:var(--right);padding:0 12px;font-size:14px;letter-spacing:.06em}
@@ -110,6 +118,14 @@
     #page > div {overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;background:#f1e3c5;color:#302d27;
       padding:20px clamp(20px,5vw,48px);font:20px/1.75 serif;overflow-wrap:anywhere}
     #page.large > div {font-size:28px}
+    #paper canvas {display:block;position:static;width:auto;height:auto;max-width:100%;margin:0 auto 12px;box-shadow:0 2px 10px #0006}
+    #paper canvas[aria-label^="孩"] {width:min(150px,40%)}
+    #paper .staff {font-size:.8em;padding:10px 14px;border-left:3px solid #97774799;color:#5a4a36}
+    #paper .faded {font-size:.8em;opacity:.65}
+    #paper p {white-space:pre-line}
+    #finish {display:block;margin:20px auto 4px;font:16px sans-serif;background:#22343f;color:#fff1d6}
+    #finish[hidden] {display:none}
+    #finish:hover,#finish:focus-visible {background:#874324}
     #page h2 {font-size:1.35em;letter-spacing:.12em;margin:8px 0 16px;padding-bottom:8px;border-bottom:1px dashed #977747}
     #page small {color:#874324;font-weight:bold}
     #page p {font:inherit;letter-spacing:.05em;margin:12px 0}
@@ -135,6 +151,7 @@
     <div id="saveNote" role="status"></div>
   </header>
   <div id="veil"></div>
+  <div id="truth" aria-live="polite" hidden></div>
   <div id="hud" hidden>
     <button id="book" aria-haspopup="dialog">物品冊</button>
     <div id="objective" role="status"></div>
@@ -161,7 +178,7 @@
     <div id="goal"><small>目前目標</small><strong></strong><span></span></div>
     <article id="page" aria-live="polite">
       <div id="list" hidden></div>
-      <div id="sheet" tabindex="0" hidden><small></small><h2></h2><p>內容待製。</p></div>
+      <div id="sheet" tabindex="0" hidden><small></small><h2></h2><div id="paper"></div><button id="finish" hidden></button></div>
       <div id="radio" tabindex="0" hidden>
         <small>最近一次</small>
         <h2>園區廣播</h2>

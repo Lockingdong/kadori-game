@@ -39,17 +39,19 @@ test('其他字幕結束後才顯示，期間又到新時段只顯示最新的',
   assert.equal(clock.text, '翌日 01:00')
 })
 
-test('04:52 停留 6 秒再到 05:00 並開始天亮，讀檔不重播', () => {
+test('真相演出期間停在 04:52，結束才到 05:00 並開始天亮，讀檔不重播', () => {
   const { clock, log, run } = start('04:00')
   run(5, '04:00')
   log.length = 0
   run(0.1, '05:00')
-  assert.equal(clock.text, '翌日 04:52')
   assert.ok(clock.holding)
-  run(5.8, '05:00')
+  run(90, '05:00')
   assert.ok(clock.holding)
+  assert.equal(clock.text, '')
   assert.deepEqual(log, ['quiet'])
-  run(0.4, '05:00')
+  clock.dawn()
+  clock.dawn()
+  run(0.1, '05:00')
   assert.equal(clock.holding, false)
   assert.equal(clock.text, '翌日 05:00')
   assert.deepEqual(log, ['quiet', 'wind', 'dawn 20'])

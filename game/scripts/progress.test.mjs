@@ -67,10 +67,10 @@ test('三項線索六種順序都在第三項才揭露', () => {
       assert.equal(worldOf(progress).officeOpen, false)
       assert.equal(resumePoint(progress), '辦公室')
     }
-    assert.equal(itemsOf(progress).length, 3)
+    assert.equal(itemsOf(progress).includes('photo'), false)
     assert.ok(recordClue(progress, c))
     assert.equal(progress.stage, 'truth')
-    assert.deepEqual(itemsOf(progress), ['ticket', 'poster', 'photo', 'letter'])
+    assert.deepEqual(itemsOf(progress), ['ticket', 'poster', 'letter'])
   }
 })
 

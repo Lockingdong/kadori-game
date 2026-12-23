@@ -191,10 +191,10 @@ export class ParkSound {
     noise.stop(t + length)
   }
 
-  private clack(t: number) {
-    this.scrape(1800, t, 0.5, 0.06)
-    this.ring(this.output, 170, t, 0.2, 0.16, 'square')
-    this.ring(this.output, 1240, t, 0.05, 0.3)
+  private clack(t: number, level = 1) {
+    this.scrape(1800, t, 0.5 * level, 0.06)
+    this.ring(this.output, 170, t, 0.2 * level, 0.16, 'square')
+    this.ring(this.output, 1240, t, 0.05 * level, 0.3)
   }
 
   // Paper, the flap, then old hinges, in step with the gate.
@@ -223,6 +223,9 @@ export class ParkSound {
     hinge.stop(to)
     this.ring(this.output, 96, to, 0.2, 0.5, 'triangle')
   }
+
+  // The flap of the ticket box, one clack from the direction of the exit.
+  flap() { this.clack(this.context.currentTime + 0.05, 0.45) }
 
   // Heard from the top of the climb, so it is faint.
   sideGate() {

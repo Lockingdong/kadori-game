@@ -4,8 +4,6 @@ import type { Hour, Progress } from './progress'
 // The hour is shown to the player alone, briefly, when the story reaches it.
 // The child's own watch never moves. Which hour it is comes from progress.ts.
 const shownFor = 4
-// Stands in for the scene of the truth until E03. Only 05:00 is ever saved.
-export const stillFor = 6
 const dawnTime = 20
 
 const titleOf = (hour: string) => (hour === '23:00' ? '2005 年，台中大空 · ' : '翌日 ') + hour
@@ -19,7 +17,7 @@ export class Clock {
   private title = ''
   private left = 0
   private waiting = ''
-  private still = 0
+  private still = false
 
   constructor(
     private sky: { set(look: LookName): void; go(look: LookName, seconds: number): void },
@@ -29,8 +27,8 @@ export class Clock {
   get text() { return this.left > 0 ? this.title : '' }
   // Counted in play, so a pause holds the fade as well.
   get opacity() { return Math.max(0, Math.min(1, this.left, (shownFor - this.left) / 0.6)) }
-  // Time stands at 04:52.
-  get holding() { return this.still > 0 }
+  // Time stands at 04:52 until truth.ts is over. Only 05:00 is ever saved.
+  get holding() { return this.still }
 
   private show(hour: string) {
     this.title = titleOf(hour)
@@ -39,8 +37,16 @@ export class Clock {
   }
 
   private release() {
-    this.still = 0
+    this.still = false
     this.hushWind(false)
+  }
+
+  // The truth has been seen or skipped.
+  dawn() {
+    if (!this.still) return
+    this.release()
+    this.waiting = this.hour
+    this.sky.go('dawn', dawnTime)
   }
 
   // Straight to the saved hour. Nothing that led to it is played again.
@@ -55,17 +61,13 @@ export class Clock {
   // `busy` while other words are on screen. A newer hour replaces a waiting one.
   step(seconds: number, { hour }: Progress, ending: Ending, busy: boolean) {
     this.left -= seconds
-    if (this.holding && (this.still -= seconds) <= 0) {
-      this.release()
-      this.waiting = this.hour
-      this.sky.go('dawn', dawnTime)
-    }
     if (hour !== this.hour) {
       const before = lookOf(this.hour), look = lookOf(hour)
       this.hour = hour
       if (hour === '05:00') {
-        this.show('04:52')
-        this.still = stillFor
+        this.left = 0
+        this.waiting = ''
+        this.still = true
         this.hushWind(true)
       } else {
         if (this.holding) this.release()

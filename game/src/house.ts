@@ -159,13 +159,13 @@ export class House {
     const moon = new T.DirectionalLight(0xc3d2ee, 1.5)
     moon.position.set(1, 3, 3)
     this.scene.add(this.hand, moon, new T.HemisphereLight(0xb4c2dc, 0x525c74, 1.4))
-    const sleeve = new T.Mesh(new T.CylinderGeometry(0.075, 0.12, 0.6, 20), new T.MeshLambertMaterial({ color: 0x3d5a72 }))
-    sleeve.position.set(0.06, -0.3, 0.42)
-    sleeve.rotation.x = 0.9
+    const forearm = new T.Mesh(new T.CylinderGeometry(0.075, 0.12, 0.6, 20), skin)
+    forearm.position.set(0.06, -0.3, 0.42)
+    forearm.rotation.x = 0.9
     const palm = new T.Mesh(new T.SphereGeometry(0.095, 20, 14), skin)
     palm.position.set(0.01, -0.075, 0.07)
     palm.scale.set(1, 0.7, 1.15)
-    this.hand.add(this.inHand.lamp, sleeve, palm)
+    this.hand.add(this.inHand.lamp, forearm, palm)
     for (let i = 0; i < 4; i++) {
       const finger = new T.Mesh(new T.CapsuleGeometry(0.02, 0.07, 6, 10), skin)
       finger.position.set(-0.075, -0.015, 0.042 * i)

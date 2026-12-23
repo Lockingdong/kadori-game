@@ -25,17 +25,13 @@ export const arrivalTime = 0.9
 const lookTime = 2
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'])
 
-// F6 marks interactions that still stand in for unbuilt puzzles.
-export const actionKeys = {
-  拿票: 'KeyE', 對齊: 'KeyE', 投入門票: 'KeyE', 返回月台: 'KeyE', 拿燈: 'KeyE', 按住搖燈: 'KeyE',
-  確認啟事: 'F6', 對齊照片: 'F6', 讀完家書: 'F6',
-} as const
-type Action = keyof typeof actionKeys
+type Action = '拿票' | '對齊' | '投入門票' | '返回月台' | '拿燈' | '按住搖燈' | '看啟事' | '看照片' | '讀家書'
 
-const clueSpots: { action: Action; clue: Clue; x: number; z: number; reach: number }[] = [
-  { action: '確認啟事', clue: 'poster_confirmed', x: 27.75, z: 24.2, reach: 1.5 },
-  { action: '對齊照片', clue: 'photo_aligned', x: 20.6, z: 21.2, reach: 1.1 },
-  { action: '讀完家書', clue: 'letter_read', x: 22.7, z: 19.4, reach: 1.1 },
+export type Paper = 'poster' | 'photo' | 'letter'
+const papers: { action: Action; item: Paper; clue: Clue; x: number; z: number; reach: number }[] = [
+  { action: '看啟事', item: 'poster', clue: 'poster_confirmed', x: 27.75, z: 24.2, reach: 1.5 },
+  { action: '看照片', item: 'photo', clue: 'photo_aligned', x: 20.5, z: 19.9, reach: 0.95 },
+  { action: '讀家書', item: 'letter', clue: 'letter_read', x: 22.7, z: 19.4, reach: 1.1 },
 ]
 
 export class Player {
@@ -56,10 +52,19 @@ export class Player {
   refused: () => void = () => {}
   looped: () => void = () => {}
   tookLamp: () => void = () => {}
+  // Opens a paper in the office. Only `finish` counts it as read.
+  opened: (item: Paper) => void = () => {}
+  // While a memory is shown, nothing can be walked into or used.
+  frozen = false
   // The arrow has been seen and the way behind the curtain is open.
   found: () => void = () => {}
   // Picked up but not yet used. Saved progress only knows what follows.
   private picked = false
+  private withPhoto = false
+  // Raising the photo once is enough to have learned how.
+  photoRaised = false
+  // Set where a key does it, as there is no button on screen to name it.
+  raiseKey = ''
   readonly crank = new Hold(2)
   private looking = 0
   private arriving = Infinity
@@ -73,9 +78,14 @@ export class Player {
 
   get leaving() { return this.ending === 'leaving' }
   get ended() { return this.ending === 'left' }
-  // The ticket carries one drawing for each stage that has a comparison.
-  get comparison() { return this.comparisons[this.progress.stage] }
-  get canRaise() { return !!this.comparison && !this.ended && this.arriving >= arrivalTime }
+  // The ticket carries one drawing for each stage that has a comparison. In the
+  // office the family photo takes its place, once it has been looked at.
+  get comparison() { return this.progress.stage !== 'mirror' || this.hasPhoto ? this.comparisons[this.progress.stage] : undefined }
+  get hasPhoto() { return this.progress.stage === 'mirror' && this.withPhoto && !this.progress.clues.photo_aligned }
+  get inOffice() { return placeAt(this.camera.position.x, this.camera.position.z) === 'office' }
+  get canRaise() {
+    return !!this.comparison && !this.ended && !this.frozen && this.arriving >= arrivalTime && (!this.hasPhoto || this.inOffice)
+  }
   get hasLamp() { return this.progress.stage === 'mirror' || (this.progress.stage === 'height' && this.picked) }
   get inHouse() { return placeAt(this.camera.position.x, this.camera.position.z) === 'house' }
   // Past the corner, where the light from the door gives out.
@@ -107,11 +117,17 @@ export class Player {
   raise(up = !this.raised) {
     if (this.glide) return
     this.raised = up && this.canRaise
+    if (this.raised && this.hasPhoto) this.photoRaised = true
     if (this.raised) this.comparison?.update(this.camera)
     else this.comparison?.lower()
   }
   get goal() { return this.ended ? { title: '', detail: '' } : goalOf(this.progress, this.leaving) }
-  get items() { return itemsOf(this.progress, this.leaving) }
+  // The photo is on the sill again once it has been matched.
+  get items() {
+    const items = itemsOf(this.progress, this.leaving)
+    if (this.hasPhoto) items.push('photo')
+    return items
+  }
   private get world() { return worldOf(this.progress, this.leaving) }
 
   // Rebuilds everything from progress. Nothing else may touch gates or tickets.
@@ -135,7 +151,7 @@ export class Player {
   load(progress: Progress) {
     this.progress = progress
     this.ending = ''
-    this.picked = false
+    this.picked = this.withPhoto = this.photoRaised = this.frozen = false
     this.looking = 0
     this.crank.reset()
     this.gates.finish()
@@ -178,7 +194,7 @@ export class Player {
   private get facingDown() { return Math.abs(this.bearing - Math.PI / 2) < Math.PI / 4 }
 
   get action(): Action | '' {
-    if (this.ended || this.leaving) return ''
+    if (this.ended || this.leaving || this.frozen) return ''
     const { stage } = this.progress
     if (stage === 'awake') return this.canTake() ? '拿票' : ''
     if (this.raised) return !this.glide && this.comparison?.within(this.camera) ? '對齊' : ''
@@ -188,7 +204,8 @@ export class Player {
     if (stage === 'height' && this.picked && !this.crank.full && this.near(mirrorSpot.x, mirrorSpot.z, 1.7)
       && this.facingGlass) return '按住搖燈'
     if (stage === 'mirror') {
-      const spot = clueSpots.find(s => !this.progress.clues[s.clue] && this.near(s.x, s.z, s.reach))
+      const spot = papers.find(s => !this.progress.clues[s.clue] && !(s.item === 'photo' && this.hasPhoto)
+        && this.near(s.x, s.z, s.reach))
       if (spot) return spot.action
     }
     if (stage !== 'loop' && this.atTop && this.facingDown) return '返回月台'
@@ -196,6 +213,20 @@ export class Player {
   }
 
   private get facingGlass() { return Math.abs(this.bearing + Math.PI / 2) < Math.PI / 4 && Math.abs(this.pitch) < 0.6 }
+
+  // Read to the end, or for the photo, taken along to the window.
+  finish(item: Paper) {
+    if (item === 'photo') this.withPhoto = this.progress.stage === 'mirror'
+    else this.learn(papers.find(paper => paper.item === item)!.clue)
+  }
+
+  private learn(clue: Clue) {
+    if (!recordClue(this.progress, clue)) return false
+    this.resume()
+    this.sync()
+    this.saved(this.progress)
+    return true
+  }
 
   takeLamp() {
     this.picked = true
@@ -205,6 +236,8 @@ export class Player {
   // Only what matters right here. The goal itself is shown separately.
   get message() {
     if (this.ending === 'left') return '已離開卡哆里樂園'
+    if (this.hasPhoto && this.raised) return ''
+    if (this.hasPhoto && this.inOffice && !this.photoRaised) return `照片裡的入口，好像就在窗外。${this.raiseKey}舉起照片比對。`
     if (this.near(-14.2, 19, 2.5)) return '單向入口，請從出口離園。'
     const { stage } = this.progress
     const world = this.world
@@ -231,15 +264,12 @@ export class Player {
     return this.atTop ? '回頭下坡，或直接返回月台。' : '回頭下坡就是月台。'
   }
 
-  interact(code?: string) {
+  interact() {
     const action = this.action
-    if (!action || (code && code !== actionKeys[action])) return
-    const spot = clueSpots.find(s => s.action === action)
-    if (spot) {
-      recordClue(this.progress, spot.clue)
-      this.resume()
-      this.saved(this.progress)
-    } else if (action === '拿票') {
+    if (!action) return
+    const paper = papers.find(s => s.action === action)
+    if (paper) return this.opened(paper.item)
+    if (action === '拿票') {
       if (this.complete('ticket')) this.took()
     }
     else if (action === '對齊') {
@@ -322,7 +352,7 @@ export class Player {
   }
 
   look(dx: number, dy: number) {
-    if (this.glide) return
+    if (this.glide || this.frozen) return
     this.yaw -= dx
     this.pitch = T.MathUtils.clamp(this.pitch - dy, -1.55, 1.45)
     this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
@@ -347,7 +377,7 @@ export class Player {
     if (time < 1) return
     this.glide = undefined
     this.raise(false)
-    if (this.complete(this.progress.stage === 'ticket' ? 'entrance' : 'height')) this.aligned()
+    if (this.hasPhoto ? this.learn('photo_aligned') : this.complete(this.progress.stage === 'ticket' ? 'entrance' : 'height')) this.aligned()
   }
 
   step(dt: number) {
@@ -375,7 +405,7 @@ export class Player {
     const forward = down('KeyW') - down('KeyS') + this.stick.y
     const right = down('KeyD') - down('KeyA') + this.stick.x
     const length = Math.hypot(forward, right)
-    if (!length) return false
+    if (!length || this.frozen) return false
     const speed = this.running ? this.testSpeed || 2.7 : 1.6
     const distance = speed * Math.min(dt, 0.05)
     // Short steps, so test speed cannot skip through a thin wall.

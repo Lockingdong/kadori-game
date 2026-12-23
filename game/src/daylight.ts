@@ -87,6 +87,16 @@ export class Daylight {
     if (!seconds) this.apply(1)
   }
 
+  // Another light for the length of one picture.
+  during(look: LookName, run: () => void) {
+    const { from, to, time, length } = this
+    this.from = this.to = stateOf(looks[look])
+    this.apply(1)
+    run()
+    Object.assign(this, { from, to, time, length })
+    this.apply(length ? T.MathUtils.smoothstep(time / length, 0, 1) : 1)
+  }
+
   step(seconds: number) {
     if (!this.changing) return
     this.time = Math.min(this.length, this.time + seconds)
