@@ -8,8 +8,8 @@ import { fences, islands } from './route'
 type Name = 'bush' | 'tree' | 'tuft' | 'fence'
 type Put = (spot: T.Object3D, tint: T.Color) => void
 
-function leafy(map: T.Texture, outline: T.Texture) {
-  const material = litByLamp(new T.MeshLambertMaterial({ map, alphaMap: outline, alphaTest: 0.42, side: T.DoubleSide, vertexColors: true }))
+export function leafy(map: T.Texture, outline: T.Texture, alphaTest = 0.42) {
+  const material = litByLamp(new T.MeshLambertMaterial({ map, alphaMap: outline, alphaTest, side: T.DoubleSide, vertexColors: true }))
   const lit = material.onBeforeCompile
   // Both sides of a leaf take the light of the bush they are on.
   material.onBeforeCompile = (shader, renderer) => {

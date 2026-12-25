@@ -209,19 +209,20 @@ def ironwork():
     fence.build('fence', material, 'edges')
 
 
-start()
-with tempfile.TemporaryDirectory() as folder:
-    plants(pictures(Path(sys.argv[-1]).parent if '--look' in sys.argv else folder))
-    ironwork()
-    export('garden')
-    if '--look' in sys.argv:
-        import bpy
-        from look import look
-        nodes, links = bpy.data.materials['plants'].node_tree.nodes, bpy.data.materials['plants'].node_tree.links
-        cut = next(n for n in nodes if n.type == 'TEX_IMAGE' and 'outline' in n.image.name)
-        links.new(cut.outputs['Color'], nodes['Principled BSDF'].inputs['Alpha'])
-        for l in list(nodes['Principled BSDF'].inputs['Normal'].links):
-            links.remove(l)
-        for name, x, y in (('tree', 2.6, 3), ('tuft', -1.4, -1.2), ('fence', -2.6, 1)):
-            bpy.data.objects[name].location = (x, y, 0)
-        look(sys.argv[-1], eye=(-1.0, -5.5, 1.9), to=(0, 2, 1.7))
+if __name__ == '__main__':
+    start()
+    with tempfile.TemporaryDirectory() as folder:
+        plants(pictures(Path(sys.argv[-1]).parent if '--look' in sys.argv else folder))
+        ironwork()
+        export('garden')
+        if '--look' in sys.argv:
+            import bpy
+            from look import look
+            nodes, links = bpy.data.materials['plants'].node_tree.nodes, bpy.data.materials['plants'].node_tree.links
+            cut = next(n for n in nodes if n.type == 'TEX_IMAGE' and 'outline' in n.image.name)
+            links.new(cut.outputs['Color'], nodes['Principled BSDF'].inputs['Alpha'])
+            for l in list(nodes['Principled BSDF'].inputs['Normal'].links):
+                links.remove(l)
+            for name, x, y in (('tree', 2.6, 3), ('tuft', -1.4, -1.2), ('fence', -2.6, 1)):
+                bpy.data.objects[name].location = (x, y, 0)
+            look(sys.argv[-1], eye=(-1.0, -5.5, 1.9), to=(0, 2, 1.7))

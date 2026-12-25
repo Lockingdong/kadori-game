@@ -169,9 +169,48 @@ test('手與手電筒：鏡片前沒有東西，兩者共用一張圖', () => {
   assert.ok(bytes < 550_000, `下載量 ${bytes}`)
 })
 
+test('摩天輪模型：二十格拼成一圈，轉輪碰不到平台，單獨的車廂不超重', () => {
+  const { bytes, images, parts } = read('wheel')
+  assert.deepEqual(Object.keys(parts).sort(), ['deck', 'door', 'glass', 'sector', 'shards', 'shell', 'side', 'trim'])
+  const { sector, side, deck, shell, trim, door, glass, shards } = parts
+  // One twentieth, from the axle to the rim at 13.35. wheel.ts turns it round.
+  assert.ok(Math.abs(sector.min[0]) < 0.01 && Math.abs(sector.max[0] - 13.35) < 0.02, `${sector.min} ${sector.max}`)
+  // Legs and platform reach into the ground, and the platform is off to one side.
+  assert.ok(side.min[1] < -0.3 && deck.min[1] < -0.3 && deck.min[2] > 1.4, `${side.min} ${deck.min}`)
+  // Hung at the origin, with the door in its frame.
+  assert.ok(trim.max[1] < 0.15 && door.min[1] > shell.min[1] && door.max[1] < shell.max[1])
+  assert.equal(images, 0)
+  const cabin = shell.faces + trim.faces + door.faces + Math.max(glass.faces, shards.faces)
+  assert.ok(20 * (sector.faces + cabin) + 2 * side.faces + deck.faces < 48_000, '面數')
+  assert.ok(bytes < 550_000, `下載量 ${bytes}`)
+})
+
+test('賽車場模型：小車放得進起跑格，都落在地面', () => {
+  const { bytes, images, parts } = read('raceway')
+  assert.deepEqual(Object.keys(parts).sort(), ['body', 'kart', 'shelter', 'tyres'])
+  // Two columns 1.84 apart, 3.5 from nose to nose.
+  assert.ok(parts.kart.max[0] - parts.kart.min[0] < 1.6 && parts.kart.max[2] - parts.kart.min[2] < 2.6, `${parts.kart.min} ${parts.kart.max}`)
+  assert.ok(Math.abs(parts.kart.min[1]) < 0.01 && Math.abs(parts.tyres.min[1]) < 0.01)
+  assert.equal(images, 0)
+  assert.ok(6 * (parts.kart.faces + parts.body.faces) + parts.shelter.faces < 12_000, '面數')
+  assert.ok(bytes < 200_000, `下載量 ${bytes}`)
+})
+
+test('樹林模型：遠樹只有三張交叉的面，近樹約十公尺高', () => {
+  const { bytes, images, parts } = read('forest')
+  assert.deepEqual(Object.keys(parts).sort(), ['broad', 'dead', 'far', 'slim'])
+  assert.equal(parts.far.faces, 12)
+  for (const name of ['broad', 'slim', 'dead']) {
+    assert.ok(parts[name].min[1] < -0.3 && parts[name].max[1] > 8 && parts[name].max[1] < 11.5, `${name} ${parts[name].max}`)
+    assert.ok(parts[name].faces < 1_000, name)
+  }
+  assert.equal(images, 4)
+  assert.ok(bytes < 450_000, `下載量 ${bytes}`)
+})
+
 test('下載量：入口一批 5 MB 內，全部 20 MB 內', () => {
   const size = name => readFileSync(new URL(`../public/assets/${name}`, import.meta.url)).length
-  const first = ['ground.glb', 'surfaces.glb', 'entrance.glb', 'garden.glb', 'hand.glb', 'portrait.jpg', 'print.woff2', 'brush.woff2'].reduce((sum, name) => sum + size(name), 0)
+  const first = ['ground.glb', 'surfaces.glb', 'entrance.glb', 'garden.glb', 'hand.glb', 'wheel.glb', 'portrait.jpg', 'print.woff2', 'brush.woff2'].reduce((sum, name) => sum + size(name), 0)
   // The script itself is under one.
   assert.ok(first < 4_000_000, `${first}`)
   const all = readdirSync(new URL('../public/assets/', import.meta.url)).reduce((sum, name) => sum + size(name), 0)

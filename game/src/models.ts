@@ -16,13 +16,16 @@ import { mirrorOnly, type Mirror } from './mirror'
 import { hang, hub, loose, type Octopus } from './octopus'
 import { cars } from './route'
 import { plant } from './garden'
+import { dressForest } from './forest'
+import { dressRaceway } from './raceway'
+import type { Wheel } from './wheel'
 
 type Made = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
 // ROWS['band'] in cups.py, as a share of the picture.
 const bandShare = 208 / 1024
-const first = ['ground', 'surfaces', 'entrance', 'garden', 'hand'] as const
+const first = ['ground', 'surfaces', 'entrance', 'garden', 'hand', 'wheel'] as const
 // And where the others stand.
-const later = { carousel: [28.4, -17], cups: [52, -19], octopus: [88, 2], station: [28, -65], house: [54, 22], office: [24.5, 21] }
+const later = { carousel: [28.4, -17], cups: [52, -19], octopus: [88, 2], station: [28, -65], house: [54, 22], office: [24.5, 21], raceway: [82, -124], forest: [40, -90] }
 type Later = keyof typeof later
 type Name = typeof first[number] | Later
 // Seconds before each new try.
@@ -39,7 +42,7 @@ export class Models {
   private version = ''
 
   constructor(private renderer: T.WebGLRenderer, private scene: T.Object3D, private marks: Mark[], private areas: Area[],
-    private rides: { carousel: Carousel; cups: Cups; octopus: Octopus; house: Dummy; office: Drawer; hand: Flashlight; mirror: Mirror }) {}
+    private rides: { carousel: Carousel; cups: Cups; octopus: Octopus; house: Dummy; office: Drawer; hand: Flashlight; mirror: Mirror; wheel: Wheel }) {}
 
   // What is seen from the gate comes first and is waited for. The rest follows
   // while the player walks, whatever stands nearest before the others.
@@ -116,8 +119,9 @@ export class Models {
       const { scene } = await new GLTFLoader().loadAsync(`/assets/${name}.glb?v=${this.version}`,
         ({ loaded, total, lengthComputable }) => { if (lengthComputable) progress?.(0.95 * loaded / total) })
       const blocks: T.Object3D[] = []
-      // The hand is drawn over the park, in a scene of its own.
-      for (const root of [this.scene, this.rides.hand.hand])
+      // The hand is drawn over the park, in a scene of its own. The wheel also
+      // stands behind the title.
+      for (const root of [this.scene, this.rides.hand.hand, this.rides.wheel.group])
         root.traverse(object => { if (object.name === name) blocks.push(object) })
       const set = {
         plain: this.marks.filter(mark => mark.name === name),
@@ -292,6 +296,22 @@ export class Models {
     return [...still, drawer]
   }
 
+  private forest(part: (name: string) => Made) {
+    const all = dressForest(part)
+    this.scene.add(...all)
+    return all
+  }
+
+  private raceway(part: (name: string) => Made) {
+    const all = dressRaceway(part, steel())
+    this.scene.add(...all)
+    return all
+  }
+
+  private wheel(part: (name: string) => Made) {
+    return this.rides.wheel.dress(part, steel())
+  }
+
   private hand(part: (name: string) => Made) {
     const torch = part('torch'), { map, normalMap, normalScale } = torch.material
     const skin = new T.MeshLambertMaterial({ map, normalMap, normalScale, vertexColors: true })
@@ -304,7 +324,7 @@ export class Models {
   }
 
   // False brings the plain blocks back, to compare the two.
-  // Grass tufts are the first thing to go on a slow machine.
+  // Grass tufts and some of the far trees are the first to go on a slow machine.
   private few = false
   sparse(few: boolean) {
     if (few === this.few) return
@@ -315,7 +335,7 @@ export class Models {
   show(on: boolean) {
     this.wanted = on
     for (const { plain, blocks, finished } of this.sets) {
-      for (const mesh of finished) mesh.visible = on && !(this.few && mesh.name === 'tuft')
+      for (const mesh of finished) mesh.visible = on && !(this.few && ['tuft', 'spare'].includes(mesh.name))
       for (const block of blocks) block.visible = !on
       for (const mark of plain) {
         mark.hidden = on
@@ -323,6 +343,10 @@ export class Models {
         mark.mesh.instanceMatrix.needsUpdate = true
       }
     }
+    // A batch with nothing left to show is not drawn at all.
+    const left = new Map<T.InstancedMesh, number>()
+    for (const { mesh, hidden } of this.marks) if (hidden) left.set(mesh, (left.get(mesh) ?? mesh.count) - 1)
+    for (const { mesh } of this.marks) mesh.visible = left.get(mesh) !== 0
     // Its plain horses stand where the deck has been turned to.
     this.rides.carousel.show()
   }

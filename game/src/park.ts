@@ -1,20 +1,14 @@
 import * as T from 'three'
 import type { SkyUniforms } from './daylight'
-import { buildCoaster, climbEnd, climbZ, nearTrack } from './coaster'
-import { gold, ivory, red, teal, type Greybox } from './greybox'
+import { buildCoaster } from './coaster'
+import { woods } from './forest'
+import { gold, teal, type Greybox } from './greybox'
+import { haze, ridge } from './haze'
+import { hill } from './hill'
 import { litByLamp, mistParts } from './lantern'
-
-// Height of the hillside behind the fence. The wheel stands on the western
-// shoulder. The raceway lies on a low, even slope, so the top of the climb
-// looks down on it, and the saddle behind it keeps the horizon in view.
-function hill(x: number, z: number) {
-  const back = -78 - z
-  if (back <= 0) return 0
-  const { smoothstep } = T.MathUtils
-  const west = 17 * smoothstep(back, 0, 36) + 0.1 * Math.max(0, back - 36) + 1.6 * Math.sin(x * 0.09) * smoothstep(back, 30, 70)
-  const east = Math.min(14, 2 * smoothstep(back, 0, 12) + 0.2 * Math.max(0, back - 12))
-  return T.MathUtils.lerp(west, east, smoothstep(x, 34, 62))
-}
+import { clump, swaying } from './reeds'
+import { buildRaceway } from './raceway'
+import { Wheel } from './wheel'
 
 // World directions. The moon stands over the hills to the north, right of the
 // wheel. The sun rises past the exit gate, ahead of anyone walking out.
@@ -72,183 +66,153 @@ function createSky(uniforms: SkyUniforms) {
   return sky
 }
 
-// Facing north from the broken end, the wheel fills the left half of the view
-// and the raceway the right.
-const wheelAt = { x: 22, z: -128 }
+// Behind the title: wooded hills in the mist, and silvergrass close by. In the
+// wheel's own smaller units, and gone once the park is entered.
+function createBackdrop() {
+  const backdrop = new T.Group()
+  const lit = new T.MeshBasicMaterial({ vertexColors: true })
+  const wave = (a: number, b: number, c: number) => (x: number) => a + b * Math.sin(x * 0.11 + c) + 0.45 * b * Math.sin(x * 0.27 + 2 * c)
+  for (const [z, high, crowns, top, foot, seed] of [
+    [-46, wave(7.2, 2.6, 0.4), 0.55, 0x2c3a49, 0x46545f, 3], [-26, wave(4.4, 1.7, 2.1), 0.8, 0x1f2a35, 0x3c4953, 5], [-11, wave(1.7, 0.9, 4), 1.25, 0x141c23, 0x2f3b44, 8],
+  ] as const) backdrop.add(new T.Mesh(ridge({ from: -110, to: 110, z, low: -14, high, crowns, top, foot, seed }), lit))
+  // Paler where it runs out under the last trees.
+  const field = new T.PlaneGeometry(220, 34, 1, 4).rotateX(-Math.PI / 2), tone = new T.Color(), tones: number[] = []
+  for (let i = 0; i < field.attributes.position.count; i++) {
+    tone.set(0x232d34).lerp(new T.Color(0x12181a), T.MathUtils.smoothstep(field.attributes.position.getZ(i), -17, 4)).toArray(tones, i * 3)
+  }
+  field.setAttribute('color', new T.Float32BufferAttribute(tones, 3))
+  const ground = new T.Mesh(field, lit)
+  ground.position.set(0, -0.02, 6.2)
+  backdrop.add(ground)
+  backdrop.add(haze([
+    { x: -14, y: 3.4, z: -36, wide: 90, high: 9, thick: 0.6 }, { x: 22, y: 2.6, z: -18, wide: 80, high: 7, thick: 0.55 },
+    { x: -8, y: 1.9, z: -9.5, wide: 80, high: 4.6, thick: 0.8 }, { x: 10, y: 1.3, z: -5, wide: 70, high: 3, thick: 0.6 }, { x: 0, y: 1.1, z: 3.4, wide: 60, high: 2.4, thick: 0.42 },
+  ]))
+  // The moon from behind, and the sky for everything turned away from it.
+  const moon = new T.DirectionalLight(0xb9caea, 2.2), above = new T.HemisphereLight(0x8fa3bd, 0x39434c, 1.5)
+  moon.position.set(6, 5, 3)
+  backdrop.add(moon, above)
+  return backdrop
+}
+
+// Low along the lower edge of the picture, wherever that is.
+function createForeground(time: { value: number }) {
+  const material = swaying(time, { value: new T.Vector3(0, -99, 0) }, new T.MeshBasicMaterial({ color: 0x4a5560, vertexColors: true, side: T.DoubleSide }))
+  const group = new T.Group(), spot = new T.Object3D(), tint = new T.Color()
+  let seed = 811
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  for (const [shape, count] of [[clump(31, { count: 20, wide: 0.03, spread: 0.3, lean: 0.6, plumes: 2 }), 110], [clump(32, { count: 26, wide: 0.032, spread: 0.36, lean: 0.7, plumes: 0 }), 150]] as const) {
+    const mesh = new T.InstancedMesh(shape, material, count)
+    for (let i = 0; i < count; i++) {
+      const near = random(), x = 34 * (random() - 0.5)
+      // Higher towards both sides, so the feet of the wheel stay in sight.
+      const size = 1.15 + 0.7 * random() + 0.5 * Math.min(1, Math.abs(x - 1) / 13)
+      spot.position.set(x, -0.62 - 0.35 * near - 0.25 * random(), -6 + 2.2 * near)
+      spot.rotation.y = 6.28 * random()
+      spot.scale.set(size, size, size)
+      spot.updateMatrix()
+      mesh.setMatrixAt(i, spot.matrix)
+      mesh.setColorAt(i, tint.setScalar(0.5 + 0.5 * (1 - near) * random()))
+    }
+    mesh.frustumCulled = false
+    group.add(mesh)
+  }
+  return group
+}
 
 export function createPark(uniforms: SkyUniforms, fog: T.FogExp2) {
   const scene = new T.Scene()
   scene.add(createSky(uniforms))
-  const wheel = new T.Group()
-  scene.add(wheel)
-  const steel = litByLamp(new T.MeshBasicMaterial({ color: 0x19232b }))
-  // The power has been off for years. Pale cabins only catch the moon.
-  const pale = litByLamp(new T.MeshBasicMaterial({ color: 0x8593a0 })), dull = litByLamp(new T.MeshBasicMaterial({ color: 0x19232b }))
-  const cube = new T.BoxGeometry()
-  function box(x: number, y: number, z: number, w: number, h: number, d: number, material = steel) {
-    const mesh = new T.Mesh(cube, material)
-    mesh.position.set(x, y, z)
-    mesh.scale.set(w, h, d)
-    wheel.add(mesh)
-    return mesh
-  }
-
-  // Two rims with crossbars, radial spokes and suspended cabins.
-  const hub = 8
-  for (const z of [-0.55, 0.55]) {
-    for (const radius of [0.6, 5.1, 5.5]) {
-      const rim = new T.Mesh(new T.TorusGeometry(radius, 0.05, 6, 96), steel)
-      rim.position.set(0, hub, z)
-      wheel.add(rim)
-    }
-    for (const side of [-1, 1]) {
-      const leg = box(side * 1.6, 4, z, 0.22, 8.65, 0.22)
-      leg.rotation.z = side * Math.atan(0.4)
-    }
-  }
-  for (let i = 0; i < 20; i++) {
-    const angle = i * Math.PI / 10
-    const x = 5.5 * Math.cos(angle)
-    const y = 5.5 * Math.sin(angle)
-    box(x / 2, hub + y / 2, 0, 5.5, 0.043, 0.05).rotation.z = angle
-    box(x, hub + y, 0, 0.1, 0.45, 1.25)
-    box(x, hub + y - 0.23, 0, 0.84, 0.1, 1)
-    box(x, hub + y - 0.51, 0, 0.68, 0.5, 0.9, pale)
-    box(x, hub + y - 0.83, 0, 0.76, 0.33, 1, dull)
-  }
-
-  // Title composition remains independent of the in-game horizon.
-  const backdrop = new T.Group()
+  const wheel = new Wheel(scene), backdrop = createBackdrop(), time = { value: 0 }, front = createForeground(time)
+  backdrop.add(front)
   scene.add(backdrop)
-  for (let layer = 0; layer < 3; layer++) {
-    const ridge = new T.Shape()
-    ridge.moveTo(-100, -60)
-    for (let x = -100; x <= 100; x++) {
-      ridge.lineTo(x, 4 - layer * 2 + Math.sin(x * 0.24 + layer) + 0.25 * Math.cos(x * 2))
-    }
-    ridge.lineTo(100, -60)
-    const hill = new T.Mesh(new T.ShapeGeometry(ridge),
-      new T.MeshBasicMaterial({ color: [0x34465c, 0x24323f, 0x141d27][layer], side: T.DoubleSide }))
-    hill.position.z = -18 + layer * 8
-    backdrop.add(hill)
-  }
-  const base = box(0, -11, 1, 160, 22, 1)
-  backdrop.add(base)
-  const placed = new T.Object3D()
-  placed.position.set(wheelAt.x, hill(wheelAt.x, wheelAt.z) - 0.5, wheelAt.z)
-  placed.scale.setScalar(2.4)
-  placed.rotation.y = 0.35
-  placed.updateMatrix()
   function enterPark() {
     backdrop.visible = false
-    wheel.position.copy(placed.position)
-    wheel.scale.copy(placed.scale)
-    wheel.rotation.copy(placed.rotation)
-    // Pale enough to stand out against the night from the top of the climb.
-    steel.color.set(0x5c6c7b)
-    dull.color.set(0x5c6c7b)
-    pale.color.set(0xa3afba)
+    wheel.enter()
     scene.fog = fog
   }
-  return { scene, enterPark }
-}
-
-const track = { x: 82, z: -124, w: 26, d: 18 }
-function onTrack(x: number, z: number) {
-  return ((x - track.x) / track.w) ** 2 + ((z - track.z) / track.d) ** 2 < 1
-}
-
-// The wedge between the top of the climb and the raceway stays clear of trees.
-function blocksTrack(x: number, z: number) {
-  const ahead = climbZ - z, across = x - climbEnd
-  return z > track.z - track.d && across > 0.02 * ahead && across < 1.15 * ahead
-}
-
-function raceway({ group, box }: Greybox) {
-  const circuit = new T.CatmullRomCurve3([
-    [-21, 2.5], [-13.6, -9.9], [3.7, -13.6], [18.6, -7.4], [21.1, 3.7], [13.6, 12.4],
-    [12.4, -2.5], [3.7, -6.2], [-7.4, -2.5], [2.5, 1.2], [3.7, 8.7], [-7.4, 9.9],
-    [-3.7, 5], [-12.4, 1.2], [-14.9, 9.9],
-  ].map(([x, z]) => new T.Vector3(track.x + x, 0, track.z + z)), true)
-  // Drape a flattened tube over the slope.
-  const road = new T.TubeGeometry(circuit, 192, 1.9, 8, true)
-  const at = road.attributes.position
-  for (let i = 0; i < at.count; i++) {
-    at.setY(i, at.getY(i) * 0.06 + hill(at.getX(i), at.getZ(i)) + 0.15)
+  // Where the lower edge of the title's picture lies.
+  function frameTitle({ position, fov }: T.PerspectiveCamera) {
+    front.position.set(position.x, position.y - Math.tan(fov * Math.PI / 360) * 12, position.z - 7)
   }
-  road.computeVertexNormals()
-  group.add(new T.Mesh(road, litByLamp(new T.MeshLambertMaterial({ color: 0x888380 }))))
-  for (let i = 0; i < 14; i++) {
-    const x = track.x - 10 + i * 1.2, z = track.z + 14
-    box(x, hill(x, z) + 0.4, z, 1.1, 0.7, 0.75, i % 2 ? ivory : red)
+  // The title only. Everything in the park has its own clock.
+  function breathe(seconds: number, camera: T.Camera) {
+    time.value += seconds
+    wheel.step(seconds, camera)
   }
+  return { scene, wheel, enterPark, frameTitle, breathe }
 }
 
+// At night the haze over the far hills goes dark with them. It would make them
+// brighter than the sky above.
+function farOff() {
+  const material = litByLamp(new T.MeshBasicMaterial({ vertexColors: true })), lit = material.onBeforeCompile
+  material.onBeforeCompile = (shader, renderer) => {
+    lit(shader, renderer)
+    shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', /* glsl */`
+      float hazy = 1.0 - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth);
+      gl_FragColor.rgb = mix(gl_FragColor.rgb * mix(0.3, 1.0, dusk), fogColor, hazy * dusk * dusk);`)
+  }
+  material.customProgramCacheKey = () => 'far off'
+  return material
+}
+
+// Weeds, bare earth and dead grass in patches of a few metres.
 function slope({ group }: Greybox) {
   const west = -130, east = 230, north = -240, south = -78
-  const ground = new T.PlaneGeometry(east - west, south - north, 45, 27).rotateX(-Math.PI / 2)
+  const ground = new T.PlaneGeometry(east - west, south - north, 120, 54).rotateX(-Math.PI / 2)
     .translate((east + west) / 2, 0, (north + south) / 2)
-  const at = ground.attributes.position
-  for (let i = 0; i < at.count; i++) at.setY(i, hill(at.getX(i), at.getZ(i)) - 0.06)
-  group.add(new T.Mesh(ground, litByLamp(new T.MeshLambertMaterial({ color: 0x44563f, flatShading: true }))))
+  const at = ground.attributes.position, tones: number[] = [], tone = new T.Color()
+  const weeds = new T.Color(0x3a4832), dry = new T.Color(0x6a6344), earth = new T.Color(0x4c4134)
+  const lumps = (x: number, z: number) => Math.sin(x * 0.31 + 2 * Math.sin(z * 0.17)) * Math.sin(z * 0.27 + 1.6 * Math.sin(x * 0.13))
+  for (let i = 0; i < at.count; i++) {
+    const x = at.getX(i), z = at.getZ(i), broad = lumps(x, z), small = lumps(x * 2.7 + 9, z * 2.7)
+    at.setY(i, hill(x, z) - 0.06)
+    tone.copy(weeds).lerp(dry, T.MathUtils.smoothstep(broad + 0.5 * small, -0.1, 0.9)).lerp(earth, T.MathUtils.smoothstep(-broad + 0.7 * small, 0.35, 0.9))
+    tone.multiplyScalar(0.9 + 0.2 * small).toArray(tones, i * 3)
+  }
+  ground.setAttribute('color', new T.Float32BufferAttribute(tones, 3))
+  ground.computeVertexNormals()
+  group.add(new T.Mesh(ground, litByLamp(new T.MeshLambertMaterial({ vertexColors: true }), true)))
 }
 
 // These shapes are all behind the fence. The two playable paths up to
 // the station and their collision surfaces live together in route.ts.
 export function buildHillside(layout: Greybox) {
-  const { box, cylinder, foliage } = layout
+  const { group, box, cylinder, foliage, mark } = layout
   buildCoaster(layout)
   slope(layout)
-  raceway(layout)
+  buildRaceway(layout)
   // West pavilion below the wheel.
   const terrace = hill(-12, -89)
   for (const x of [-16, -8]) for (const z of [-92, -86]) box(x, terrace + 2, z, 0.18, 8, 0.18, teal)
   for (let i = 0; i < 5; i++) cylinder(-12, terrace + 6 + i * 0.56, -89, 5.5 - i, 0.6, i % 2 ? gold : teal)
 
-  // Repeatable blocks of trees and foothills leave the public paths clear.
-  let seed = 157
-  function random() {
-    seed = (seed * 16807) % 2147483647
-    return seed / 2147483647
-  }
-  for (let i = 0; i < 24; i++) {
-    const x = i * 20 - 180
-    // The far range dips behind the raceway.
-    const dip = 1 - 0.45 * Math.exp(-(((x - 95) / 55) ** 2))
-    foliage(x, 4, -225 - random() * 10, 46, (26 + random() * 18) * dip, 0x465363)
-  }
-  function grove(x: number, z: number, width: number, depth: number, count: number, height: number) {
-    for (let i = 0; i < count; i++) {
-      const r = 2 + 3.4 * random(), h = (0.4 + 0.6 * random()) * height
-      const tx = x + random() * width, tz = z + random() * depth
-      if (nearTrack(tx, tz, r + 2)) continue
-      if (onTrack(tx, tz) || (tz < -97 && blocksTrack(tx, tz)) || Math.hypot(tx - wheelAt.x, tz - wheelAt.z) < 10) continue
-      foliage(tx, hill(tx, tz) + h * 0.34, tz, r, h * 0.7,
-        [0x364d41, 0x293f38, 0x47573c, 0x3c5345][i % 4])
+  // Wooded hills one behind the other, each further into the mist. They dip
+  // behind the raceway.
+  const paint = farOff()
+  const round = { x: 60, z: -62 }
+  for (const [z, base, swell, crowns, top, foot, seed] of [
+    [205, 24, 7, 3.4, 0x33403f, 0x56646c, 2], [245, 36, 10, 3, 0x3b4955, 0x5f6d78, 6], [288, 49, 13, 2.6, 0x46546a, 0x687684, 9],
+  ]) group.add(new T.Mesh(ridge({
+    from: -2.1 * z, to: 2.1 * z, z, round, low: -8, crowns, top, foot, seed,
+    // Down behind the trees at both ends, where the park and the town lie.
+    high: x => T.MathUtils.lerp(-7, (base + swell * (0.6 * Math.sin(x * 0.021 + seed) + 0.4 * Math.sin(x * 0.047 + 2 * seed))) * (1 - 0.5 * Math.exp(-((x / z - 0.2) ** 2) / 0.07)), T.MathUtils.smoothstep(2.1 - Math.abs(x / z), 0, 1.1)),
+  }), paint))
+  // The ground goes on to the foot of them on every side.
+  const plain = new T.CircleGeometry(300, 48).rotateX(-Math.PI / 2).translate(round.x, -0.6, round.z)
+  group.add(new T.Mesh(plain, litByLamp(new T.MeshLambertMaterial({ color: 0x3f4a35 }))))
+  // What lies in the hollow after the rain.
+  group.add(haze([
+    { x: 84, y: 19, z: -152, wide: 130, high: 13, thick: 0.75 }, { x: 60, y: 25, z: -186, wide: 170, high: 22, thick: 0.75 },
+    { x: 118, y: 13, z: -128, wide: 60, high: 9, thick: 0.5, turn: -0.5 }, { x: 34, y: 21, z: -119, wide: 46, high: 7, thick: 0.24, turn: 0.35 },
+    { x: 78, y: 8, z: -101, wide: 74, high: 6, thick: 0.22 },
+  ]))
+
+  // Plain ones until the model is here.
+  mark('forest', () => {
+    for (const { x, y, z, high, wide, kind } of woods) {
+      if (kind !== 'dead') foliage(x, y + high * 0.36, z, wide * high * 0.42, high * 0.66, [0x364d41, 0x293f38, 0x47573c][(x * 7 & 3) % 3])
     }
-  }
-  grove(-90, -200, 150, 40, 260, 10)
-  grove(60, -176, 120, 34, 150, 5)
-  grove(-70, -158, 138, 60, 300, 9)
-  grove(150, -150, 60, 70, 120, 8)
-  grove(-125, -150, 60, 70, 90, 10)
-  grove(-20, -88, 66, 9, 50, 4)
-  grove(50, -90, 110, 8, 90, 3.4)
-  grove(-64, -92, 46, 16, 60, 7)
-  grove(46, -66, 70, 10, 90, 4)
-  grove(44, -50, 96, 5, 95, 2.2)
-  grove(-66, -82, 22, 122, 150, 16)
-  grove(118, -62, 22, 102, 130, 14)
-  grove(-44, 44, 170, 12, 170, 8)
-  // Tall trees behind the station leave only the top of the wheel in sight from
-  // the path, the platform and the foot of the climb. They stop short of the
-  // view from the top, so the wheel comes clear on the way up.
-  for (let x = -8; x <= 37; x += 2.2) {
-    const z = -84 - 4 * random(), ground = hill(x, z)
-    const top = (x < 18 ? 18.5 : 15) + 1.5 * random()
-    box(x, (ground + top) / 2, z, 0.35, top - ground, 0.35, 0x40372f)
-    for (const [drop, r] of [[5.8, 2.9], [2.6, 2.3]]) {
-      foliage(x + random() - 0.5, top - drop, z + random() - 0.5, r, drop, random() < 0.5 ? 0x293f38 : 0x364d41)
-    }
-  }
+  })
 }

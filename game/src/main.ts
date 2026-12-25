@@ -75,13 +75,13 @@ function start() {
   // Only so that the brightness setting reaches every material.
   renderer.toneMapping = THREE.LinearToneMapping
   const sky = new Daylight()
-  const { scene, enterPark } = createPark(sky.uniforms, sky.fog)
+  const { scene, wheel, enterPark, frameTitle, breathe } = createPark(sky.uniforms, sky.fog)
   const save = new Save(() => testing ? sessionStorage : localStorage, version)
   const found = save.find()
   const { writable } = save
   // A new game replaces the old files only once the park is actually entered.
   let next = { progress: newProgress(), fresh: true }
-  const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 320)
+  const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 420)
 
   const entrance = createEntrance()
   entrance.group.visible = false
@@ -98,7 +98,7 @@ function start() {
   const octopus = new Octopus(entrance.group, camera)
   const dummy = new Dummy(entrance.group, camera)
   const drawer = new Drawer(entrance.group, camera)
-  const models = new Models(renderer, entrance.group, entrance.marks, entrance.areas, { carousel, cups, octopus, house: dummy, office: drawer, hand: flashlight, mirror })
+  const models = new Models(renderer, entrance.group, entrance.marks, entrance.areas, { carousel, cups, octopus, house: dummy, office: drawer, hand: flashlight, mirror, wheel })
   const climb = new Climb(entrance.group, camera)
   const rides = [carousel, cups, octopus, climb, dummy, drawer]
   const player = new Player(camera, entrance.walls, entrance.tickets, entrance.notice, rides, gates)
@@ -124,6 +124,7 @@ function start() {
   let previous = 0
   const measure = bindFps()
   models.ready = () => {
+    if (state === 'title') draw()
     dirty = true
     showScenery()
   }
@@ -363,7 +364,22 @@ function start() {
       sky.step(seconds)
       dirty = true
     }
+    // The cabins in the wind, only while they are looked at.
+    if (stirring() && wheel.step(seconds, camera)) dirty = true
     updateCaption()
+  }
+  // Not on a weak device, nor for whoever asked for less of it.
+  const calm = matchMedia('(prefers-reduced-motion: reduce)')
+  const stirring = () => quality.value !== 'low' && !calm.matches
+  // The title stands still but for the wind. Half the frames are enough.
+  let breath = 0
+  function idle(now: number) {
+    if (entrance.group.visible) return
+    requestAnimationFrame(idle)
+    if (document.hidden || !stirring() || now - breath < 32) return
+    breathe(Math.min(0.1, (now - breath) / 1000), camera)
+    breath = now
+    paint()
   }
 
   // Of the last picture, for ?fps. The hand is not counted.
@@ -411,7 +427,10 @@ function start() {
     const portrait = camera.aspect <= 1
     const distance = portrait ? Math.max(26, 17 / camera.aspect) : Math.max(19, 24 / camera.aspect)
     const x = portrait ? 0 : -distance * camera.aspect * 0.15
-    if (!entrance.group.visible) camera.position.set(x, portrait ? 11 : 7, distance)
+    if (!entrance.group.visible) {
+      camera.position.set(x, portrait ? 11 : 7, distance)
+      frameTitle(camera)
+    }
     camera.updateProjectionMatrix()
     const low = quality.value === 'low'
     renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1.35 : 2))
@@ -645,7 +664,7 @@ function start() {
     if (entering) {
       entrance.group.visible = true
       enterPark()
-      camera.far = 320
+      camera.far = 420
       camera.fov = fov.valueAsNumber
       camera.updateProjectionMatrix()
       player.load(next.progress)
@@ -766,6 +785,7 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
+  requestAnimationFrame(idle)
   // The gate and everything seen from it. Whatever fails is tried again later.
   enter.disabled = fresh.disabled = true
   void models.load(version, () => camera.position, share => {

@@ -27,7 +27,7 @@ test('發布檢查接受正確版本並拒絕混版、缺檔、缺授權及未�
   check(/缺少素材/)
   for (const name of ['ground', 'surfaces', 'entrance']) write(`dist/assets/${name}.glb`, 'glTF')
   check(/缺少素材 assets\/carousel/)
-  for (const name of ['carousel', 'cups', 'octopus', 'station', 'house', 'office', 'garden', 'hand']) write(`dist/assets/${name}.glb`, 'glTF')
+  for (const name of ['carousel', 'cups', 'octopus', 'station', 'house', 'office', 'garden', 'hand', 'wheel', 'raceway', 'forest']) write(`dist/assets/${name}.glb`, 'glTF')
   check(/缺少素材 assets\/portrait/)
   write('dist/assets/portrait.jpg', 'JFIF')
   check(/缺少素材 assets\/print/)

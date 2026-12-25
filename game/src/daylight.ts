@@ -77,8 +77,8 @@ export class Daylight {
     ...lantern,
   }
   readonly fog = new T.FogExp2(0, 0.0036)
-  // The title keeps its full moonlight until the park is entered.
-  private night: Look = looks.night
+  // The title keeps its moonlight until the park is entered, under a greyer sky.
+  private night: Look = { ...looks.night, zenith: 0x141c28, middle: 0x263241, horizon: 0x4b5a68, fog: 0x4a5a69, air: 0.86 }
   private look: LookName = 'night'
   private lights?: { beam: T.DirectionalLight; ambient: T.HemisphereLight }
 

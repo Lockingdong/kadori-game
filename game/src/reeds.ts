@@ -1,5 +1,8 @@
 import * as T from 'three'
 import { lantern, litByLamp } from './lantern'
+import { nearTrack } from './coaster'
+import { hill, onTrack, wheelAt } from './hill'
+import { cracks, fromRoad, startAt } from './raceway'
 import { islands } from './route'
 
 // Silvergrass, taller than whoever walks here, all over the park. It leaves
@@ -155,7 +158,7 @@ export function clump(seed: number, { count, wide, spread, lean, plumes, flat }:
   return shape
 }
 
-type Clump = { x: number; z: number; turn: number; wide: number; high: number; light: number }
+type Clump = { x: number; y?: number; z: number; turn: number; wide: number; high: number; light: number }
 // Thick along every edge, where it is seen from. Behind that a thin stand of
 // broad blades is enough.
 export function field() {
@@ -186,6 +189,62 @@ export function field() {
   return { edge, inner, laid }
 }
 
+// Wild on the slope below the climb, right up to the raceway and over its
+// cracks. Never so tall that it hides the road from up there.
+const lookout = { x: 56, y: 16.6, z: -69 }
+export function slope() {
+  const random = dice(2203), all: Clump[] = []
+  const between = (a: number, b: number) => a + (b - a) * random()
+  const put = (x: number, z: number, high: number, wide: number) =>
+    all.push({ x, y: hill(x, z) - 0.05, z, turn: random() * 6.28, wide, high, light: between(0.7, 1.2) })
+  for (let x = 20; x < 128; x += 1.3) for (let z = -152; z < -79; z += 1.3) {
+    const px = x + between(-0.6, 0.6), pz = z + between(-0.6, 0.6), chance = random()
+    const patch = Math.sin(px * 0.19 + 2 * Math.sin(pz * 0.11)) + Math.sin(pz * 0.23 + 1.5 * Math.sin(px * 0.09))
+    if (chance > 0.72 + 0.32 * patch || Math.hypot(px - wheelAt.x, pz - wheelAt.z) < 11 || nearTrack(px, pz, 1)) continue
+    let most = 2.7
+    if (onTrack(px, pz, 14)) {
+      if (fromRoad(px, pz) < 2.7 || Math.hypot(px - startAt.x, pz - startAt.z) < 8) continue
+      const dx = px - lookout.x, dz = pz - lookout.z, away = Math.hypot(dx, dz)
+      for (let d = 1; d < 12; d++) {
+        const bx = px + dx / away * d, bz = pz + dz / away * d
+        if (fromRoad(bx, bz) > 2) continue
+        const from = hill(px, pz), to = hill(bx, bz)
+        most = Math.min(most, 0.8 * (to + (lookout.y - to) * d / (away + d) - from))
+        break
+      }
+    }
+    if (most > 0.25) put(px, pz, Math.min(most, between(1.3, 2.7)), between(1.1, 1.7))
+  }
+  for (const { x, z } of cracks) if (Math.hypot(x - startAt.x, z - startAt.z) > 7) put(x, z, between(0.25, 0.5), between(0.4, 0.8))
+  return all
+}
+
+// Bends in the wind, and out of the way of whoever walks through.
+export function swaying<M extends T.MeshLambertMaterial | T.MeshBasicMaterial>(time: { value: number }, walker: { value: T.Vector3 }, plain: M) {
+  const material = litByLamp(plain), lit = material.onBeforeCompile, key = material.customProgramCacheKey()
+  material.onBeforeCompile = (shader, renderer) => {
+    lit(shader, renderer)
+    Object.assign(shader.uniforms, { reedTime: time, walker })
+    shader.vertexShader = shader.vertexShader
+      .replace('void main() {', 'uniform float reedTime;\nuniform vec3 walker;\nvoid main() {')
+      .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec3 root = instanceMatrix[3].xyz;
+          float up = position.y * position.y;
+          // Wind in slow gusts, and out of the way of whoever pushes through.
+          float gust = sin(reedTime * 0.9 + root.x * 0.21 + root.z * 0.17), shiver = sin(reedTime * 2.7 + root.x * 1.9 + root.z * 2.3);
+          vec3 lean = up * vec3(0.07 * gust + 0.025 * shiver, 0.0, 0.05 * gust - 0.02 * shiver);
+          vec2 off = root.xz - walker.xz;
+          float near = length(off);
+          lean.xz += off / max(near, 0.05) * 0.75 * min(1.0, 1.3 * position.y) * smoothstep(1.15, 0.2, near) * step(abs(root.y - walker.y), 4.0);
+          mat3 turned = mat3(instanceMatrix);
+          transformed += (lean * turned) / dot(turned[0], turned[0]);
+        #endif`)
+  }
+  material.customProgramCacheKey = () => 'reeds ' + key
+  return material
+}
+
 const side = 9
 // Nothing on the ground can be seen from further off than this, and less in
 // thicker fog. From the climb the whole field shows, as a few broad blades.
@@ -202,17 +261,23 @@ export class Reeds {
   constructor(parent: T.Object3D) {
     this.group.name = 'reeds'
     parent.add(this.group)
-    const { edge, inner, laid } = field(), standing = this.material(true), lying = this.material(false)
+    const { edge, inner, laid } = field(), blades = () => new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+    const standing = swaying(this.time, this.walker, blades()), lying = litByLamp(blades())
     const shapes = {
       edge: [clump(11, { count: 26, wide: 0.028, spread: 0.34, lean: 0.62, plumes: 0 }), clump(12, { count: 18, wide: 0.034, spread: 0.34, lean: 0.62, plumes: 0 }), clump(19, { count: 8, wide: 0.075, spread: 0.36, lean: 0.62, plumes: 0 })],
       tall: [clump(13, { count: 22, wide: 0.028, spread: 0.3, lean: 0.55, plumes: 2 }), clump(14, { count: 15, wide: 0.034, spread: 0.3, lean: 0.55, plumes: 1 }), clump(20, { count: 7, wide: 0.075, spread: 0.34, lean: 0.55, plumes: 1 })],
       inner: [clump(15, { count: 13, wide: 0.07, spread: 0.6, lean: 0.6, plumes: 1 }), clump(16, { count: 8, wide: 0.11, spread: 0.6, lean: 0.6, plumes: 0 }), clump(21, { count: 5, wide: 0.17, spread: 0.6, lean: 0.6, plumes: 0 })],
+      slope: [clump(23, { count: 9, wide: 0.09, spread: 0.5, lean: 0.6, plumes: 0 }), clump(24, { count: 5, wide: 0.14, spread: 0.5, lean: 0.6, plumes: 0 }), clump(24, { count: 11, wide: 0.06, spread: 0.62, lean: 0.7, plumes: 0 })],
+      plumed: [clump(25, { count: 8, wide: 0.09, spread: 0.5, lean: 0.6, plumes: 2 }), clump(26, { count: 5, wide: 0.14, spread: 0.5, lean: 0.6, plumes: 0 }), clump(27, { count: 9, wide: 0.06, spread: 0.62, lean: 0.7, plumes: 1 })],
       laid: [clump(17, { count: 15, wide: 0.03, spread: 0.42, lean: 0, plumes: 0, flat: true }), clump(18, { count: 8, wide: 0.05, spread: 0.42, lean: 0, plumes: 0, flat: true }), clump(22, { count: 4, wide: 0.09, spread: 0.42, lean: 0, plumes: 0, flat: true })],
     }
     this.sow(edge.filter((_, i) => i % 4), shapes.edge, standing)
     this.sow(edge.filter((_, i) => !(i % 4)), shapes.tall, standing)
     this.sow(inner, shapes.inner, standing, true)
     this.sow(laid, shapes.laid, lying)
+    const far = slope()
+    this.sow(far.filter((_, i) => i % 4), shapes.slope, standing, true)
+    this.sow(far.filter((_, i) => !(i % 4)), shapes.plumed, standing, true)
   }
 
   // A mesh for each stretch, so what is behind or lost in the fog costs nothing.
@@ -226,8 +291,8 @@ export class Reeds {
     const spot = new T.Object3D(), tint = new T.Color()
     for (const [key, bed] of beds) {
       const mesh = new T.InstancedMesh(full, material, bed.length)
-      bed.forEach(({ x, z, turn, wide, high, light }, i) => {
-        spot.position.set(x, -0.01, z)
+      bed.forEach(({ x, y = -0.01, z, turn, wide, high, light }, i) => {
+        spot.position.set(x, y, z)
         spot.rotation.y = turn
         spot.scale.set(wide, high, wide)
         spot.updateMatrix()
@@ -238,33 +303,6 @@ export class Reeds {
       this.sets.push({ mesh, full, few, faint, x: (i + 0.5) * side, z: (k + 0.5) * side, far })
       this.group.add(mesh)
     }
-  }
-
-  private material(bends: boolean) {
-    const material = litByLamp(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }))
-    if (!bends) return material
-    const lit = material.onBeforeCompile
-    material.onBeforeCompile = (shader, renderer) => {
-      lit(shader, renderer)
-      Object.assign(shader.uniforms, { reedTime: this.time, walker: this.walker })
-      shader.vertexShader = shader.vertexShader
-        .replace('void main() {', 'uniform float reedTime;\nuniform vec3 walker;\nvoid main() {')
-        .replace('#include <begin_vertex>', /* glsl */`#include <begin_vertex>
-          #ifdef USE_INSTANCING
-            vec3 root = instanceMatrix[3].xyz;
-            float up = position.y * position.y;
-            // Wind in slow gusts, and out of the way of whoever pushes through.
-            float gust = sin(reedTime * 0.9 + root.x * 0.21 + root.z * 0.17), shiver = sin(reedTime * 2.7 + root.x * 1.9 + root.z * 2.3);
-            vec3 lean = up * vec3(0.07 * gust + 0.025 * shiver, 0.0, 0.05 * gust - 0.02 * shiver);
-            vec2 off = root.xz - walker.xz;
-            float near = length(off);
-            lean.xz += off / max(near, 0.05) * 0.75 * min(1.0, 1.3 * position.y) * smoothstep(1.15, 0.2, near);
-            mat3 turned = mat3(instanceMatrix);
-            transformed += (lean * turned) / dot(turned[0], turned[0]);
-          #endif`)
-    }
-    material.customProgramCacheKey = () => 'reeds'
-    return material
   }
 
   // Fewer but broader blades. What they hide stays the same.
