@@ -308,3 +308,20 @@ test('腳步：主要設施前是水泥地，草地上不是', () => {
   }
   assert.ok(pavedAt(areas, -2, -30) < 0)
 })
+
+test('碰撞：擦到門柱或圍欄端頭會滑過去，正面撞牆不會穿過', () => {
+  const { player, camera } = park()
+  const walk = (x, z, yaw, seconds) => {
+    player.place({ x, z, yaw, pitch: 0 })
+    player.held.add('KeyW')
+    for (let t = 0; t < seconds; t += 0.02) player.step(0.02)
+    player.held.clear()
+    return camera.position
+  }
+  // The post beside the house's inner door, then the end of the fence by the ramp.
+  assert.ok(walk(66, 15.69, Math.PI / 2, 2).x < 63.5)
+  assert.ok(walk(30.72, -41, 0, 2).z < -43.5)
+  // Straight at the middle of the house's long wall.
+  const { x, z } = walk(50, 10.5, south, 3)
+  assert.ok(Math.abs(x - 50) < 0.01 && z < 11.7)
+})

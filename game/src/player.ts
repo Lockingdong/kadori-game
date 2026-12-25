@@ -216,14 +216,34 @@ export class Player {
     const pos = this.camera.position
     const dx = (right * c - forward * s) * distance
     const dz = (-forward * c - right * s) * distance
-    // Resolve axes independently to slide along walls.
-    const blocked = (x: number, z: number) => this.walls.some(w => {
+    // The nearest point of a wall, so its corners are as round as the player.
+    const away = (w: Wall, x: number, z: number) => {
       const dx = x - w.x, dz = z - w.z
-      if ('radius' in w) return dx * dx + dz * dz < (w.radius + radius) ** 2
-      return Math.abs(dx) < w.width / 2 + radius && Math.abs(dz) < w.depth / 2 + radius
-    })
-    if (!blocked(pos.x + dx, pos.z)) pos.x += dx
-    if (!blocked(pos.x, pos.z + dz)) pos.z += dz
+      if ('radius' in w) {
+        const length = Math.hypot(dx, dz), gap = length - w.radius
+        return { gap, x: dx / length, z: dz / length }
+      }
+      const ax = dx - T.MathUtils.clamp(dx, -w.width / 2, w.width / 2)
+      const az = dz - T.MathUtils.clamp(dz, -w.depth / 2, w.depth / 2)
+      const gap = Math.hypot(ax, az)
+      return { gap, x: ax / gap, z: az / gap }
+    }
+    const clear = (x: number, z: number) => this.walls.every(w => away(w, x, z).gap >= radius)
+    // Slide along walls and round the end of a post instead of catching on it.
+    let x = pos.x + dx, z = pos.z + dz
+    for (const wall of this.walls) {
+      const { gap, ...out } = away(wall, x, z)
+      if (gap <= 0 || gap >= radius) continue
+      x += out.x * (radius + 0.001 - gap)
+      z += out.z * (radius + 0.001 - gap)
+    }
+    if (clear(x, z)) {
+      pos.x = x
+      pos.z = z
+    } else {
+      if (clear(pos.x + dx, pos.z)) pos.x += dx
+      if (clear(pos.x, pos.z + dz)) pos.z += dz
+    }
     pos.y = eye + floorHeight(pos.x, pos.z)
     if (this.ended) return
     if (this.progress.posted && pos.x > -6.3 && pos.x < -1.7 && pos.z > 19.4 && pos.z < 20.5) {
