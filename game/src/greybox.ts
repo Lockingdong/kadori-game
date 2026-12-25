@@ -2,8 +2,8 @@ import * as T from 'three'
 import { disc, slab, strip, type Area, type Paving } from './ground'
 import { clad, type Surface } from './cladding'
 import { litByLamp } from './lantern'
-import { paintTicket } from './paper'
 import { board } from './signwork'
+import { paintTicket, ticketSize } from './ticket'
 
 export type Wall = { x: number; z: number } & (
   { width: number; depth: number } | { radius: number }
@@ -23,14 +23,16 @@ export const paint = new T.Color()
 export function createTicket() {
   const map = new T.CanvasTexture(paintTicket(false))
   map.colorSpace = T.SRGBColorSpace
-  const material = litByLamp(new T.MeshBasicMaterial({ map }))
+  map.anisotropy = 8
+  const material = litByLamp(new T.MeshBasicMaterial({ map, alphaTest: 0.5 }))
   material.color = paint
   // Creased across the middle, with the short ends curling up from the damp.
-  const shape = new T.PlaneGeometry(0.34, 0.17, 12, 2).rotateX(-Math.PI / 2)
+  const deep = 0.34 * ticketSize.height / ticketSize.width
+  const shape = new T.PlaneGeometry(0.34, deep, 12, 2).rotateX(-Math.PI / 2)
   const at = shape.getAttribute('position')
   for (let i = 0; i < at.count; i++) {
     const x = Math.abs(at.getX(i)) / 0.17
-    at.setY(i, 0.016 * x ** 3 + 0.007 * Math.max(0, 1 - 5 * x) + 0.004 * x * at.getZ(i) / 0.085)
+    at.setY(i, 0.016 * x ** 3 + 0.007 * Math.max(0, 1 - 5 * x) + 0.004 * x * at.getZ(i) / (deep / 2))
   }
   return new T.Mesh(shape, material)
 }

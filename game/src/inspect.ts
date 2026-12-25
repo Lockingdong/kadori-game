@@ -1,6 +1,7 @@
-import { cutOf, drawParts, paintTicket, ticketSize } from './paper'
+import { cutOf, drawParts, scrapOf } from './paper'
 import { wordsOn, type Piece } from './progress'
 import { boundsOf, type Part } from './sheet'
+import { paintTicket, ticketSize } from './ticket'
 
 const joinTime = 0.7, turnAt = 1.3, turnTime = 0.6
 const smooth = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c) }
@@ -93,18 +94,26 @@ export class Inspect {
     ctx.translate(wide * 0.42, high / 2)
     if (show.kind === 'ticket') {
       const turn = smooth((this.time - turnAt) / turnTime)
-      const fit = Math.min(wide * 0.46 / ticketSize.width, high * 0.5 / ticketSize.height)
+      const fit = Math.min(wide * 0.56 / ticketSize.width, high * 0.5 / ticketSize.height)
       ctx.scale(fit * Math.max(0.01, Math.abs(Math.cos(turn * Math.PI))), fit)
       ctx.drawImage(show.faces[turn < 0.5 ? 0 : 1], -ticketSize.width / 2, -ticketSize.height / 2)
       return
     }
     const { held, add } = show
-    const { x, y, width, height } = boundsOf(add ? [...held, add] : held)
-    const fit = Math.min(wide * 0.52 / width, high * 0.94 / height, add ? Infinity : high * 0.6 / height)
+    // A scrap in the hand. It lies flat once there is something to put it to.
+    if (!add) {
+      const { canvas, x, y, width, height } = scrapOf(), paper = boundsOf(held)
+      const fit = Math.min(wide * 0.46 / paper.width, high * 0.52 / paper.height)
+      ctx.scale(fit, fit)
+      ctx.rotate(-0.07)
+      ctx.drawImage(canvas, x - paper.x - paper.width / 2, y - paper.y - paper.height / 2, width, height)
+      return
+    }
+    const { x, y, width, height } = boundsOf([...held, add])
+    const fit = Math.min(wide * 0.52 / width, high * 0.94 / height)
     ctx.scale(fit, fit)
     ctx.translate(-x - width / 2, -y - height / 2)
     drawParts(ctx, held)
-    if (!add) return
     const away = this.joining ? 1 - smooth(this.time / joinTime) : 1
     const cut = cutOf(add)
     ctx.translate(cut.x + cut.width / 2, cut.y + cut.height / 2)
@@ -112,6 +121,6 @@ export class Inspect {
     const beside = x + width + cut.width * 0.62 + 40 - (cut.x + cut.width / 2)
     ctx.translate(beside * away, (y + height / 2 - cut.y - cut.height / 2) * away)
     ctx.rotate(0.12 * away)
-    ctx.drawImage(cut.canvas, -cut.width / 2, -cut.height / 2)
+    ctx.drawImage(cut.canvas, -cut.width / 2, -cut.height / 2, cut.width, cut.height)
   }
 }

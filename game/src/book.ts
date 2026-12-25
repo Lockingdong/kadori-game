@@ -1,6 +1,7 @@
-import { paintTicket, picture } from './paper'
+import { picture } from './paper'
 import type { Player } from './player'
 import { noticeOf, type Item } from './progress'
+import { paintTicket } from './ticket'
 
 // Wording follows docs/story-outline.md.
 const titles: Record<Item, string> = { notice: '尋人啟事', ticket: '門票' }
@@ -35,7 +36,9 @@ export function bindBook(player: Player) {
       if (!front.firstChild) [front, back].forEach((face, i) => face.append(paintTicket(!!i)))
       return show(front)
     }
-    find('paper').replaceChildren(picture(['first', ...player.progress.pieces]), ...noticeOf(player.progress).map(text => {
+    const notice = picture(['first', ...player.progress.pieces], true)
+    notice.style.maxWidth = `min(100%, ${notice.width / 2}px)`
+    find('paper').replaceChildren(notice, ...noticeOf(player.progress).map(text => {
       const p = document.createElement('p')
       p.textContent = text
       return p

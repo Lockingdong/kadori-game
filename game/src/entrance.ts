@@ -185,6 +185,7 @@ export function createEntrance() {
     return paper
   }
   const tickets = [ticket(-15, 0.03, 14.32), ticket(-17.8, 0.99, 17.8)]
-  tickets[1].rotation.x = -0.7
+  // On the sill, tilted to whoever stands at the window and the right way up for them.
+  tickets[1].rotation.set(-0.7, Math.PI - 0.22, 0)
   return { ...layout.finish(), tickets, notice, beam, ambient }
 }
