@@ -27,7 +27,7 @@ const [{ output }] = await build({
   }],
 })
 const {
-  PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter,
+  PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter, sideAfter,
   Carousel, Cups, Octopus, Climb, Dummy, Drawer, climbEnd, climbZ, rides, newProgress, worldOf,
 } = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'))
 
@@ -161,6 +161,12 @@ function take(world, piece, halfway) {
   }
   assert.equal(world.player.action, '拿碎片', piece)
   world.player.interact()
+  if (piece === 'office') {
+    // The door waits for its sound, but not in a save.
+    halfway(true)
+    world.run(sideAfter - 0.5)
+    assert.equal(doors(world).side, false, '側門太早開')
+  }
   // Longer than anything that goes on moving by itself afterwards.
   world.run(40)
 }
@@ -198,7 +204,8 @@ test('120 種順序：每一步的門、碎片與目標都對，重載後也一�
         assert.equal(doors(playing).exit, false)
         playing.run(gateAfter + swingTime + 0.1)
       } else {
-        take(playing, event, () => reload(storage, want, `${order.join(' → ')}，${event} 動到一半`))
+        take(playing, event, taken => reload(storage, taken ? { ...want, pieces: [...want.pieces, event] } : want,
+          `${order.join(' → ')}，${event} ${taken ? '剛拿到' : '動到一半'}`))
         want.pieces.push(event)
       }
       settled(event)

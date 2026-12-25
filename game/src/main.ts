@@ -27,7 +27,7 @@ import { bindTesting, testing, testSpeed } from './testing'
 import { bindTouch } from './touch'
 import { Ending, streetFov } from './ending'
 import { createEntrance } from './entrance'
-import { gateAfter, Player } from './player'
+import { gateAfter, Player, sideAfter } from './player'
 import { ParkSound } from './sound'
 import * as THREE from 'three'
 import { version } from '../package.json'
@@ -140,9 +140,8 @@ function start() {
           sound?.slide(heardFrom(camera, glass.x, glass.z))
         } },
         { at: 4.5, text: '' },
-        // Long enough to look before there is somewhere to go.
-        { at: 9, text: '［側門打開的聲音］', run: () => sound?.sideGate() },
-      ], 12)
+        { at: sideAfter, text: '［側門打開的聲音］', run: () => sound?.sideGate() },
+      ], sideAfter + 3)
       sky.go('dawn', dawnTime)
     })
   }
@@ -605,7 +604,8 @@ function start() {
     }
     const session = window.setInterval(() => {
       const elapsed = performance.now() - hinted
-      if (opening.active || elapsed <= 4500) return
+      // The first paper comes before the hint does.
+      if (opening.active || inspect.active || elapsed <= 4500) return
       hint.textContent = ''
       clearInterval(timer)
     }, 100)

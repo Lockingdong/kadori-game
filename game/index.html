@@ -103,6 +103,8 @@
     #take {position:absolute;pointer-events:auto;right:max(9%,var(--right));bottom:max(15%,var(--bottom));border-radius:50%;width:76px;height:76px;padding:0;background:#ffe2a2;color:#222936;font-weight:bold;box-shadow:0 0 0 5px #10172266}
     .touch #hint {white-space:pre-line;top:calc(var(--top) + 92px);left:var(--left);transform:none;font-size:12px;max-width:29%;letter-spacing:0;padding:6px 10px}
     .touch #hud:not([hidden]) ~ #caption {top:var(--top);max-width:calc(100% - 2 * max(var(--left),var(--right)) - 194px);font-size:14px;padding:7px 8px;letter-spacing:0}
+    /* Clear of the paper, above what it says. */
+    body #hud.inspecting:not([hidden]) ~ #caption {left:85%;top:20%;max-width:22%;box-sizing:border-box}
     #reader {position:fixed;inset:var(--top) var(--right) var(--bottom) var(--left);padding:0;
       width:min(620px,100% - var(--left) - var(--right) - 2px);max-width:none;
       max-height:calc(100% - var(--top) - var(--bottom) - 2px);color:inherit;background:#172834;border:1px solid #bc9a68}

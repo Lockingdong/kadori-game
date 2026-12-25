@@ -13,6 +13,9 @@ const radius = 0.24
 const eye = 1.18
 // Seconds between putting the notice up and the gate starting to move.
 export const gateAfter = 5.2
+// And between putting the finished notice away and the side door opening, long
+// enough to look before there is somewhere to go.
+export const sideAfter = 9
 const center = new T.Vector2()
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'])
 
@@ -117,6 +120,7 @@ export class Player {
     const { action, progress, ride } = this
     if (ride) {
       if (!ride.press() || !takePiece(progress, ride.piece)) return
+      if (ride.piece === 'office') this.gates.holdSide(sideAfter)
       this.keep()
       this.found(ride.piece)
     } else if (action === '拿票' && takeTicket(progress)) {

@@ -39,7 +39,9 @@ export function createGates(group: T.Group, walls: Wall[]) {
   gate(-14.15, 19, 3.9, 1.1)(true)
   // From the staff passage, then from the office to the entrance.
   const office = gate(26, 17, 3, 2.5)
-  const side = gate(20, 23.5, 2, 2.5, true)
+  const sideBars = gate(20, 23.5, 2, 2.5, true)
+  // Seconds until the side door may open by itself.
+  let wait = 0
 
   const leaves = [-1, 1].map(side => {
     const leaf = new T.Group()
@@ -65,8 +67,11 @@ export function createGates(group: T.Group, walls: Wall[]) {
 
   let time = swingTime
   return {
-    office, side,
-    get opening() { return time < swingTime },
+    office,
+    side(locked: boolean) { sideBars(locked || wait > 0) },
+    // Stays shut a little longer, whatever progress says.
+    holdSide(seconds: number) { wait = seconds },
+    get opening() { return time < swingTime || wait > 0 },
     // `after` some seconds.
     open(after = 0) {
       time = -after
@@ -75,11 +80,16 @@ export function createGates(group: T.Group, walls: Wall[]) {
     // Follows progress, except while it is swinging there by itself.
     exit(open: boolean) { if (time >= swingTime) swing(Number(open)) },
     step(seconds: number) {
+      if (wait > 0 && (wait -= seconds) <= 0) sideBars(false)
       if (time >= swingTime) return
       time = Math.min(swingTime, time + seconds)
       swing(T.MathUtils.smoothstep(time / swingTime, 0, 1))
     },
-    finish() { time = swingTime },
+    finish() {
+      time = swingTime
+      if (wait > 0) sideBars(false)
+      wait = 0
+    },
   }
 }
 export type Gates = ReturnType<typeof createGates>
