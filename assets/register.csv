@@ -17,7 +17,15 @@ hand.glb 手與手電筒,模型,第一人稱與鏡中的手電筒,是,專案自�
 portrait.jpg 啟事上的孩子照片,貼圖,尋人啟事,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/portrait.py 以 Blender 5.3.1 與固定種子產生，再做成黑白影印網點。人物為虛構，不參照任何真人，未用照片或 AI 生圖
 paper.ts 啟事與門票,貼圖,尋人啟事、門票、物品冊,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有，無需署名,可,執行時用 Canvas 繪製。孩子照片另列 portrait.jpg，載入失敗時改畫簡圖
 entrance.ts、route.ts、greybox.ts、coaster.ts、signwork.ts 招牌與車頭,貼圖,招牌、路標、車頭字樣,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有,禁止發布,圖樣為自製，園名統一為「卡哆里樂園／KADORI」，歡迎牆已改為自訂版面。園名仍參照真實樂園，名稱與商標未查。由製作人確認（R01）
-sound.ts、ambience.ts 全部音效,音效,環境聲、腳步、設施、門、鳥鳴與工程車,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有，無需署名,可,執行時由 Web Audio 合成，無錄音檔與語音。屬臨時音效，替換時逐件新增
+sound.ts、ambience.ts 合成音,音效,遠方車聲、旗繩、鏡布滑落、低頻引擎，以及錄音未載入時的替代,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有，無需署名,可,執行時由 Web Audio 合成，無語音
+frogs.mp3,音效,蛙鳴,是,Joseph Sardin，BigSoundBank 0997,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
+insects.mp3,音效,蟲鳴（放慢播放）,是,Joseph Sardin，BigSoundBank 1470,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
+leaves.mp3,音效,樹葉,是,Joseph Sardin，BigSoundBank 0904,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
+wind.mp3,音效,風聲,是,Joseph Sardin，BigSoundBank 1051,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
+birds.mp3,音效,天亮的鳥鳴,是,Joseph Sardin，BigSoundBank 3575,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
+swing.mp3,音效,設施轉動的吱嘎聲,是,Joseph Sardin，BigSoundBank 1094,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
+truck.mp3,音效,結尾的拆除機具,是,Joseph Sardin，BigSoundBank 2149,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
+effects.mp3,音效,腳步、紙張、抽屜、鐵門、停止與敲擊聲,是,Joseph Sardin，BigSoundBank 1318、0854、0785、0792、2355、2357、1094；rubberduck，OpenGameArt「100 CC0 metal and wood SFX」,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
 系統字型（Songti TC、Noto Serif TC、PMingLiU 與 serif、sans-serif、monospace）,字體,介面、招牌、啟事與門票,否，只引用名稱,玩家裝置內建,不適用,否,不散布字型檔,可,各裝置字形不同。若改為內嵌字型、輸出成圖片或製作商店圖，須另查該字型授權
 concept-art/archive/bench-storyboard-v1.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-18（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），提示詞與參考圖未記錄
 concept-art/archive/coaster-v1.png,概念圖,開發參考,否,未記錄,2026-12-16（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，參考照片見 sources.csv，照片權利未確認

@@ -52,6 +52,22 @@ export function slab(x: number, z: number, width: number, depth: number) {
   }
   return area(place, edge, index)
 }
+// How far inside the paving a spot is, or below 0 in the grass.
+export function pavedAt(areas: Area[], x: number, z: number) {
+  let most = -verge
+  for (const { shape } of areas) {
+    const at = shape.getAttribute('position'), edge = shape.getAttribute('edge'), index = shape.index!
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [index.getX(i), index.getX(i + 1), index.getX(i + 2)]
+      const bx = at.getX(b) - at.getX(a), bz = at.getZ(b) - at.getZ(a), cx = at.getX(c) - at.getX(a), cz = at.getZ(c) - at.getZ(a)
+      const px = x - at.getX(a), pz = z - at.getZ(a), all = bx * cz - cx * bz
+      const v = (px * cz - cx * pz) / all, w = (bx * pz - px * bz) / all
+      if (v < 0 || w < 0 || v + w > 1) continue
+      most = Math.max(most, edge.getX(a) * (1 - v - w) + edge.getX(b) * v + edge.getX(c) * w)
+    }
+  }
+  return most
+}
 function area(place: number[], edge: number[], index: number[]) {
   const shape = new T.BufferGeometry()
   shape.setAttribute('position', new T.Float32BufferAttribute(place, 3))

@@ -30,7 +30,9 @@ import { bindTouch } from './touch'
 import { Ending, streetFov, streetTime } from './ending'
 import { createEntrance } from './entrance'
 import { gateAfter, Player, sideAfter } from './player'
-import { ParkSound } from './sound'
+import { ParkSound, type Floor } from './sound'
+import { Tapes } from './tapes'
+import { pavedAt } from './ground'
 import * as THREE from 'three'
 import { version } from '../package.json'
 import { createPark } from './park'
@@ -260,13 +262,16 @@ function start() {
     last.set(x, z)
     // Anything faster is a jump or the test speed.
     const beat = steps.step(walked < 4 * seconds ? walked : 0, seconds, player.running)
-    sound?.surround(openAt(x, z, camera.position.y))
+    const open = openAt(x, z, camera.position.y)
+    sound?.surround(open)
     if (worldOf(player.progress).sideOpen) return
+    // Concrete inside and on the platform. Weeds have crept over every edge.
+    const floorAt = (): Floor => onClimb(x, z) ? 'metal' : open.life < 1 || camera.position.y > 1.5 || pavedAt(entrance.areas, x, z) > 0 ? 'stone' : 'grass'
     const found = searched(player.progress)
     const followed = found > 0 && carousel.table.state !== 'alone' && !(found === 1 && climb.lingering)
     if (followed && straggler.step(beat, steps.still, carousel.lag))
-      sound?.another(onClimb(x, z), Math.max(1, carousel.distance - 0.7))
-    if (beat) sound?.step(onClimb(x, z), followed ? { delay: beat * carousel.lag, back: carousel.distance } : undefined)
+      sound?.another(floorAt(), Math.max(1, carousel.distance - 0.7))
+    if (beat) sound?.step(floorAt(), followed ? { delay: beat * carousel.lag, back: carousel.distance } : undefined)
   }
   // Heard from a little way off, before the cabin itself is noticed.
   const earshot = 16
@@ -494,6 +499,7 @@ function start() {
     if (event.pointerType === 'touch' && !event.isPrimary) pause()
   }
   pauseButton.onclick = () => pause()
+  const tapes = new Tapes()
   let sound: ParkSound | undefined
   let timer = 0
   const lockError = '無法取得滑鼠控制，請點「繼續」再試一次。'
@@ -662,7 +668,7 @@ function start() {
     }, 100)
     timer = session
     try {
-      sound ??= new ParkSound(() => pause('音訊已中斷，請點「繼續」恢復。'))
+      sound ??= new ParkSound(tapes, () => pause('音訊已中斷，請點「繼續」恢復。'))
       sound.volume(volume.valueAsNumber)
       if (entering) {
         sound.thin(player.progress.pieces.length, 0)
@@ -757,6 +763,7 @@ function start() {
     draw()
     showScenery()
     status.textContent = (testing ? '測試模式 / ' : '') + 'v' + version
+    void tapes.load(version)
   })
   window.addEventListener('resize', () => {
     if (touch && innerHeight > innerWidth) pause()

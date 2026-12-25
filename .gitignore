@@ -34,3 +34,6 @@ pnpm-debug.log*
 
 # Python
 __pycache__/
+
+# 音效原始檔，來源見 docs/sound-sources.md
+assets/audio/source/

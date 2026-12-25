@@ -22,13 +22,13 @@ const [{ output }] = await build({
     resolveId: id => id.endsWith(entry) ? '\0' + entry : undefined,
     load: id => id === '\0' + entry ? `
       export { PerspectiveCamera } from 'three'
-      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'octopus', 'climb', 'coaster', 'dummy', 'drawer']
+      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'octopus', 'climb', 'coaster', 'dummy', 'drawer', 'ground']
         .map(name => `export * from ${src(name)}`).join('\n')}` : undefined,
   }],
 })
 const {
   PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter, sideAfter,
-  Carousel, Cups, Octopus, Climb, Dummy, Drawer, climbEnd, climbZ, rides, newProgress, worldOf,
+  Carousel, Cups, Octopus, Climb, Dummy, Drawer, pavedAt, climbEnd, climbZ, rides, newProgress, worldOf,
 } = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'))
 
 const orders = (left, done = []) => left.length ? left.flatMap(one => orders(left.filter(x => x !== one), [...done, one])) : [done]
@@ -298,4 +298,13 @@ test('卡關提示：指出最近一座還沒找過的設施，找完後說明�
   assert.equal(player.nudge, '還沒找過咖啡杯。')
   player.progress.pieces.push('carousel', 'cups', 'climb', 'house')
   assert.match(player.nudge, /員工通道/)
+})
+
+test('腳步：主要設施前是水泥地，草地上不是', () => {
+  const { areas } = createEntrance()
+  for (const name of ['售票亭', '旋轉木馬', '咖啡杯', '八爪章魚', '出口']) {
+    const { x, z } = checkpoints.find(point => point.name === name)
+    assert.ok(pavedAt(areas, x, z) > 0, name)
+  }
+  assert.ok(pavedAt(areas, -2, -30) < 0)
 })
