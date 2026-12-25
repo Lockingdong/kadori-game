@@ -5,7 +5,8 @@ const restAfter = 0.08
 
 export class Steps {
   private since = 0
-  private still = Infinity
+  // Seconds since the last movement.
+  still = Infinity
   private beat = 0.4
 
   reset() {
@@ -33,5 +34,30 @@ export class Steps {
     this.since -= stride
     this.beat = Math.max(0.25, Math.min(0.7, stride * seconds / distance))
     return this.beat
+  }
+}
+
+// Once, after the fifth ride, whoever follows takes a step more than the player.
+// It waits until the player has really stopped, so it can never be lost among
+// other steps, and it needs some walking first.
+const enough = 3
+export class Straggler {
+  private armed = false
+  private walked = 0
+  private beat = 0.4
+
+  arm() { Object.assign(this, { armed: true, walked: 0 }) }
+  disarm() { this.armed = false }
+
+  // `beat` as returned by Steps, `lag` in steps. True on the one extra step.
+  step(beat: number, still: number, lag: number) {
+    if (!this.armed) return false
+    if (beat) {
+      this.beat = beat
+      this.walked++
+    }
+    if (this.walked < enough || still < restAfter + this.beat * (lag + 1.25)) return false
+    this.armed = false
+    return true
   }
 }

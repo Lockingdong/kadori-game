@@ -1,7 +1,7 @@
 import { distances, lags, type Carousel } from './carousel'
 import { darkness } from './daylight'
 import { climbEnd, climbZ } from './coaster'
-import { newProgress, rideNames, rides, type Progress } from './progress'
+import { newProgress, rideNames, rides, searched as countSearched, type Progress } from './progress'
 import { checkpoints } from './route'
 
 // Test-only travel for ?test. Remove this file and its uses before release.
@@ -73,9 +73,9 @@ export function bindTesting(actions: {
     if (!now.pieces.includes(ride)) pieces.push(ride)
     leave(() => actions.load({ ticket: now.ticket, pieces, posted: false }))
   })))
-  // K02. What K07 will do as pieces are found.
+  // A preview only. The next piece or jump puts back what progress says.
   let searched = 0
-  const darkKeys = section('園區暗度（找到幾片）', darkness.map((_, i) =>
+  const darkKeys = section('園區暗度與環境聲（找到幾片）', darkness.map((_, i) =>
     button(`${i} 片`, () => {
       searched = i
       actions.darken(i)
@@ -116,6 +116,7 @@ export function bindTesting(actions: {
     // Nothing is left to walk through once an ending has played.
     show(progress: Progress, ended: boolean) {
       now = progress
+      searched = countSearched(progress)
       for (const spot of spots) spot.disabled = ended
       mark()
       dialog.showModal()

@@ -1,7 +1,9 @@
+import { drawLoop, heardAfter, layers, loopSeconds, windAfter, type Layer } from './ambience'
 import { swingTime } from './gates'
 import type { Heard } from './ride'
 
 const windLevel = 0.22
+const lifeLevel: Record<Layer, number> = { frogs: 0.075, insects: 0.022, road: 0.22, cord: 0.028, leaves: 0.05 }
 
 // The audio clock stops on suspension, keeping captions aligned across pauses.
 export class ParkSound {
@@ -137,7 +139,15 @@ export class ParkSound {
   step(metal: boolean, follower?: { delay: number; back: number }) {
     const now = this.context.currentTime + 0.01
     this.foot(this.output, now, metal, 0.3)
-    if (!follower) return
+    if (follower) this.follow(metal, now + follower.delay, follower.back)
+  }
+
+  // The one step nobody took, a little nearer than the last.
+  another(metal: boolean, back: number) {
+    this.follow(metal, this.context.currentTime + 0.01, back)
+  }
+
+  private follow(metal: boolean, t: number, back: number) {
     if (!this.behind) {
       const dull = this.context.createBiquadFilter()
       dull.type = 'lowpass'
@@ -147,11 +157,10 @@ export class ParkSound {
       this.behind = { panner, dull }
     }
     const { panner, dull } = this.behind
-    const t = now + follower.delay
     panner.positionX.setValueAtTime((Math.random() - 0.5) * 0.7, t)
     panner.positionY.setValueAtTime(-1.1, t)
-    panner.positionZ.setValueAtTime(follower.back, t)
-    this.foot(dull, t, metal, 0.42 / follower.back ** 0.6)
+    panner.positionZ.setValueAtTime(back, t)
+    this.foot(dull, t, metal, 0.42 / back ** 0.6)
   }
 
   // An old bearing, louder and quicker the faster it turns. Speed is about 0.5
@@ -257,20 +266,84 @@ export class ParkSound {
     const samples = buffer.getChannelData(0)
     for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1
     this.hiss = buffer
-    const wind = ctx.createBufferSource()
-    wind.buffer = buffer
-    wind.loop = true
-    const filter = ctx.createBiquadFilter()
-    filter.type = 'lowpass'
-    filter.frequency.value = 420
-    const level = ctx.createGain()
-    level.gain.value = windLevel
-    wind.connect(filter).connect(level).connect(this.output)
-    wind.start()
+    const noise = (type: BiquadFilterType, hz: number, to: AudioNode) => {
+      const source = ctx.createBufferSource(), filter = ctx.createBiquadFilter()
+      source.buffer = buffer
+      source.loop = true
+      filter.type = type
+      filter.frequency.value = hz
+      source.connect(filter).connect(to)
+      source.start(0, Math.random() * 5)
+    }
+    const life = ctx.createGain(), air = ctx.createGain(), wind = ctx.createGain()
+    life.connect(this.output)
+    wind.connect(air).connect(this.output)
+    noise('lowpass', 420, wind)
+    const gains = {} as Record<Layer, GainNode>
+    for (const { name } of layers) {
+      const gain = gains[name] = ctx.createGain()
+      gain.connect(life)
+      if (name === 'road') noise('lowpass', 110, gain)
+      else if (name === 'leaves') {
+        // Comes and goes in slow gusts.
+        const gust = ctx.createGain(), slow = ctx.createOscillator(), depth = ctx.createGain()
+        gust.gain.value = 0.6
+        depth.gain.value = 0.4
+        slow.frequency.value = 0.13
+        slow.connect(depth).connect(gust.gain)
+        slow.start()
+        gust.connect(gain)
+        noise('bandpass', 3400, gust)
+      } else {
+        const loop = ctx.createBuffer(1, ctx.sampleRate * loopSeconds, ctx.sampleRate)
+        drawLoop(name, loop.getChannelData(0), ctx.sampleRate)
+        const source = ctx.createBufferSource()
+        source.buffer = loop
+        source.loop = true
+        source.connect(gain)
+        source.start()
+      }
+    }
+    this.night = { life, air, wind, gains }
+    this.thin(this.found, 0)
+    this.surround(this.open)
+  }
+
+  private night?: { life: GainNode; air: GainNode; wind: GainNode; gains: Record<Layer, GainNode> }
+  private found = 0
+  private open = { life: 1, wind: 1 }
+  private lost = { text: '', from: 0 }
+
+  // One layer fewer for every piece. Nothing is cut off short.
+  thin(found: number, seconds: number) {
+    const fewer = found > this.found
+    this.found = found
+    if (!this.night) return
+    const now = this.context.currentTime, left = heardAfter(found)
+    this.lost = { text: seconds && fewer ? layers[found - 1].gone : '', from: now + seconds * 0.5 }
+    const fade = ({ gain }: GainNode, to: number) => {
+      const from = gain.value
+      gain.cancelScheduledValues(now)
+      gain.setValueAtTime(from, now)
+      gain.linearRampToValueAtTime(to, now + Math.max(0.05, seconds))
+    }
+    for (const { name } of layers) fade(this.night.gains[name], left.includes(name) ? lifeLevel[name] : 0)
+    fade(this.night.wind, windLevel * windAfter(found))
+  }
+
+  // How much of the night reaches the listener.
+  surround(open: { life: number; wind: number }) {
+    this.open = open
+    if (!this.night) return
+    const now = this.context.currentTime
+    this.night.life.gain.setTargetAtTime(open.life, now, 0.4)
+    this.night.air.gain.setTargetAtTime(open.wind, now, 0.4)
   }
 
   caption() {
     if (this.startTime === undefined) return ''
-    return this.context.currentTime - this.startTime < 4 ? '［風聲掠過摩天輪］' : ''
+    const now = this.context.currentTime, { text, from } = this.lost
+    if (text && now >= from && now < from + 4) return text
+    return now - this.startTime < 4 ? '［風聲掠過摩天輪］' : ''
   }
 }

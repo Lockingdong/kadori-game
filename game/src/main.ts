@@ -1,3 +1,4 @@
+import { openAt } from './ambience'
 import { createGates, swingTime } from './gates'
 import { bindBook } from './book'
 import { bindFps } from './fps'
@@ -17,7 +18,7 @@ import { Opening } from './opening'
 import { createPieces } from './pieces'
 import { newProgress, resumePoint, searched, worldOf } from './progress'
 import { Save } from './save'
-import { Steps } from './steps'
+import { Steps, Straggler } from './steps'
 import { bindSettings } from './settings'
 import { bindTesting, testing, testSpeed } from './testing'
 import { bindTouch } from './touch'
@@ -89,6 +90,7 @@ function start() {
   const rides = [carousel, cups, octopus, climb, dummy]
   const player = new Player(camera, entrance.walls, entrance.tickets, entrance.notice, pieces, rides, gates)
   const steps = new Steps()
+  const straggler = new Straggler()
   const inspect = new Inspect()
   const opening = new Opening()
   const effects = new Cues()
@@ -116,7 +118,11 @@ function start() {
   player.found = piece => {
     sound?.paper()
     inspect.join(piece, player.progress.pieces, () => {
-      if (piece !== 'office') return
+      if (piece !== 'office') {
+        thin(thinning)
+        if (searched(player.progress) === 5) straggler.arm()
+        return
+      }
       effects.start([{ at: 1.2, text: '［側門打開的聲音］', run: () => sound?.sideGate() }], 4)
       sky.go('dawn', dawnTime)
     })
@@ -127,6 +133,14 @@ function start() {
     sky.go('morning', dawnTime)
   }
   player.left = () => sky.go('sunrise', 5)
+
+  // Darker and quieter with every piece, wherever it was found.
+  const thinning = 7
+  function thin(seconds: number) {
+    const found = searched(player.progress)
+    sky.darken(found, seconds)
+    sound?.thin(found, seconds)
+  }
 
   let note = { text: '', left: 0 }
   function say(text: string, seconds: number) {
@@ -143,10 +157,13 @@ function start() {
     last.set(x, z)
     // Anything faster is a jump or the test speed.
     const beat = steps.step(walked < 4 * seconds ? walked : 0, seconds, player.running)
-    if (!beat || worldOf(player.progress).sideOpen) return
+    sound?.surround(openAt(x, z, camera.position.y))
+    if (worldOf(player.progress).sideOpen) return
     const found = searched(player.progress)
     const followed = found > 0 && carousel.table.state !== 'alone' && !(found === 1 && climb.lingering)
-    sound?.step(onClimb(x, z), followed ? { delay: beat * carousel.lag, back: carousel.distance } : undefined)
+    if (followed && straggler.step(beat, steps.still, carousel.lag))
+      sound?.another(onClimb(x, z), Math.max(1, carousel.distance - 0.7))
+    if (beat) sound?.step(onClimb(x, z), followed ? { delay: beat * carousel.lag, back: carousel.distance } : undefined)
   }
   // Heard from a little way off, before the cabin itself is noticed.
   const earshot = 16
@@ -428,6 +445,8 @@ function start() {
     effects.stop()
     opening.stop()
     inspect.close()
+    straggler.disarm()
+    thin(0)
     note.left = 0
     // The deck never stays half way through turning by itself.
     if (carousel.table.state === 'alone') carousel.load(true)
@@ -448,10 +467,14 @@ function start() {
       settle()
       player.place(place)
     },
-    darken: searched => sky.darken(searched, 1.5),
+    darken(searched) {
+      sky.darken(searched, 1.5)
+      sound?.thin(searched, 1.5)
+    },
     load(progress) {
       settle()
       player.load(progress)
+      thin(0)
       sky.set(worldOf(progress).look)
       store()
     },
@@ -476,11 +499,11 @@ function start() {
     if (entering) {
       entrance.group.visible = true
       enterPark()
-      sky.darken(0)
       camera.far = 320
       camera.fov = viewFov
       camera.updateProjectionMatrix()
       player.load(next.progress)
+      thin(0)
       sky.set(worldOf(next.progress).look)
       // Continuing an intact save has nothing to write yet.
       last.set(camera.position.x, camera.position.z)
@@ -510,6 +533,7 @@ function start() {
     try {
       sound ??= new ParkSound(() => pause('音訊已中斷，請點「繼續」恢復。'))
       sound.volume(volume.valueAsNumber)
+      if (entering) sound.thin(searched(player.progress), 0)
       void sound.play().then(() => {
         if (state === 'playing' && timer === session) updateCaption()
       }).catch(silent)
@@ -589,7 +613,7 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
-  status.textContent = (testing ? '測試模式 / ' : '') + 'K06 / v' + version + ' · WebGL 2'
+  status.textContent = (testing ? '測試模式 / ' : '') + 'K07 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>
