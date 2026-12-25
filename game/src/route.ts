@@ -267,7 +267,6 @@ function office({ box, solid, label, walls }: Greybox) {
   box(20, 3, 23.5, 0.2, 1, 2, stone)
   box(24.5, 3.55, 21, 9.6, 0.2, 8.6, iron)
   solid(22.7, 18.4, 2.4, 1.1, 0.8, gold)
-  box(27.75, 1.5, 24.83, 1.4, 1.8, 0.05, 0x8a6540)
   // The frame of the mirror. Keeps faces off the glass and feet off the sheet.
   walls.push({ x: glass.x, z: 24.6, width: glass.width + 0.2, depth: 0.6 })
   for (const dx of [-1, 1]) box(glass.x + dx * (glass.width / 2 + 0.04), glass.y, glass.z, 0.09, glass.height + 0.17, 0.1, gold)
@@ -287,7 +286,7 @@ function office({ box, solid, label, walls }: Greybox) {
 }
 
 function paths({ path, sign, solid, walls, foliage }: Greybox) {
-  // Left fork by the photo booth. Continue uphill for the platform,
+  // Left fork past the entrance. Continue uphill for the platform,
   // or turn into the clearing and follow its nearer branch to the exit.
   path(4.6, [-15, 12], [-15, 4], [-11, -9], [-8, -20], [-7, -38], [-7, -56], [-6, -65], [-4, -65])
   path(4.8, [-9, -18], [3, -18], [13, -15], [17, -7], [25, -4], [39, -5], [58, -5], [75, -8], [98, -14])

@@ -175,11 +175,6 @@ function ticketPlaza(layout: Greybox) {
   box(-1.25, 1.46, 29, 0.09, 0.09, 18, iron)
   box(-16.5, -0.042, 30, 30, 0.08, 8, 0x555458)
   for (let x = -30; x < -2; x += 4) box(x, 0.002, 30, 2.4, 0.008, 0.11, ivory)
-
-  solid(-11.3, 5.6, 3.4, 3.2, 2.65, teal)
-  box(-13.02, 1.34, 5.6, 0.06, 2.4, 2.7, iron)
-  for (const z of [4.7, 6.5]) box(-13.08, 1.34, z, 0.1, 2.2, 0.85, red)
-  label('即拍即取', -13.12, 2.7, 5.6, -Math.PI / 2)
   return notice
 }
 
