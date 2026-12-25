@@ -25,7 +25,7 @@ export function bindTesting(actions: {
   pause: () => void
   go: (place: Place) => void
   load: (progress: Progress) => void
-  darken: (searched: number) => void
+  darken: (searched: number, sight: number) => void
   models: Models
 }, carousel: Carousel) {
   const style = document.createElement('style')
@@ -62,6 +62,7 @@ export function bindTesting(actions: {
   }
   function leave(act?: () => void) {
     dialog.close()
+    if (act) sight = darkness[countSearched(now)].sight
     act?.()
     actions.close()
   }
@@ -77,10 +78,20 @@ export function bindTesting(actions: {
   })))
   // A preview only. The next piece or jump puts back what progress says.
   let searched = 0
+  let sight = darkness[0].sight
   const darkKeys = section('園區暗度與環境聲（找到幾片）', darkness.map((_, i) =>
     button(`${i} 片`, () => {
       searched = i
-      actions.darken(i)
+      sight = darkness[i].sight
+      actions.darken(i, sight)
+      mark()
+    })))
+  // Until the fog has been tried on real screens.
+  const sights = [35, 25, 18, 12, 8]
+  const sightKeys = section('霧多遠看不見地面（換暗度或跳進度會還原）', sights.map(metres =>
+    button(`${metres} 公尺`, () => {
+      sight = metres
+      actions.darken(searched, sight)
       mark()
     })))
   // Until the feel of it is settled.
@@ -95,6 +106,7 @@ export function bindTesting(actions: {
     const set = (key: HTMLButtonElement, on: boolean) => on ? key.setAttribute('aria-current', 'true') : key.removeAttribute('aria-current')
     pieceKeys.forEach((key, i) => set(key, now.pieces.includes(rides[i])))
     darkKeys.forEach((key, i) => set(key, i === searched))
+    sightKeys.forEach((key, i) => set(key, sights[i] === sight))
     lagKeys.forEach((key, i) => set(key, lags[i] === carousel.lag))
     modelKeys.forEach((key, i) => set(key, actions.models.shown === !!i))
     backKeys.forEach((key, i) => set(key, distances[i] === carousel.distance))
@@ -128,6 +140,7 @@ export function bindTesting(actions: {
     // Nothing is left to walk through once an ending has played.
     show(progress: Progress, ended: boolean) {
       now = progress
+      if (searched !== countSearched(progress)) sight = darkness[countSearched(progress)].sight
       searched = countSearched(progress)
       for (const spot of spots) spot.disabled = ended
       mark()

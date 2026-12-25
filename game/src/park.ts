@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { SkyUniforms } from './daylight'
 import { buildCoaster, climbEnd, climbZ, nearTrack } from './coaster'
 import { gold, ivory, red, teal, type Greybox } from './greybox'
-import { litByLamp } from './lantern'
+import { litByLamp, mistParts } from './lantern'
 
 // Height of the hillside behind the fence. The wheel stands on the western
 // shoulder. The raceway lies on a low, even slope, so the top of the climb
@@ -38,7 +38,8 @@ function createSky(uniforms: SkyUniforms) {
     fragmentShader: `
       varying vec3 direction;
       uniform vec3 zenith, middle, horizon, glow;
-      uniform float moon, sun, dusk;
+      uniform float moon, sun, air;
+      ${mistParts}
       void main() {
         vec3 ray = normalize(direction);
         vec3 sky = mix(horizon, middle, smoothstep(0.0, 0.27, ray.y));
@@ -58,7 +59,8 @@ function createSky(uniforms: SkyUniforms) {
         sky += moon * vec3(0.13, 0.17, 0.24) * (0.6 * exp(-14.0 * fromMoon) + exp(-190.0 * fromMoon));
         sky = mix(sky, vec3(0.76, 0.82, 0.88), moon * (1.0 - smoothstep(0.0002, 0.0004, fromMoon)));
         sky = mix(0.2 * horizon, sky, smoothstep(-0.22, 0.0, ray.y));
-        gl_FragColor = vec4(sky * dusk, 1.0);
+        vec3 end = cameraPosition + ray * 400.0;
+        gl_FragColor = vec4(mix(sky * air, mistColor, mistOver(cameraPosition, end)) + beamOver(cameraPosition, end), 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

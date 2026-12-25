@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { lookIn } from './crowd'
 import { lantern, litByLamp } from './lantern'
 
 // The way behind the curtain stands open. There is no glass in here.
@@ -14,7 +15,8 @@ export class House {
   }
 
   // `light` once it is dawn outside. Returns whether the view changed.
-  step(seconds: number, light: boolean) {
+  step(seconds: number, light: boolean, at: T.Vector3) {
+    lookIn(at)
     const before = lantern.gloom.value
     lantern.gloom.value += T.MathUtils.clamp((light ? 0.8 : 0.3) - before, -0.5 * seconds, 0.5 * seconds)
     return before !== lantern.gloom.value

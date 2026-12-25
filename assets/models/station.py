@@ -142,11 +142,9 @@ def shelter(iron):
     valance(west, north, west, south, (-1, 0))
     for x in (22.6, 27.3, 31.9):
         lamp(iron, x, roof - 0.05, -65, 0.75, TEAL, IVORY, IRON)
-    # What the signs hang from.
-    for x, z in ((21.8, -66.3), (21.8, -63.7), (28.0, -62.2), (29.0, -62.2)):
-        iron.rod((x, roof, z), (x, DECK + 2.8, z), 0.016, IRON, 6)
-    for z in (-65.8, -64.2):
-        iron.rod((33.86, DECK + 1.5, z), (33.86, DECK + 0.9, z), 0.022, IRON, 6)
+    # What the sign hangs from.
+    for z in (-66.3, -63.7):
+        iron.rod((21.8, roof, z), (21.8, DECK + 2.8, z), 0.016, IRON, 6)
 
 
 def edges(iron):

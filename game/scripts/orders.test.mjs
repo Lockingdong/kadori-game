@@ -22,13 +22,13 @@ const [{ output }] = await build({
     resolveId: id => id.endsWith(entry) ? '\0' + entry : undefined,
     load: id => id === '\0' + entry ? `
       export { PerspectiveCamera } from 'three'
-      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'octopus', 'climb', 'coaster', 'dummy', 'drawer', 'ground']
+      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'octopus', 'climb', 'coaster', 'dummy', 'drawer', 'ground', 'reeds', 'crowd']
         .map(name => `export * from ${src(name)}`).join('\n')}` : undefined,
   }],
 })
 const {
   PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter, sideAfter,
-  Carousel, Cups, Octopus, Climb, Dummy, Drawer, pavedAt, climbEnd, climbZ, rides, newProgress, worldOf,
+  Carousel, Cups, Octopus, Climb, Dummy, Drawer, pavedAt, trails, deepAt, crowd, climbEnd, climbZ, rides, newProgress, worldOf,
 } = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'))
 
 const orders = (left, done = []) => left.length ? left.flatMap(one => orders(left.filter(x => x !== one), [...done, one])) : [done]
@@ -290,14 +290,139 @@ test('方向鍵與 WASD 走得一樣，同時按不會更快', () => {
   }
 })
 
-test('卡關提示：指出最近一座還沒找過的設施，找完後說明去處', () => {
-  const { player } = park()
-  player.place({ x: 77, z: 2, yaw: 0, pitch: 0 })
-  assert.equal(player.nudge, '還沒找過八爪章魚。')
-  player.progress.pieces.push('octopus')
-  assert.equal(player.nudge, '還沒找過咖啡杯。')
-  player.progress.pieces.push('carousel', 'cups', 'climb', 'house')
-  assert.match(player.nudge, /員工通道/)
+test('踩出來的小路：每條都能順著走完，沒有東西擋住，路上也沒有草', () => {
+  const { player, camera } = park()
+  // With the side door of the office open.
+  player.load({ ticket: true, pieces: [...rides, 'office'], posted: false })
+  for (const points of trails) for (const way of [points, [...points].reverse()]) {
+    const [first, ...rest] = way
+    player.place({ x: first[0], z: first[1], yaw: 0, pitch: 0 })
+    for (const [x, z] of rest) {
+      for (let i = 0; i < 700 && Math.hypot(x - camera.position.x, z - camera.position.z) > 0.3; i++) {
+        player.place({ x: camera.position.x, z: camera.position.z, yaw: Math.atan2(camera.position.x - x, camera.position.z - z), pitch: 0 })
+        player.setStick(0, 0.5)
+        player.step(0.05)
+      }
+      assert.ok(Math.hypot(x - camera.position.x, z - camera.position.z) <= 0.3, `走不到 ${x}, ${z}`)
+      assert.ok(deepAt(x, z) < -0.5, `路上有草 ${x}, ${z}`)
+    }
+  }
+  for (const { name, x, z } of checkpoints) {
+    assert.ok(deepAt(x, z) < 0, name)
+  }
+})
+
+// The ways between all places, the way someone would go who never sets foot in
+// the grass. Shortest along what is open, a step at a time.
+// `open` keeps what does not change from one state of the park to the next.
+function wayFinder({ walls }, open) {
+  const step = 0.4, x0 = -36, z0 = -74, wide = 372, high = 284, body = 0.32
+  const clear = new Uint8Array(wide * high)
+  const place = at => [x0 + at % wide * step, z0 + Math.floor(at / wide) * step]
+  for (let at = 0; at < clear.length; at++) {
+    const [x, z] = place(at)
+    // Nothing is built under the climb, but its edges stop whoever is up there.
+    if (x > 34 && z < -63 && Math.abs(z - climbZ) > 0.6) continue
+    clear[at] = (open[at] ??= deepAt(x, z) < 0) && !walls.some(wall => wall.radius ? Math.hypot(x - wall.x, z - wall.z) < wall.radius + body
+      : Math.abs(x - wall.x) < wall.width / 2 + body && Math.abs(z - wall.z) < wall.depth / 2 + body)
+  }
+  const nearest = ({ x, z }) => {
+    let best = -1, least = 0.9
+    for (let at = 0; at < clear.length; at++) {
+      const [px, pz] = place(at), away = Math.hypot(px - x, pz - z)
+      if (clear[at] && away < least) [best, least] = [at, away]
+    }
+    assert.ok(best >= 0, `${x}, ${z} 旁邊沒有路`)
+    return best
+  }
+  return from => {
+    const start = nearest(from), before = new Int32Array(clear.length).fill(-1), far = new Float32Array(clear.length).fill(Infinity)
+    far[start] = 0
+    // Good enough without a heap: the ring being worked on is never large.
+    let ring = [start]
+    while (ring.length) {
+      const next = []
+      for (const at of ring) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const to = at + dz * wide + dx, long = far[at] + step * Math.hypot(dx, dz)
+        // No cutting across corners.
+        if (!clear[to] || !clear[at + dx] || !clear[at + dz * wide] || long >= far[to] - 1e-4) continue
+        far[to] = long
+        before[to] = at
+        next.push(to)
+      }
+      ring = next
+    }
+    return to => {
+      let at = nearest(to)
+      assert.ok(far[at] < Infinity, `只走小路到不了 ${to.x}, ${to.z}`)
+      const long = far[at], points = []
+      for (; at >= 0; at = before[at]) points.unshift(place(at))
+      return { long, points }
+    }
+  }
+}
+
+test('120 種順序：每一段都只走小路就到得了，玩家實際走完', () => {
+  const world = park(), { player, camera } = world
+  const booth = checkpoints.find(({ name }) => name === '售票亭')
+  const legs = new Map(), open = [], finders = new Map(), ways = new Map()
+  const walk = (name, progress, from, to) => {
+    player.load(structuredClone(progress))
+    // Doors that swing are fully open.
+    world.gates.open()
+    const doors = progress.pieces.length, start = `${doors} ${from.x} ${from.z}`
+    if (!finders.has(doors)) finders.set(doors, wayFinder(world, open))
+    if (!ways.has(start)) ways.set(start, finders.get(doors)(from))
+    const { long, points } = ways.get(start)(to)
+    player.place({ x: points[0][0], z: points[0][1], yaw: 0, pitch: 0 })
+    for (const [x, z] of points.slice(1)) {
+      let tries = 0
+      while (Math.hypot(x - camera.position.x, z - camera.position.z) > 0.2) {
+        assert.ok(tries++ < 80, `${name}：卡在 ${camera.position.x.toFixed(1)}, ${camera.position.z.toFixed(1)}`)
+        player.place({ x: camera.position.x, z: camera.position.z, yaw: Math.atan2(camera.position.x - x, camera.position.z - z), pitch: 0 })
+        player.setStick(0, 0.5)
+        player.step(0.05)
+      }
+    }
+    // Where the piece itself can be reached for.
+    assert.ok(Math.hypot(to.x - camera.position.x, to.z - camera.position.z) < 1.1, name)
+    legs.set(name, long)
+  }
+  const none = newProgress(), five = { ...none, pieces: [...rides] }, six = { ...none, pieces: [...rides, 'office'] }
+  for (const ride of rides) {
+    walk(`start ${ride}`, none, booth, spots[ride])
+    for (const other of rides) if (other !== ride) walk(`${ride} ${other}`, none, spots[ride], spots[other])
+    walk(`${ride} office`, five, spots[ride], spots.office)
+  }
+  walk('office board', six, spots.office, spots.board)
+  const longs = orders(rides).map(order => {
+    const stops = ['start', ...order, 'office', 'board']
+    return [stops.slice(1).reduce((sum, to, i) => sum + legs.get(`${stops[i]} ${to}`), 0), order]
+  }).sort(([a], [b]) => a - b)
+  assert.equal(longs.length, 120)
+  if (process.env.WAYS) {
+    for (const [name, long] of legs) console.log(name, Math.round(long))
+    console.log('最短', Math.round(longs[0][0]), longs[0][1].join(), '最長', Math.round(longs[119][0]), longs[119][1].join())
+  }
+})
+
+test('無臉人偶：互不重疊，走廊、失物招領與員工通道中間都走得過去', () => {
+  const all = crowd.flat()
+  for (const [i, a] of all.entries()) for (const b of all.slice(i + 1))
+    assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.7, `${a.x}, ${a.z} 與 ${b.x}, ${b.z}`)
+  const { player, camera } = park()
+  const way = [[52, 29], [52, 18.2], [60.3, 17.9], [66.1, 17.8], [66.1, 14], [40, 14], [30, 14]]
+  for (const points of [way, [...way].reverse()]) {
+    player.place({ x: points[0][0], z: points[0][1], yaw: 0, pitch: 0 })
+    for (const [x, z] of points.slice(1)) {
+      for (let i = 0; i < 900 && Math.hypot(x - camera.position.x, z - camera.position.z) > 0.3; i++) {
+        player.place({ x: camera.position.x, z: camera.position.z, yaw: Math.atan2(camera.position.x - x, camera.position.z - z), pitch: 0 })
+        player.setStick(0, 0.5)
+        player.step(0.05)
+      }
+      assert.ok(Math.hypot(x - camera.position.x, z - camera.position.z) <= 0.3, `走不到 ${x}, ${z}`)
+    }
+  }
 })
 
 test('腳步：主要設施前是水泥地，草地上不是', () => {

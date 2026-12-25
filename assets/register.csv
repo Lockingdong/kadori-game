@@ -10,13 +10,13 @@ octopus.glb 八爪章魚（轉台、頭、手臂與座艙，含彩繪與法線�
 ground.glb 地面（鋪面、草地與舊漆磨損貼圖）,貼圖,全園地面與素色物件的舊化,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/ground.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
 surfaces.glb 共用表面（水泥、灰泥、木板、鐵皮、地磚、樹葉的貼圖與法線）,貼圖,建築外牆、室內牆地與樹冠,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/surfaces.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
 station.glb 月台（車廂、軌道、欄杆與屋頂）,模型,雲霄飛車月台與斷軌坡頂,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/station.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
-house.glb 鬼屋（門面、鐵網、布簾與人偶）,模型,鬼屋與通道,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/house.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
+house.glb 鬼屋（怒臉、門面、鐵網、布簾、人偶與防塵布）,模型,鬼屋與通道,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/house.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
 office.glb 辦公室（桌、櫃、抽屜、鏡框與燈具）,模型,員工辦公室,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/office.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
-garden.glb 植栽、圍欄與路標柱,模型,全園植栽與圍欄,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/garden.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
+garden.glb 植栽與圍欄,模型,全園植栽與圍欄,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/garden.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
 hand.glb 手與手電筒,模型,第一人稱與鏡中的手電筒,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/hand.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
 portrait.jpg 啟事上的孩子照片,貼圖,尋人啟事,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/portrait.py 以 Blender 5.3.1 與固定種子產生，再做成黑白影印網點。人物為虛構，不參照任何真人，未用照片或 AI 生圖
 paper.ts 啟事與門票,貼圖,尋人啟事、門票、物品冊,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有，無需署名,可,執行時用 Canvas 繪製。孩子照片另列 portrait.jpg，載入失敗時改畫簡圖
-entrance.ts、route.ts、greybox.ts、coaster.ts、signwork.ts 招牌與車頭,貼圖,招牌、路標、車頭字樣,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有,禁止發布,圖樣為自製，園名統一為「卡哆里樂園／KADORI」，歡迎牆已改為自訂版面。園名仍參照真實樂園，名稱與商標未查。由製作人確認（R01）
+entrance.ts、route.ts、greybox.ts、coaster.ts、signwork.ts 招牌與車頭,貼圖,招牌、車頭字樣,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有,禁止發布,圖樣為自製，園名統一為「卡哆里樂園／KADORI」，歡迎牆已改為自訂版面。園名仍參照真實樂園，名稱與商標未查。由製作人確認（R01）
 sound.ts、ambience.ts 合成音,音效,遠方車聲、旗繩、鏡布滑落、低頻引擎，以及錄音未載入時的替代,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有，無需署名,可,執行時由 Web Audio 合成，無語音
 frogs.mp3,音效,蛙鳴,是,Joseph Sardin，BigSoundBank 0997,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
 insects.mp3,音效,蟲鳴（放慢播放）,是,Joseph Sardin，BigSoundBank 1470,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
@@ -26,7 +26,10 @@ birds.mp3,音效,天亮的鳥鳴,是,Joseph Sardin，BigSoundBank 3575,2026-12-2
 swing.mp3,音效,設施轉動的吱嘎聲,是,Joseph Sardin，BigSoundBank 1094,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
 truck.mp3,音效,結尾的拆除機具,是,Joseph Sardin，BigSoundBank 2149,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
 effects.mp3,音效,腳步、紙張、抽屜、鐵門、停止與敲擊聲,是,Joseph Sardin，BigSoundBank 1318、0854、0785、0792、2355、2357、1094；rubberduck，OpenGameArt「100 CC0 metal and wood SFX」,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
-系統字型（Songti TC、Noto Serif TC、PMingLiU 與 serif、sans-serif、monospace）,字體,介面、招牌、啟事與門票,否，只引用名稱,玩家裝置內建,不適用,否,不散布字型檔,可,各裝置字形不同。若改為內嵌字型、輸出成圖片或製作商店圖，須另查該字型授權
+print.woff2（Cactus Classical Serif）,字體,介面、啟事、門票與告示,是,The Cactus Classical Serif Project Authors，Google Fonts,2026-12-25,否,SIL OFL 1.1，須附版權與授權全文,可,由 assets/fonts/cut.py 裁成只含遊戲用字，改名為 Kadori Print。授權隨包附於 assets/fonts.txt，名單有連結。原始檔不入庫
+brush.woff2（LXGW WenKai TC Bold）,字體,手寫招牌,是,The LXGW WenKai Project Authors，Google Fonts,2026-12-25,否,SIL OFL 1.1，須附版權與授權全文,可,由 assets/fonts/cut.py 裁成只含招牌用字，改名為 Kadori Brush。授權隨包附於 assets/fonts.txt，名單有連結。原始檔不入庫
+芒草、嬰兒車、小椅子、雨傘、三輪車與書包（game/src/reeds.ts、leftovers.ts）,程式造型,全園的空地與遺留物,是,卡哆里製作組,2026-12-25,是,專案自有,可,執行時由程式產生，沒有外部素材
+系統字型（Songti TC、Noto Serif TC、PMingLiU 與 serif、sans-serif、monospace）,字體,內附字型載入失敗時的備用字,否，只引用名稱,玩家裝置內建,不適用,否,不散布字型檔,可,各裝置字形不同。若改為內嵌字型、輸出成圖片或製作商店圖，須另查該字型授權
 concept-art/archive/bench-storyboard-v1.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-18（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），提示詞與參考圖未記錄
 concept-art/archive/coaster-v1.png,概念圖,開發參考,否,未記錄,2026-12-16（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，參考照片見 sources.csv，照片權利未確認
 concept-art/coaster-uphill.png,概念圖,開發參考,否,AI 生成，工具未記錄,2026-12-16（首次提交）,是,未確認,禁止發布,sources.csv 記為 AI 生成，檔內無標記，參考照片見 sources.csv，照片權利未確認

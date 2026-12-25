@@ -1,9 +1,10 @@
+import { print as serif } from './fonts'
 import { boundsOf, glyphs, outlines, photo, sheet, type Glyph, type Part } from './sheet'
 
 // Draws the notice and the ticket. Every word is set in type, none is in a
 // picture, so docs/story-outline.md can be checked against the code.
 type Ctx = CanvasRenderingContext2D
-const ink = '#2b2620', serif = '"Songti TC","Noto Serif TC","PMingLiU",serif'
+const ink = '#2b2620'
 
 function blank(width: number, height: number) {
   const canvas = document.createElement('canvas')

@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { cabinet } from './drawer'
+import { standIns } from './crowd'
 import { armShape, loose } from './octopus'
 import { glass, litByLamp } from './lantern'
+import { print } from './fonts'
 import { weather } from './signwork'
 import { climbHeight, climbZ, deck, onClimb } from './coaster'
 import { blue, condemned, gold, green, iron, ivory, paving, red, stone, teal, type Greybox } from './greybox'
@@ -21,7 +23,7 @@ export const checkpoints = [
   { name: '八爪章魚', x: 77, z: 2, yaw: -Math.PI / 2, pitch: -0.1, reach: 4 },
   { name: '出口', x: -4, z: 14, yaw: Math.PI, pitch: -0.06, reach: 4.4 },
   { name: '月台', x: 28.5, z: -65, yaw: -1.05, pitch: 0, reach: 4 },
-  { name: '鬼屋', x: 52, z: 34, yaw: 0, pitch: 0.16, reach: 6.5 },
+  { name: '鬼屋', x: 52, z: 34, yaw: -0.45, pitch: 0.12, reach: 6.5 },
   { name: '失物招領', x: 60, z: 18.3, yaw: 0, pitch: 0, reach: 2.2 },
   { name: '辦公室', x: 25.5, z: 20.5, yaw: 1.8, pitch: 0, reach: 2.8 },
 ]
@@ -39,7 +41,7 @@ export function floorHeight(x: number, z: number) {
   return 0
 }
 
-function station({ box, solid, label, sign, walls, surface, mark }: Greybox) {
+function station({ box, solid, name, walls, surface, mark }: Greybox) {
   // Railings close every exposed edge but leave both approaches flush.
   surface('concrete', () => box(28, deck / 2, -67, 12, deck, 10, stone))
   const run = deckWest - rampStart
@@ -82,12 +84,8 @@ function station({ box, solid, label, sign, walls, surface, mark }: Greybox) {
       box(x, deck + 0.79, -67.72, 3.25, 0.13, 0.06, gold)
     }
     for (const z of [-66.3, -63.7]) box(21.8, deck + 3.3, z, 0.09, 1.75, 0.09, iron)
-    box(28.5, deck + 3.45, -62.2, 0.12, 1.5, 0.12, iron)
-    box(33.8, deck + 1.2, -65, 0.12, 0.6, 0.12, iron)
   })
-  label('雲霄飛車', 21.8, deck + 2.5, -65, east, 3.4)
-  label('月 台', 28.5, deck + 3.4, -62)
-  label('鬼屋 →', 33.8, deck + 1.8, -65, east)
+  name('雲霄飛車', 21.8, deck + 2.5, -65, east, 3.4)
   const steps = 32, length = foot - deckSouth
   for (let i = 0; i < steps; i++) {
     const z = deckSouth + (i + 0.5) * length / steps
@@ -105,12 +103,10 @@ function station({ box, solid, label, sign, walls, surface, mark }: Greybox) {
       }
     })
   }
-  label('鬼屋 ↑', 28.5, deck + 2.5, -62.2, south)
-  sign('← 鬼屋', 27, -38, south)
 }
 
 // Domed octopus on the east turntable. Eight curled arms each hold a car.
-function octopus({ group, box, cylinder, ball, label, mark }: Greybox, cx: number, cz: number) {
+function octopus({ group, box, cylinder, ball, name, mark }: Greybox, cx: number, cz: number) {
   mark('octopus', () => {
     cylinder(cx, 2, cz, 1.15, 3, red)
     cylinder(cx, 3.8, cz, 2.06, 0.9, blue)
@@ -138,11 +134,11 @@ function octopus({ group, box, cylinder, ball, label, mark }: Greybox, cx: numbe
     })
   }
   group.add(arms)
-  label('八爪章魚', cx - 1.3, 2.35, cz, east)
+  name('八爪章魚', cx - 1.3, 2.35, cz, east, 3)
 }
 
 function clearing(layout: Greybox) {
-  const { walls, cylinder, box, label, mark, paved } = layout
+  const { walls, cylinder, box, solid, name, mark, paved } = layout
   // A shared paved clearing, with round collision following the turntables.
   for (const [cx, cz, radius] of [[25, -18, 7.4], [52, -19, 6.9], [88, 2, 7.8]]) {
     walls.push({ x: cx, z: cz, radius })
@@ -191,11 +187,15 @@ function clearing(layout: Greybox) {
     for (let i = 0; i < 6; i++) cylinder(25, 4.55 + i * 0.4, -18, 6.55 - i, 0.42, i % 2 ? red : ivory)
     cylinder(25, 7, -18, 0.35, 0.8, gold)
   })
-  label('旋轉木馬', 25, 4.1, -11.2)
-  label('咖啡杯', 52, 2.45, -18)
+  name('旋轉木馬', 25, 4.1, -11.2, 0, 3)
+  // The cups are lower than the grass. A tall board shows where they are.
+  for (const x of [50.2, 53.8]) solid(x, -9.4, 0.12, 0.12, 4.1, iron)
+  box(52, 3.1, -9.4, 3.6, 0.07, 0.07, iron)
+  name('咖啡杯', 52, 3.6, -9.34, 0, 3)
+  name('咖啡杯', 52, 3.6, -9.46, south, 3)
 }
 
-function hauntedHouse({ box, solid, label, panel, cylinder, ball, walls, surface, mark }: Greybox) {
+function hauntedHouse({ box, solid, name, panel, cylinder, ball, walls, surface, mark }: Greybox) {
   // South-facing entrance. From the straight hall turn right to lost
   // property, pass the curtain, then head west behind the partition.
   const brick = 0x823e38, trim = 0x51434a
@@ -224,20 +224,19 @@ function hauntedHouse({ box, solid, label, panel, cylinder, ball, walls, surface
     box(54, 1.6, 12.14, 28, 3.3, 0.05, trim)
   })
   surface('tiles', () => box(54, -0.03, 19.5, 28, 0.1, 15, 0x8d7a70))
-  // A mask and low marquee mark the front even from the outer path.
+  // An angry head beside the door, sunk into the grass, and a low marquee.
+  walls.push({ x: 58.9, z: 27.8, width: 5.7, depth: 1.8 }, { x: 58.9, z: 28.7, radius: 0.75 })
   mark('house', () => {
-    box(50.5, 4.7, 27.3, 4.8, 3.4, 0.55, ivory)
+    ball(58.9, 2, 26.95, 2.95, 2.6, ivory).scale.z = 1.5
     for (const side of [-1, 1]) {
-      box(50.5 + side, 4.8, 27.64, 1.1, 0.38, 0.2, iron).rotation.z = side * 0.28
+      ball(58.9 + side * 1.22, 2.6, 28.15, 0.6, 0.42, red)
       solid(52 + side * 3.4, 29.2, 0.16, 0.16, 2.85, iron)
       box(52 + side * 1.8, 3.12, 28.1, 3.8, 0.24, 3, gold).rotation.z = -side * 0.18
     }
   })
-  label('鬼 屋', 52, 3, 29.65, 0, 3.2)
-  label('鬼屋 →', 55.55, 2.22, 28.9, west)
+  name('鬼屋', 52, 3.05, 29.7, 0, 3)
   surface('boards', () => solid(59, 19.45, 3.2, 1.1, 0.85, teal))
-  label('失物招領 →', 52, 1.72, 16.25)
-  label('失物招領', 58.6, 2.5, 19.92, south, 2.2)
+  name('失物招領', 58.6, 2.5, 19.92, south, 2.2)
   box(58.6, 1.5, 19.96, 1.9, 1.08, 0.06, 0x5d4636)
   panel(58.6, 1.5, 19.92, 1.8, 0.98, south, 400, (ctx, w, h) => {
     ctx.fillStyle = '#e9dcbb'
@@ -246,10 +245,10 @@ function hauntedHouse({ box, solid, label, panel, cylinder, ball, walls, surface
     ctx.fillRect(0, 0, w, 26)
     ctx.textAlign = 'center'
     ctx.fillStyle = '#2b2620'
-    ctx.font = 'bold 84px serif'
+    ctx.font = `bold 84px ${print}`
     ctx.fillText('遺失物', w / 2, 128)
     ctx.fillText('請洽員工辦公室', w / 2, 232, w * 0.92)
-    ctx.font = '40px serif'
+    ctx.font = `40px ${print}`
     ctx.fillText('走失兒童協尋資料由員工辦公室保管。', w / 2, 330, w * 0.92)
     weather(ctx, w, h, 71, 0.15)
   })
@@ -287,8 +286,6 @@ function hauntedHouse({ box, solid, label, panel, cylinder, ball, walls, surface
       for (const fold of [-0.34, 0, 0.34]) box(x + fold, 1.48, 16.15, 0.14, 2.85, 0.09, 0xb23a36)
     }
   })
-  label('員工通道', 65.6, 2.4, 12.22, 0, 1.4)
-  label('← 辦公室', 65.6, 1.9, 12.22, 0, 1.4)
   // The board that used to close this off, taken down this afternoon.
   walls.push({ x: 67.05, z: 12.4, width: 1.4, depth: 0.5 })
   box(67.05, 1.08, 12.4, 1.4, 2.15, 0.06, 0x7a5f45).rotation.x = -0.12
@@ -306,10 +303,9 @@ function hauntedHouse({ box, solid, label, panel, cylinder, ball, walls, surface
   })
   surface('tiles', () => box(31.75, -0.03, 14.5, 16.5, 0.1, 5, 0x8d7a70))
   surface('sheet', () => box(31.75, 3.3, 14.5, 16.5, 0.2, 5, iron))
-  label('← 辦公室', 23.7, 1.8, 14, west)
 }
 
-function office({ box, solid, label, walls, surface, mark }: Greybox) {
+function office({ box, solid, name, walls, surface, mark }: Greybox) {
   const wall = 0xa89f88
   surface('tiles', () => box(24.5, -0.03, 21, 9, 0.1, 8, 0x9a8b70))
   surface('plaster', () => {
@@ -349,8 +345,7 @@ function office({ box, solid, label, walls, surface, mark }: Greybox) {
     box(x, 0.17, z - depth / 2 - 0.01, 0.5, 0.27, 0.02, 0x6f7a74)
     for (const y of [0.49, 0.2]) box(x, y, z - depth / 2 - 0.035, 0.16, 0.025, 0.035, iron)
   })
-  label('員工辦公室', 25.5, 2.62, 16.85, south)
-  label('回入口', 20.2, 2.87, 23.5, west)
+  name('員工辦公室', 25.5, 2.62, 16.85, south)
 }
 
 // Low planted islands frame the paths and break direct cross-park views, while
@@ -369,30 +364,19 @@ export const fences = [
   [38, -51, 0, 22], [36, -62, 4, 0], [34, -73, 0, 2], [11, -74, 46, 0],
 ].map(([x, z, wide, deep]) => ({ x, z, wide, deep }))
 
-function paths({ path, sign, box, walls, foliage, mark, surface }: Greybox) {
+function paths({ path, box, walls, foliage, mark, surface }: Greybox) {
   // Left fork past the entrance. Continue uphill for the platform,
   // or turn into the clearing and follow its nearer branch to the exit.
   path(4.6, [-15, 12], [-15, 4], [-11, -9], [-8, -20], [-7, -38], [-7, -56], [-6, -65], [-4, -65])
   path(4.8, [-9, -18], [3, -18], [13, -15], [17, -7], [25, -4], [39, -5], [58, -5], [75, -8], [98, -14])
   path(4.8, [19, -7], [13, 1], [6, 9], [0, 13], [-4, 14], [-4, 18])
   path(4, [20, 23.5], [12, 23.5], [7, 21.5], [4, 17], [-3, 14])
-  sign('木馬 →', -5.5, -21.5)
-  sign('月台 ↑', -10.8, -21)
-  sign('月台 →', -8, -68)
-  sign('出口 ↑', 11.5, -0.5, south - 0.65)
-  sign('出口 →', 8, 17.5, south)
-  sign('月台 →', 3, -21, west)
   // Stairs come out behind the carousel, then pass between the rides.
   // Follow the east side of the haunted house to its front porch.
   path(4.6, [28.5, -42], [35, -35], [38.5, -24], [38.5, -12], [39, -5])
   path(4.8, [60, -5], [68, 2], [72, 13], [72.5, 26], [67, 33], [52, 33.5], [36, 33],
     [21, 34], [9, 33], [6, 28], [6.5, 21.5])
   path(4, [52, 34], [52, 27])
-  sign('鬼屋 ↑', 41.5, -25, south)
-  sign('← 鬼屋', 39, -1.5, south)
-  sign('鬼屋 →', 64, -6.6, east)
-  sign('鬼屋 ↑', 69.5, 16, south)
-  sign('鬼屋 →', 72.5, 30.5, south)
   // Optional east wander past the octopus, bounded by overgrown edges.
   path(4, [66, 32], [86, 28], [100, 18], [102, 2], [96, -13])
   path(4, [72, 13], [82, 16], [92, 15])
@@ -423,5 +407,6 @@ export function buildRoute(layout: Greybox) {
   clearing(layout)
   station(layout)
   hauntedHouse(layout)
+  standIns(layout)
   office(layout)
 }

@@ -5,17 +5,19 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>卡哆里</title>
   <style>
+    @font-face {font-family:'Kadori Print';src:url(/assets/print.woff2) format('woff2');font-display:swap}
     :root {
+      --print:'Kadori Print','Songti TC','Noto Serif TC','PMingLiU',serif;
       --left:max(12px, env(safe-area-inset-left));
       --right:max(12px, env(safe-area-inset-right));
       --top:max(8px, env(safe-area-inset-top));
       --bottom:max(8px, env(safe-area-inset-bottom));
     }
-    body {margin:0;background:#12232c;color:#fff1d6}
+    body {margin:0;background:#12232c;color:#fff1d6;font-family:var(--print)}
     body > canvas {position:fixed;inset:0;width:100%;height:100%}
     header {position:absolute;left:max(9%,var(--left));top:32%;text-shadow:0 2px 16px #17222a88}
-    h1 {font: bold clamp(48px,7vw,120px) serif;letter-spacing:.18em;margin:12px 0}
-    small,footer {font:12px monospace;letter-spacing:.16em}
+    h1 {font: bold clamp(48px,7vw,120px) var(--print);letter-spacing:.18em;margin:12px 0}
+    small,footer {font:12px var(--print);letter-spacing:.16em}
     p {letter-spacing:.55em;font: inherit;font-size:20px}
     #starts {display:flex;flex-wrap:wrap;gap:12px}
     #starts small {display:block;letter-spacing:.1em;opacity:.8}
@@ -31,37 +33,37 @@
     button {min-width:48px;min-height:48px;padding:0 24px;border:1px solid #ffe4ba;background:#19232bec;color:inherit;font:inherit;letter-spacing:.16em;cursor:pointer}
     button:hover,button:focus-visible {background:#ffe4ba;color:#19232b}
     footer {background:#14232bee;padding:8px;max-width:86%;line-height:1.6}
-    #pause,#book {position:fixed;top:var(--top);padding:0 12px;pointer-events:auto}
+    #pause,#book {position:fixed;top:var(--top);width:48px;padding:0;display:grid;place-items:center;pointer-events:auto;background:#19232b80;border-color:#ffe4ba66}
+    #pause[hidden],#book[hidden] {display:none}
+    #pause svg,#book svg {width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
     #pause {right:var(--right)}
     #book {left:var(--left)}
     #hud:not([hidden]) ~ #caption {top:var(--top);bottom:auto;font-size:16px}
     #hud {position:fixed;inset:0;pointer-events:none}
     #hud::before {content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:5px;height:5px;background:white;border-radius:50%;box-shadow:0 0 0 1px #1119,0 0 5px #111}
     #hud.active::before {width:14px;height:14px;background:transparent;border:2px solid #ffdc78}
-    #action,#objective {position:absolute;background:#101722df;padding:10px 16px;letter-spacing:.1em}
+    #action {position:absolute;background:#101722df;padding:10px 16px;letter-spacing:.1em}
     /* Beside the pointer, clear of the piece it points at. */
     #action {top:50%;left:57%;transform:translateY(-50%);white-space:nowrap;color:#ffe2a2}
-    #objective {top:calc(var(--top) + 54px);left:var(--left);font-size:14px;border-left:3px solid #fdc77a;opacity:0;transition:opacity .8s}
-    #objective.shown {opacity:1}
     #prompt {position:absolute;left:50%;bottom:max(4%,var(--bottom));transform:translateX(-50%);width:max-content;max-width:min(84%,560px);box-sizing:border-box;background:#101722df;padding:10px 16px;font-size:14px;letter-spacing:.06em;text-align:center}
     #unsaved {position:absolute;left:50%;bottom:max(22%,84px);transform:translateX(-50%);width:max-content;max-width:84%;background:#101722df;color:#ffd99b;padding:10px 16px;font-size:14px}
     #prompt:empty,#unsaved:empty {display:none}
     #inspect {position:absolute;inset:0;width:100%;height:100%;background:#070f19d9}
     #inspect[hidden] {display:none}
-    #hud.inspecting::before,.inspecting #objective,.inspecting #prompt,.inspecting #stick {display:none}
+    #hud.inspecting::before,.inspecting #prompt,.inspecting #stick {display:none}
     #hud.inspecting #action {top:auto;bottom:12%;left:82%;transform:translateX(-50%)}
-    #words {position:absolute;left:74%;right:max(4%,var(--right));top:42%;transform:translateY(-50%);font:bold clamp(18px,2.4vw,30px)/1.6 serif;letter-spacing:.08em;text-align:center}
+    #words {position:absolute;left:74%;right:max(4%,var(--right));top:42%;transform:translateY(-50%);font:bold clamp(18px,2.4vw,30px)/1.6 var(--print);letter-spacing:.08em;text-align:center}
     #hud.inspecting ~ #hint {display:none}
     #opening {position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:center;gap:1.4em;background:#05080c;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none}
     #opening[hidden] {display:none}
-    #opening p {margin:0;font:clamp(22px,3vw,34px) serif;letter-spacing:.3em;text-indent:.3em;opacity:0}
+    #opening p {margin:0;font:clamp(22px,3vw,34px) var(--print);letter-spacing:.3em;text-indent:.3em;opacity:0}
     #ending {position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0}
-    #found {position:absolute;left:50%;top:34%;transform:translateX(-50%);font:bold clamp(30px,4.4vw,56px) serif;letter-spacing:.3em;text-indent:.3em;white-space:nowrap;text-shadow:0 2px 18px #0b131a,0 0 4px #0b131a;opacity:0;transition:opacity .9s}
+    #found {position:absolute;left:50%;top:34%;transform:translateX(-50%);font:bold clamp(30px,4.4vw,56px) var(--print);letter-spacing:.3em;text-indent:.3em;white-space:nowrap;text-shadow:0 2px 18px #0b131a,0 0 4px #0b131a;opacity:0;transition:opacity .9s}
     #found.shown {opacity:1}
-    #hud.watching::before,.watching #stick,.watching #objective,.watching #prompt {display:none}
+    #hud.watching::before,.watching #stick,.watching #prompt {display:none}
     #end {position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#05080c;animation:rise 2.4s}
     #end[hidden] {display:none}
-    #end h2 {font:bold clamp(34px,5vw,64px) serif;letter-spacing:.2em;text-indent:.2em;margin:0}
+    #end h2 {font:bold clamp(34px,5vw,64px) var(--print);letter-spacing:.2em;text-indent:.2em;margin:0}
     #end p {margin:0;font-size:16px;letter-spacing:.14em}
     /* One after another, and the button only once there has been time to read. */
     #end > * {animation:rise 1.8s both}
@@ -73,7 +75,7 @@
     .more button {padding:0 16px}
     .panel {position:fixed;inset:0;margin:auto;width:min(440px,100% - 24px);max-height:calc(100% - var(--top) - var(--bottom));box-sizing:border-box;padding:18px 22px;color:inherit;background:#13232cf2;border:1px solid #bc9a68;overflow:auto;overscroll-behavior:contain}
     .panel::backdrop {background:#070f1933}
-    .panel h2 {font:bold 22px serif;letter-spacing:.2em;margin:0 0 8px;text-align:center}
+    .panel h2 {font:bold 22px var(--print);letter-spacing:.2em;margin:0 0 8px;text-align:center}
     .panel .more button,#menu .more button {flex:1}
     .panel dl {margin:0;line-height:1.6}
     .panel dt {font-size:14px;color:#ffda99;margin-top:8px}
@@ -83,7 +85,7 @@
     #menu {position:fixed;inset:0;z-index:2;padding:var(--top) var(--right) var(--bottom) var(--left);background:#0d1925bd;text-align:center;overflow:auto}
     #menu:not([hidden]) {display:flex;overscroll-behavior:contain}
     #menu section {width:min(100%,400px);margin:auto;padding:26px;box-sizing:border-box;background:#13232cf7;border:1px solid #bc9a68;box-shadow:0 12px 48px #060d1599}
-    #menu h2 {font: bold 24px serif;letter-spacing:.2em;margin:0 0 14px}
+    #menu h2 {font: bold 24px var(--print);letter-spacing:.2em;margin:0 0 14px}
     .panel label {display:grid;grid-template-columns:6em 1fr 3.4em;align-items:center;text-align:left;min-height:48px;gap:6px;border-top:1px solid #ffe4ba24;accent-color:#ffcb89;cursor:pointer}
     .panel input {margin:0;cursor:pointer}
     .panel select {grid-column:2 / 4;min-height:40px;padding:0 10px;font:inherit;color:inherit;background:#0d1a22;border:1px solid #bc9a68}
@@ -108,9 +110,9 @@
     /* Reading: larger letters, and black and white. */
     [data-letters=large] {--letters:1.3}
     [data-letters=huge] {--letters:1.65}
-    #hud #prompt,#hud #objective,body #caption,body #hint {zoom:var(--letters,1)}
+    #hud #prompt,body #caption,body #hint {zoom:var(--letters,1)}
     #words,#found {zoom:min(1.25,var(--letters,1))}
-    .contrast :is(#caption,#prompt,#objective,#hint,#action,#unsaved) {background:#000;color:#fff;border-color:#fff}
+    .contrast :is(#caption,#prompt,#hint,#action,#unsaved) {background:#000;color:#fff;border-color:#fff}
     .contrast #page > div {background:#fff;color:#000;font-family:sans-serif}
     .contrast :is(#reader,.panel,#menu section,#confirm) {background:#000;color:#fff;border-color:#fff}
     .contrast #page #list {background:#000}
@@ -119,8 +121,7 @@
     @media (max-height:540px) {header {top:5%} h1 {font-size:36px} p {margin:6px 0}}
     body.touch > canvas, #take, #book, #pause {touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
     #hint,#caption {pointer-events:none}
-    body:not(.touch) #hint {top:calc(var(--top) + 108px)}
-    .touch #objective {font-size:13px;padding:8px 12px}
+    body:not(.touch) #hint {top:calc(var(--top) + 64px)}
     .touch #prompt {max-width:44%;font-size:13px;padding:8px 12px}
     #stick {position:absolute;left:max(15%,calc(var(--left) + 68px));top:min(73%,calc(100% - var(--bottom) - 68px));width:clamp(92px,28vh,130px);aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid #fff2cf96;border-radius:50%;background:#131e304d;box-shadow:inset 0 0 0 8px #ffe2a21a}
     #take.hold,#action.hold {background-image:linear-gradient(#e08a2ecc,#e08a2ecc);background-repeat:no-repeat;background-position:left bottom;background-size:var(--held,0%) 100%}
@@ -143,12 +144,12 @@
     #goal {padding:8px 16px 10px;border-top:1px solid #bc9a6866;line-height:1.5}
     #goal small {color:#ffda99;margin-right:10px}
     #goal span {display:block;font-size:14px;opacity:.8}
-    #page #list {display:flex;flex-direction:column;gap:8px;background:#22343f;color:inherit;padding:12px 16px;font:16px/1.6 sans-serif}
+    #page #list {display:flex;flex-direction:column;gap:8px;background:#22343f;color:inherit;padding:12px 16px;font:16px/1.6 var(--print)}
     #page #list[hidden] {display:none}
     #list button {text-align:left;flex:none}
     #page {display:flex;flex-direction:column;min-height:0}
     #page > div {overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;background:#f1e3c5;color:#302d27;
-      padding:20px clamp(20px,5vw,48px);font:20px/1.75 serif;overflow-wrap:anywhere}
+      padding:20px clamp(20px,5vw,48px);font:20px/1.75 var(--print);overflow-wrap:anywhere}
     #page.large > div {font-size:28px}
     #page h2 {font-size:1.35em;letter-spacing:.12em;margin:8px 0 16px;padding-bottom:8px;border-bottom:1px dashed #977747}
     #page small {color:#874324;font-weight:bold}
@@ -174,7 +175,7 @@
 </head>
 <body>
   <canvas aria-label="月夜中的摩天輪"></canvas>
-  <header><small>KADORI</small><h1>卡哆里</h1>
+  <header><h1>卡哆里</h1>
     <div id="starts"><button id="enter" hidden>進入樂園</button><button id="fresh" hidden>新遊戲</button></div>
     <div class="more"><button data-open="options">設定</button><button data-open="credits">製作名單</button></div>
     <div id="saveNote" role="status"></div>
@@ -183,8 +184,7 @@
   <div id="hud" hidden>
     <canvas id="inspect" aria-hidden="true" hidden></canvas>
     <div id="words" role="status"></div>
-    <button id="book" aria-haspopup="dialog">物品冊</button>
-    <div id="objective" role="status"></div>
+    <button id="book" aria-haspopup="dialog" aria-label="物品冊"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.6 3.5 5v13.5c3.500-.4 6.500 0 8.500 1.500 2-1.500 5-1.900 8.500-1.500V5C17 4.600 14 5 12 6.500zM12 6.500V20"/></svg></button>
     <div id="unsaved" role="status"></div>
     <div id="prompt" role="status"></div>
     <div id="found" aria-live="polite"></div>
@@ -202,7 +202,7 @@
   </div>
   <div id="hint"></div>
   <div id="caption" aria-live="polite"></div>
-  <button id="pause" hidden>暫停</button>
+  <button id="pause" aria-label="暫停" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5.500v13M15.500 5.500v13"/></svg></button>
   <dialog id="reader" aria-labelledby="bookTitle">
     <div id="tools">
       <strong id="bookTitle">物品冊</strong>
@@ -239,12 +239,12 @@
   </div>
   <dialog id="options" class="panel" aria-labelledby="optionsTitle">
     <h2 id="optionsTitle">設定</h2>
+    <label>聲音字幕<input id="subtitles" type="checkbox"><output for="subtitles"></output></label>
     <label>音量<input id="volume" type="range" min="0" max="100" value="65"><output for="volume"></output></label>
     <label>靈敏度<input id="speed" type="range" min="1" max="10" value="5"><output for="speed"></output></label>
     <label>視野<input id="fov" type="range" min="55" max="90" step="5" value="70"><output for="fov"></output></label>
     <label>亮度<input id="light" type="range" min="60" max="220" step="10" value="100"><output for="light"></output></label>
     <label>畫質<select id="quality"><option value="high">高</option><option value="low">低（較順暢）</option></select></label>
-    <label>聲音字幕<input id="subtitles" type="checkbox" checked><output for="subtitles"></output></label>
     <label>文字大小<select id="letters"><option value="small">一般</option><option value="large">大</option><option value="huge">特大</option></select></label>
     <label>高對比閱讀<input id="contrast" type="checkbox"><output for="contrast"></output></label>
     <div id="storage" role="status"></div>
@@ -256,10 +256,11 @@
       <dt>製作</dt><dd>卡哆里製作組</dd>
       <dt>繪圖程式庫</dt><dd>three.js（MIT 授權）</dd>
       <dt>錄音素材（CC0）</dt><dd>BigSoundBank：Joseph Sardin<br>OpenGameArt：rubberduck</dd>
+      <dt>字型（SIL OFL 1.1）</dt><dd>霞鶩文楷 TC、仙人掌明體</dd>
       <dt>製作工具</dt><dd>Blender、Vite、TypeScript。程式與模型在 AI 協作下完成。</dd>
     </dl>
     <p>本故事純屬虛構，人物與事件皆非真實。啟事上的照片是電腦繪製，不是真人。</p>
-    <p><a href="/licenses.txt" target="_blank" rel="noopener">授權全文</a></p>
+    <p><a href="/licenses.txt" target="_blank" rel="noopener">授權全文</a>　<a href="/assets/fonts.txt" target="_blank" rel="noopener">字型授權</a></p>
     <div class="more"><button class="close" autofocus>關閉</button></div>
   </dialog>
   <footer><span role="status">載入中…</span> <button id="retry" onclick="location.reload()" hidden>重試</button></footer>

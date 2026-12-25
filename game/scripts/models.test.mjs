@@ -115,7 +115,7 @@ test('月台模型：車廂落在月台上，末端橫桿在碎片掛的高度',
 
 test('鬼屋模型：人偶在鐵網後面，手臂長度與 dummy.ts 相符', () => {
   const { bytes, images, parts } = read('house')
-  assert.deepEqual(Object.keys(parts).sort(), ['body', 'cloth', 'fingers', 'iron', 'lower', 'mask', 'upper'])
+  assert.deepEqual(Object.keys(parts).sort(), ['blank', 'body', 'cloth', 'fingers', 'iron', 'lower', 'mask', 'shroud', 'upper'])
   // It stands at 16.62, the wire hangs at 17 and the wall is at 16.12.
   assert.ok(16.62 + parts.body.max[2] < 16.95 && 16.62 + parts.body.min[2] > 16.12, `${parts.body.min} ${parts.body.max}`)
   assert.ok(parts.body.max[1] < 2.17)
@@ -123,12 +123,14 @@ test('鬼屋模型：人偶在鐵網後面，手臂長度與 dummy.ts 相符', (
   assert.ok(parts.upper.min[1] < -0.3 && parts.upper.min[1] > -0.36)
   assert.ok(parts.lower.min[1] < -0.315 && parts.lower.min[1] > -0.35)
   assert.ok(parts.fingers.min[1] > -0.1)
-  // Over the door, clear of whoever walks in.
-  assert.ok(parts.mask.min[1] > 3.2 && parts.mask.max[2] < 28.4, `${parts.mask.min} ${parts.mask.max}`)
+  // Sunk into the ground beside the door, clear of the posts and of the path.
+  assert.ok(parts.mask.min[1] < -0.2 && parts.mask.min[0] > 55.6 && parts.mask.max[2] < 29.7, `${parts.mask.min} ${parts.mask.max}`)
+  // Fits on the neck of the others, under the ceiling.
+  assert.ok(1.78 + parts.blank.max[1] < 2.2 && parts.shroud.min[1] > 0.2 && parts.shroud.max[1] < 2.2)
   // The way through the curtain stays open.
   assert.equal(images, 4)
-  assert.ok(Object.values(parts).reduce((sum, { faces }) => sum + faces, 0) < 26_000, '面數')
-  assert.ok(bytes < 1_150_000, `下載量 ${bytes}`)
+  assert.ok(Object.values(parts).reduce((sum, { faces }) => sum + faces, 0) < 32_000, '面數')
+  assert.ok(bytes < 1_500_000, `下載量 ${bytes}`)
 })
 
 test('辦公室模型：抽屜放得進櫃子，鏡框不蓋住鏡面也不碰到布', () => {
@@ -148,7 +150,7 @@ test('辦公室模型：抽屜放得進櫃子，鏡框不蓋住鏡面也不碰�
 
 test('植栽與圍欄：灌木夠矮不擋視線，圍欄兩公尺一段', () => {
   const { bytes, images, parts } = read('garden')
-  assert.deepEqual(Object.keys(parts).sort(), ['bush', 'fence', 'post', 'tree', 'tuft'])
+  assert.deepEqual(Object.keys(parts).sort(), ['bush', 'fence', 'tree', 'tuft'])
   // garden.ts stretches it to 1.2 at most, where the plain ones reached 1.35.
   assert.ok(parts.bush.max[1] * 1.2 < 1.7 && parts.bush.faces < 260, `${parts.bush.max}`)
   assert.ok(Math.abs(parts.fence.max[0] - 1) < 0.07 && parts.fence.max[1] < 1.12)
@@ -169,7 +171,7 @@ test('手與手電筒：鏡片前沒有東西，兩者共用一張圖', () => {
 
 test('下載量：入口一批 5 MB 內，全部 20 MB 內', () => {
   const size = name => readFileSync(new URL(`../public/assets/${name}`, import.meta.url)).length
-  const first = ['ground.glb', 'surfaces.glb', 'entrance.glb', 'garden.glb', 'hand.glb', 'portrait.jpg'].reduce((sum, name) => sum + size(name), 0)
+  const first = ['ground.glb', 'surfaces.glb', 'entrance.glb', 'garden.glb', 'hand.glb', 'portrait.jpg', 'print.woff2', 'brush.woff2'].reduce((sum, name) => sum + size(name), 0)
   // The script itself is under one.
   assert.ok(first < 4_000_000, `${first}`)
   const all = readdirSync(new URL('../public/assets/', import.meta.url)).reduce((sum, name) => sum + size(name), 0)

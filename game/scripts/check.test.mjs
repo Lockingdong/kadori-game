@@ -30,6 +30,8 @@ test('發布檢查接受正確版本並拒絕混版、缺檔、缺授權及未�
   for (const name of ['carousel', 'cups', 'octopus', 'station', 'house', 'office', 'garden', 'hand']) write(`dist/assets/${name}.glb`, 'glTF')
   check(/缺少素材 assets\/portrait/)
   write('dist/assets/portrait.jpg', 'JFIF')
+  check(/缺少素材 assets\/print/)
+  for (const name of ['print.woff2', 'brush.woff2', 'fonts.txt']) write(`dist/assets/${name}`, 'wOF2')
   check(/缺少素材 assets\/effects/)
   for (const name of ['effects', 'wind', 'frogs', 'insects', 'leaves', 'swing', 'birds', 'truck']) write(`dist/assets/${name}.mp3`, 'ID3')
   check(/授權聲明/)

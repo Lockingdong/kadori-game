@@ -155,12 +155,9 @@ export function layGround(renderer: T.WebGLRenderer, areas: Area[], stone: Look,
         mapN.xy *= normalScale * (1.0 - 0.85 * pool);
         normal = normalize(tbn * mapN);`)
       // Standing water holds a little of the sky, and nothing else.
-      .replace('#include <opaque_fragment>', /* glsl */`
-        #ifdef USE_FOG
-          float glance = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 4.0);
-          outgoingLight = mix(outgoingLight, fogColor * 0.75, 0.7 * pool * glance);
-        #endif
-        #include <opaque_fragment>`)
+      .replace('// wet', /* glsl */`
+        float glance = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 4.0);
+        outgoingLight = mix(outgoingLight, mistColor * 0.75, 0.7 * pool * glance);`)
   }
   material.customProgramCacheKey = () => 'ground'
   return new T.Mesh(sheet, material)

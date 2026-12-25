@@ -1,11 +1,13 @@
-# The haunted house: `mask` over its door, `iron` for everything painted and
-# `cloth` for the curtains, all in the park's own places, and the dummy behind
-# the wire. `dummy` stands on the ground facing south; `upper`, `lower` and
+# The haunted house: `mask` in the grass beside its door, `iron` for everything
+# painted and `cloth` for the curtains, all in the park's own places, and the
+# dummy behind the wire. `dummy` stands on the ground facing south; `upper`, `lower` and
 # `fingers` hang from the shoulder, the elbow and the knuckles of its right
-# arm, where dummy.ts turns them. From the project root:
+# arm, where dummy.ts turns them. `blank` is the head of all the others, on its
+# neck, and `shroud` one of them under a sheet. From the project root:
 #   blender --background --factory-startup --python assets/models/house.py
 # Writes game/public/assets/house.glb. The same seed gives the same file. Add
-# `-- --look <png>` for a picture of the dummy, or `mask` before the path.
+# `-- --look <png>` for only a picture of the dummy, or of what is named before
+# the path: `mask`, `blank` or `shroud`.
 # Walls and floors follow route.ts, and the gap in the wire dummy.ts.
 import math
 import sys
@@ -15,7 +17,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np  # noqa: E402
 from common import Shape, export, hose, linear, pictured, plain_material, smooth, start  # noqa: E402
-from kit import Parts, aged, bake, field3, lamp, lathe_at, loft, occlude, settle, split, tube, valance  # noqa: E402
+from kit import Parts, aged, bake, cushion, field3, lamp, lathe_at, loft, occlude, settle, split, tube, valance  # noqa: E402
 from wear import GRIME, PRIMER, blend, paint  # noqa: E402
 
 RED, TEAL, IVORY, GOLD, IRON, WOOD, DARK = (linear(c) for c in (0x8e3a30, 0x43706f, 0xd9c8a0, 0xb98f45, 0x39464c, 0x6b5540, 0x3c3029))
@@ -35,7 +37,7 @@ def oval(x, y, z, wide, deep, sides=20, square=0.85):
 SKIN, COAT, CLOTH, SHOE = range(4)
 
 
-def head():
+def head(blank=False):
     points, faces, sides, rows = [], [], 28, 22
     for j in range(1, rows):
         t = math.pi * j / rows
@@ -51,6 +53,11 @@ def head():
             z -= 0.017 * (bump(0.038, 0.022, 0.024, 0.017) + bump(-0.038, 0.022, 0.024, 0.017))
             z += 0.008 * bump(0, 0.05, 0.06, 0.012)
             z += 0.009 * (bump(0, -0.068, 0.026, 0.007) + bump(0, -0.085, 0.022, 0.008)) + 0.012 * bump(0, -0.13, 0.03, 0.022)
+            if blank:
+                x, y, z = d * np.array((0.106, 0.17, 0.126))
+                x *= 1 - 0.24 * float(smooth(0.0, -0.17, y))
+                # Only the hollows and the ridge between them are left.
+                z += 0.012 * bump(0, -0.01, 0.022, 0.05) - 0.02 * (bump(0.04, 0.02, 0.03, 0.026) + bump(-0.04, 0.02, 0.03, 0.026))
             points.append((x, y + 1.965, z + 0.07))
     points += [(0, 2.13, 0.07), (0, 1.8, 0.07)]
     for j in range(rows - 2):
@@ -105,6 +112,9 @@ def dummy(folder):
     for i in range(4):
         x, long = 3.97 + i * 0.02, (0.074, 0.085, 0.08, 0.064)[i]
         parts.add(*tube([(x, 0.012, 0, 0.0095, 0.0095), (x, -long * 0.45, 0.001, 0.0098, 0.0098), (x, -long * 0.8, 0.003, 0.0085, 0.0085), (x, -long * 0.96, 0.004, 0.0065, 0.0065), (x, -long, 0.0045, 0.003, 0.003)], 9), SKIN)
+    # A head without a face, for everyone who only stands there.
+    points, faces = head(True)
+    parts.add([(x + 5, y, z) for x, y, z in points], faces, SKIN)
     made = parts.build('dummy', 48, outward=True)
     occlude(made, 0.3, 0.35)
 
@@ -141,48 +151,73 @@ def dummy(folder):
         fold = field3(608, p * np.array((1, 0.35, 1)), 9, 2)
         h = np.where(kind == SKIN, 0, 0.0035 * fold + 0.0003 * weave) + 0.002 * stitch
         # Only the cast parts chip, down to grey plaster.
-        chips = np.where(kind == SKIN, 0.03, -9.0)
+        chips = np.where((kind == SKIN) & (x < 4.5), 0.03, -9.0)
         edge = 0.25 * (kind == SKIN) * smooth(0.085, 0.13, np.maximum(z, 0)) * body
         return aged(c, h, p, 610, edge, chips, np.where(kind == SKIN, 1.3, 0.8), paint(0x77716a), paint(0x4d463e), facing=n)
     colour, height, metres = bake(made, painter)
     made.data.materials.append(pictured('dummy', colour, height, metres, metres, folder, 80))
-    split(made, {'body': (-1, 1, (0, 0, 0)), 'upper': (1.5, 2.5, (2, 0, 0)), 'lower': (2.5, 3.5, (3, 0, 0)), 'fingers': (3.5, 4.5, (4, 0, 0))})
+    split(made, {'body': (-1, 1, (0, 0, 0)), 'upper': (1.5, 2.5, (2, 0, 0)), 'lower': (2.5, 3.5, (3, 0, 0)), 'fingers': (3.5, 4.5, (4, 0, 0)), 'blank': (4.5, 5.5, (5, 1.78, 0))})
 
 
-# ---- The face over the door, cut out of board and built up in plaster.
+# ---- The face beside the door, sunk into the ground up to its upper teeth.
+# Our own design: a bare, horned head of cracked plaster. The stains under its
+# eyes are rust and stay brown.
+FACE, EYE, TOOTH, HORN = range(4)
+face_at = (58.9, 26.95)
+
+
+def blob(x, y, cx, cy, wx, wy, turn=0.0):
+    c, s = math.cos(turn), math.sin(turn)
+    return np.exp(-(((x - cx) * c + (y - cy) * s) / wx) ** 2 - ((-(x - cx) * s + (y - cy) * c) / wy) ** 2)
+
+
+def lip(x):
+    """The lower edge of the upper lip, drawn up over the fangs."""
+    return 0.86 + 0.2 * blob(x, 0, 0.95, 0, 0.45, 1) + 0.2 * blob(x, 0, -0.95, 0, 0.45, 1) - 0.32 * smooth(1.2, 1.9, np.abs(x))
+
+
+def skull(x, y):
+    high = np.where(y > 2, 2.6, 5.0)
+    return 1.5 * np.sqrt(np.clip(1 - np.abs(x / 2.98) ** 2.5 - np.abs((y - 2) / high) ** 2.3, 0, 1))
+
+
+def relief(x, y):
+    z = skull(x, y) + 0.04
+    for side in (-1, 1):
+        z = z + 0.5 * blob(x, y, side * 1.3, 3.42, 1.0, 0.2, side * 0.46) + 0.34 * blob(x, y, side * 0.42, 2.98, 0.27, 0.24)
+        z = z - 0.5 * blob(x, y, side * 1.24, 2.66, 0.72, 0.36, side * 0.26)
+        z = z + 0.62 * blob(x, y, side * 1.2, 3.0, 0.8, 0.13, side * 0.36)
+        z = z + 0.3 * blob(x, y, side * 1.22, 2.15, 0.72, 0.1, side * 0.1) + 0.17 * blob(x, y, side * 1.3, 1.92, 0.62, 0.08, side * 0.02)
+        z = z + 0.42 * blob(x, y, side * 1.72, 1.5, 0.5, 0.42, side * 0.4)
+        z = z + 0.36 * blob(x, y, side * 0.42, 1.42, 0.17, 0.2) - 0.3 * blob(x, y, side * 0.21, 1.17, 0.12, 0.06)
+        z = z - 0.2 * blob(x, y, side * 0.98, 1.32, 0.52, 0.07, side * -0.75)
+        z = z - 0.16 * blob(x, y, side * 0.14, 3.15, 0.05, 0.42)
+    z = z + 0.5 * blob(x, y, 0, 2.25, 0.22, 0.6) + 0.8 * blob(x, y, 0, 1.52, 0.25, 0.4)
+    # The brow is drawn down in the middle, and so is every fold above it.
+    fold = y - 0.42 * np.sqrt(x * x + 0.05)
+    z = z + 0.06 * np.sin((fold - 3.3) * 19) * smooth(3.3, 3.5, fold) * smooth(4.2, 3.95, fold) * smooth(2.3, 1.6, np.abs(x))
+    z = z + 0.2 * np.exp(-((y - lip(x) - 0.12) / 0.11) ** 2) * smooth(2.0, 1.6, np.abs(x))
+    return np.maximum(z - 0.62 * smooth(0.03, -0.05, y - lip(x)) * smooth(1.85, 1.65, np.abs(x)), 0.02)
+
+
 def mask(folder):
     parts = Parts()
-    # The outline: a jaw below, and hair like flames above.
     def reach(a):
         s, c = math.sin(a), math.cos(a)
-        plain = 1 / math.sqrt((c / 2.1) ** 2 + (s / (1.55 if s > 0 else 1.75)) ** 2)
-        return plain + 0.34 * float(smooth(-0.15, 0.25, s)) * abs(math.sin(a * 5.5 + math.pi * 0.25)) ** 0.7
-    blob = lambda x, y, cx, cy, wx, wy, turn=0.0: np.exp(-(((x - cx) * math.cos(turn) + (y - cy) * math.sin(turn)) / wx) ** 2 - ((-(x - cx) * math.sin(turn) + (y - cy) * math.cos(turn)) / wy) ** 2)
-
-    def tall(x, y):
-        z = 0.62 * np.sqrt(np.clip(1 - (x / 2.25) ** 2 - (y / 1.95) ** 2, 0, 1)) + 0.05
-        for side in (-1, 1):
-            z = z + 0.3 * blob(x, y, side * 0.86, 0.62, 0.62, 0.17, side * 0.3)
-            z = z - 0.38 * blob(x, y, side * 0.84, 0.2, 0.44, 0.26, side * 0.16)
-            z = z + 0.17 * blob(x, y, side * 0.84, 0.17, 0.26, 0.17)
-            z = z + 0.22 * blob(x, y, side * 1.2, -0.42, 0.4, 0.3, side * 0.5)
-            z = z + 0.12 * blob(x, y, side * 0.24, -0.33, 0.15, 0.13)
-        z = z + 0.44 * blob(x, y, 0, -0.2, 0.19, 0.36) + 0.2 * blob(x, y, 0, -0.38, 0.2, 0.15)
-        return np.maximum(z - 0.3 * smooth(0.14, 0.0, np.abs(mouth(x, y)[0])) * mouth(x, y)[1], 0.06)
-
-    def mouth(x, y):
-        """How far above its middle line, and whether it is wide enough there."""
-        middle = -0.98 + 0.26 * (x / 1.2) ** 2
-        return (y - middle) / np.maximum(1 - 0.35 * np.abs(x) / 1.3, 0.4) * 0.6, smooth(1.4, 1.2, np.abs(x))
-
-    count, rings = 88, 26
-    points, faces = [(0, 0, float(tall(0.0, 0.0)))], []
+        low, high = 0.0, 6.0
+        for _ in range(40):
+            r = (low + high) / 2
+            inside = abs(r * c / 2.98) ** 2.5 + abs(r * s / (2.6 if s > 0 else 5.0)) ** 2.3 < 1 and r * s > -2.35
+            low, high = (r, high) if inside else (low, r)
+        return low
+    count, rings = 112, 40
+    points, faces = [(0, 2, float(relief(0.0, 2.0)))], []
     for j in range(1, rings + 1):
         for k in range(count):
             a = 2 * math.pi * k / count
-            r = reach(a) * j / rings
-            x, y = r * math.cos(a), r * math.sin(a)
-            points.append((x, y, float(tall(x, y)) if j < rings else 0.06))
+            r = reach(a) * (j / rings) ** 0.9
+            x, y = r * math.cos(a), 2 + r * math.sin(a)
+            points.append((x, y, float(relief(x, y))))
     first = len(points)
     points += [(x, y, -0.06) for x, y, _ in points[-count:]]
     for k in range(count):
@@ -192,47 +227,108 @@ def mask(folder):
             a, b = 1 + j * count + k, 1 + j * count + n
             faces.append((a, a + count, b + count, b))
         faces.append((first - count + k, first + k, first + n, first - count + n))
-    parts.add(points, faces, 0)
-    made = parts.build('mask', 60)
-    occlude(made, 0.6, 0.3)
+    parts.add(points, faces, FACE)
+    eyes = []
+    for side in (-1, 1):
+        cx, cy = side * 1.22, 2.6
+        cz = float(relief(cx, cy)) - 0.13
+        eyes.append((cx, cy, cz))
+        ball, sides = [], 22
+        for t in np.linspace(0.06, math.pi * 0.62, 10):
+            ball.append([(cx + 0.66 * math.sin(t) * math.cos(k), cy + 0.46 * math.sin(t) * math.sin(k), cz + 0.44 * math.cos(t)) for k in np.arange(sides) * 2 * math.pi / sides])
+        parts.add(*loft(ball[::-1]), EYE)
+        # Upper teeth into the soil, one of them gone, and a fang on each side.
+        for i in range(5):
+            x = side * (0.17 + 0.325 * i)
+            if (side, i) == (1, 1) or i == 2:
+                continue
+            z, low = float(skull(x, 0.6)) - 0.12, 0.07 * math.sin(i * 2.3 + side)
+            parts.add(*cushion(x, 0.33 + low, z, 0.3, 1.3, 0.26, 0.07), TOOTH)
+        x = side * 0.84
+        z = float(skull(x, 0.6))
+        fang = [[(x + r * math.cos(k), y, z + out + r * 0.9 * math.sin(k)) for k in np.arange(12) * math.pi / 6] for y, r, out in ((-0.35, 0.04, 0.12), (0.0, 0.1, 0.1), (0.5, 0.16, 0.02), (1.0, 0.18, -0.08), (1.2, 0.17, -0.14))]
+        parts.add(*loft(fang), TOOTH)
+        # Horns, one of them snapped off.
+        line = [(1.5, 4.0, 0.62, 0.34), (1.68, 4.25, 0.72, 0.31), (1.9, 4.48, 0.82, 0.27), (2.14, 4.66, 0.96, 0.22), (2.34, 4.84, 1.14, 0.15), (2.42, 5.02, 1.32, 0.06)]
+        parts.add(*tube([(side * x, y, z, r, r) for x, y, z, r in (line[:3] if side < 0 else line)], 16), HORN)
+    made = parts.build('mask', 55)
+    occlude(made, 0.8, 0.22)
 
     def painter(p, n, kind):
         x, y, z = p.T
-        hairline = 0.95 + 0.16 * np.sin(x * 6.5) - 0.28 * np.abs(x) - 0.12 * smooth(1.4, 2.0, np.abs(x))
-        c = np.broadcast_to(paint(0xc9bd99), p.shape) * (1 + 0.04 * field3(620, p, 2, 3))[..., None]
+        c = np.broadcast_to(paint(0xb3a88c), p.shape) * (1 + 0.05 * field3(620, p, 1.4, 3))[..., None]
+        c = blend(c, paint(0x7d7a66), 0.5 * smooth(-0.2, 0.9, field3(622, p, 0.9, 2)))
+        rust = np.zeros(len(p))
         for side in (-1, 1):
-            c = blend(c, paint(0x4c6a62), 0.75 * smooth(0.25, 0.75, blob(x, y, side * 0.84, 0.2, 0.62, 0.42, side * 0.16)))
-            c = blend(c, paint(0x9d5a48), 0.45 * blob(x, y, side * 1.2, -0.42, 0.36, 0.26))
-            ex, ey = x - side * 0.84, y - 0.17
-            white = np.maximum(np.abs(ex) / 0.36, 0) ** 2 + (ey / 0.17) ** 2
-            c = blend(c, paint(0xb9a24a), smooth(1.05, 0.95, white) * (ey < 0.07 + side * ex * 0.25))
-            iris = np.hypot(ex + side * 0.05, ey + 0.03)
-            c = blend(c, paint(0x1c1a18), smooth(0.105, 0.095, iris) * (white < 1) * (ey < 0.07 + side * ex * 0.25))
-            c = blend(c, paint(0x201c1b), smooth(0.03, 0.02, np.abs(white - 1) * 0.12) * (ey < 0.16))
-            brow = blob(x, y, side * 0.88, 0.63, 0.62, 0.12, side * 0.3)
-            c = blend(c, paint(0x231f22), smooth(0.38, 0.46, brow + 0.05 * np.sin(x * 34 + y * 20)))
-            c = blend(c, paint(0x3a2622), 0.8 * smooth(0.5, 0.8, blob(x, y, side * 0.17, -0.47, 0.09, 0.06)))
-        up, wide = mouth(x, y)
-        inside = smooth(0.15, 0.135, np.abs(up)) * (wide > 0.5)
-        c = blend(c, paint(0x7c2f28), smooth(0.2, 0.185, np.abs(up)) * (wide > 0.15))
-        c = blend(c, paint(0x2b1816), inside)
-        # Teeth, uneven, with two gone.
-        tooth = np.floor(x / 0.2 + 0.5)
-        across = np.abs(x / 0.2 + 0.5 - tooth - 0.5)
-        there = ~np.isin(tooth, (-3, 2))
-        upper = there & (up > 0.012 + 0.012 * np.sin(tooth * 2.1)) & (up < 0.13)
-        lower = np.isin(tooth, (-4, -1, 0, 3, 4)) & (up < -0.03) & (up > -0.13)
-        c = blend(c, paint(0xc6b57f), inside * (upper | lower) * smooth(0.47, 0.42, across))
-        hair = smooth(-0.02, 0.02, y - hairline)
-        lock = 0.5 + 0.5 * np.sin(np.arctan2(y + 0.4, x) * 38 + 3 * field3(621, p, 1.5, 2))
-        c = blend(c, paint(0x2f4a4a) * (0.55 + 0.6 * lock)[..., None], hair)
-        rim = np.maximum(smooth(0.075, 0.06, z), 0)
-        c = blend(c, paint(0x3b322b), 0.7 * rim)
-        return aged(c, 0.006 * lock * hair, p, 630, 0.35 * rim, 0.08, 1.8, paint(0x877d6b), paint(0x5a4b3c), facing=n)
+            c = blend(c, paint(0x3b3a34), 0.85 * smooth(0.3, 0.85, blob(x, y, side * 1.22, 2.62, 0.95, 0.5, side * 0.2)))
+            c = blend(c, paint(0x8a5140), 0.4 * blob(x, y, side * 1.72, 1.5, 0.45, 0.36))
+            # Brows are part of the cast, painted over in tar.
+            brow = blob(x, y, side * 1.3, 3.42, 1.02, 0.17, side * 0.46) + blob(x, y, side * 0.42, 3.0, 0.25, 0.18)
+            c = blend(c, paint(0x241d1b), 0.92 * smooth(0.36, 0.5, brow + 0.06 * field3(623, p, 9, 2)))
+            c = blend(c, paint(0x2b1f1a), 0.8 * smooth(0.4, 0.8, blob(x, y, side * 0.21, 1.17, 0.15, 0.08)))
+            below = smooth(2.3, 2.1, y) * smooth(0.35, 1.7, y)
+            rust = np.maximum(rust, below * smooth(0.62, 0.42, np.abs(x - side * 1.22)))
+        run = field3(624, p, (9, 0.35, 0.35), 3)
+        c = blend(c, paint(0x5b3a1f), 0.85 * rust * smooth(0.05, 0.9, run))
+        c = blend(c, paint(0x6b3a2c), 0.75 * smooth(0.02, 0.06, y - lip(x)) * smooth(0.24, 0.18, y - lip(x)) * smooth(1.95, 1.75, np.abs(x)))
+        c = blend(c, paint(0x17100e), smooth(0.03, -0.03, y - lip(x)) * smooth(1.85, 1.7, np.abs(x)))
+        # Where the plaster split, deep enough to see from the path.
+        split_ = np.abs(field3(625, p, 1.1, 4))
+        c = blend(c, paint(0x2a251f), 0.9 * smooth(0.035, 0.012, split_) * smooth(-0.5, 0.5, field3(626, p, 0.6, 2)))
+        tooth = blend(np.broadcast_to(paint(0xb8a678), p.shape), paint(0x5a4527), 0.8 * smooth(0.55, 1.0, y) + 0.3 * smooth(0, 1, field3(627, p, 5, 3)))
+        horn = blend(np.broadcast_to(paint(0x6f604a), p.shape), paint(0x2f2820), 0.5 + 0.5 * np.sin(y * 34 + 2 * field3(628, p, 3, 2)))
+        # Red enamel, the pupils small and turned to whoever comes to the door.
+        eye = np.broadcast_to(paint(0xb3170f), p.shape)
+        for cx, cy, cz in eyes:
+            near = np.hypot((x - cx) / 0.66, (y - cy) / 0.46)
+            here = np.abs(x - cx) < 0.8
+            eye = blend(eye, paint(0x4a0d0a), 0.85 * smooth(0.5, 0.98, near) * here)
+            off = np.hypot(x - cx + 0.17, (y - cy + 0.05) * 1.05)
+            eye = blend(eye, paint(0xd8a23a), smooth(0.085, 0.075, off) * here)
+            eye = blend(eye, paint(0x0c0908), smooth(0.07, 0.06, off) * here)
+        for k, tint in ((EYE, eye), (TOOTH, tooth), (HORN, horn)):
+            c = np.where((kind == k)[..., None], tint, c)
+        # Damp and soil from below.
+        c = blend(c, GRIME, 0.75 * smooth(0.9, 0.1, y + 0.2 * field3(629, p, 2, 3)))
+        chips = np.where(kind == FACE, 0.12, np.where(kind == EYE, -0.35, -0.1))
+        h = -0.012 * smooth(0.05, 0.0, split_) * (kind == FACE)
+        return aged(c, h, p, 630, 0, chips, np.where(kind == EYE, 0.35, 1.5), paint(0x877d6b), paint(0x5a4b3c), facing=n)
     colour, height, metres = bake(made, painter)
     for v in made.data.vertices:
-        v.co.x, v.co.y, v.co.z = v.co.x + 52, v.co.y - 27.12, v.co.z + 5.6
+        v.co.x, v.co.y = v.co.x + face_at[0], v.co.y - face_at[1]
     made.data.materials.append(pictured('mask', colour, height, metres, metres, folder, 80))
+
+
+# ---- A dummy under a dust sheet: `shroud` stands on the ground, facing south.
+def shroud(s):
+    rng = np.random.default_rng(41)
+    sheet, dirt = linear(0x716a59), linear(0x2f2a22)
+    around, rows = 56, [(2.165, 0.03), (2.15, 0.075), (2.09, 0.12), (1.99, 0.147), (1.89, 0.15), (1.81, 0.168), (1.73, 0.235), (1.64, 0.355), (1.5, 0.41), (1.2, 0.415), (0.9, 0.43), (0.6, 0.45), (0.34, 0.47)]
+    turn = rng.uniform(0, 6, 4)
+    def at(i, j):
+        a = 2 * math.pi * i / around
+        y, wide = rows[j]
+        head = smooth(1.62, 1.86, y)
+        deep = wide * (0.62 + 0.42 * head)
+        # Heavy folds from the shoulders down, none over the head.
+        fold = (0.6 * math.sin(7 * a + turn[0]) + 0.4 * math.sin(12 * a + turn[1] + 2 * y) + 0.3 * math.sin(19 * a + turn[2])) * float(smooth(1.75, 0.7, y))
+        r = 1 + 0.12 * fold
+        lift = 0.05 * math.sin(3 * a + turn[3]) + 0.02 * math.sin(9 * a) if j == len(rows) - 1 else 0
+        return (wide * r * math.sin(a), y + lift, deep * r * math.cos(a) + 0.07 * float(head)), fold
+    def tint(place, fold):
+        t = 0.8 + 0.2 * max(-1, min(1, fold))
+        d = 0.75 * float(smooth(0.75, 0.3, place[1])) + 0.12 * math.sin(place[0] * 23 + place[1] * 9)
+        d = max(0, min(1, d))
+        return tuple((sheet[k] + (dirt[k] - sheet[k]) * d) * t for k in range(3))
+    for j in range(len(rows) - 1):
+        for i in range(around):
+            corners = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)]
+            spots = [c[0] for c in corners]
+            lookup = {c[0]: tint(*c) for c in corners}
+            shade = lambda p, lookup=lookup: lookup[min(lookup, key=lambda q: math.dist(p, q))]
+            s.face(spots, shade)
+            s.face(spots[::-1], lambda p, shade=shade: tuple(c * 0.4 for c in shade(p)))
+    s.face([at(i, 0)[0] for i in range(around)], sheet)
 
 
 # ---- Everything painted.
@@ -390,10 +486,18 @@ with tempfile.TemporaryDirectory() as folder:
     curtains(cloth)
     settle(iron.build('iron', plain_material('iron'), 'edges'), 0.25, 0.5, 14)
     cloth.build('cloth', plain_material('cloth'), True)
-    export('house')
-    if '--look' in sys.argv:
+    sheet = Shape()
+    shroud(sheet)
+    settle(sheet.build('shroud', plain_material('shroud'), True), 0.3, 0.4, 14)
+    if '--look' not in sys.argv:
+        export('house')
+    else:
         from look import look
         if 'mask' in sys.argv:
-            look(sys.argv[-1], eye=(49.5, -36, 3.2), to=(52, -27, 4.4), only=['mask', 'iron'])
+            look(sys.argv[-1], eye=(55.5, -36, 1.4), to=(58.6, -27, 2.4), only=['mask'])
+        elif 'blank' in sys.argv:
+            look(sys.argv[-1], eye=(0.5, -1.0, 0.25), to=(0, 0, 0.18), only=['blank'])
+        elif 'shroud' in sys.argv:
+            look(sys.argv[-1], eye=(0.9, -3.6, 1.2), to=(0, 0, 1.1), only=['shroud'])
         else:
             look(sys.argv[-1], eye=(0.9, -2.2, 1.75), to=(0, 0, 1.45), only=['body'])

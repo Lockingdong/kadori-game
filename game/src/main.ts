@@ -1,8 +1,8 @@
 import { openAt } from './ambience'
 import { createGates, swingTime } from './gates'
 import { bindBook } from './book'
+import { loadFonts } from './fonts'
 import { bindFps } from './fps'
-import { bindObjective } from './objective'
 import { Carousel } from './carousel'
 import { Climb } from './climb'
 import { onClimb } from './coaster'
@@ -20,6 +20,7 @@ import { Mirror } from './mirror'
 import { Models } from './models'
 import { Octopus } from './octopus'
 import { Opening } from './opening'
+import { grassAt, Reeds } from './reeds'
 import { heardFrom } from './ride'
 import { newProgress, resumePoint, searched, worldOf } from './progress'
 import { Save } from './save'
@@ -90,13 +91,14 @@ function start() {
   const mirror = new Mirror(entrance.group)
   mirror.watch(camera)
   const flashlight = new Flashlight()
+  const reeds = new Reeds(entrance.group)
   const gates = createGates(entrance.group, entrance.walls)
   const carousel = new Carousel(entrance.group, entrance.walls, entrance.marks.filter(mark => mark.name === 'carousel'), camera)
   const cups = new Cups(entrance.group, camera)
   const octopus = new Octopus(entrance.group, camera)
   const dummy = new Dummy(entrance.group, camera)
   const drawer = new Drawer(entrance.group, camera)
-  const models = new Models(renderer, entrance.group, entrance.marks, entrance.areas, entrance.signs, { carousel, cups, octopus, house: dummy, office: drawer, hand: flashlight, mirror })
+  const models = new Models(renderer, entrance.group, entrance.marks, entrance.areas, { carousel, cups, octopus, house: dummy, office: drawer, hand: flashlight, mirror })
   const climb = new Climb(entrance.group, camera)
   const rides = [carousel, cups, octopus, climb, dummy, drawer]
   const player = new Player(camera, entrance.walls, entrance.tickets, entrance.notice, rides, gates)
@@ -112,7 +114,6 @@ function start() {
   const hud = document.querySelector<HTMLElement>('#hud')!
   const foundLine = document.querySelector<HTMLElement>('#found')!
   const prompt = document.querySelector('#prompt')!
-  const showGoal = bindObjective()
   document.body.classList.toggle('touch', touch)
   const stick = document.querySelector<HTMLElement>('#stick')!
   stick.hidden = !touch
@@ -266,7 +267,7 @@ function start() {
     sound?.surround(open)
     if (worldOf(player.progress).sideOpen) return
     // Concrete inside and on the platform. Weeds have crept over every edge.
-    const floorAt = (): Floor => onClimb(x, z) ? 'metal' : open.life < 1 || camera.position.y > 1.5 || pavedAt(entrance.areas, x, z) > 0 ? 'stone' : 'grass'
+    const floorAt = (): Floor => onClimb(x, z) ? 'metal' : open.life < 1 || camera.position.y > 1.5 || pavedAt(entrance.areas, x, z) > 0 && !grassAt(x, z) ? 'stone' : 'grass'
     const found = searched(player.progress)
     const followed = found > 0 && carousel.table.state !== 'alone' && !(found === 1 && climb.lingering)
     if (followed && straggler.step(beat, steps.still, carousel.lag))
@@ -315,6 +316,14 @@ function start() {
     }
   }
 
+  // No fog indoors. It comes and goes over a step or two at the door.
+  function shelter(seconds = Infinity) {
+    const { outside } = lantern, to = openAt(camera.position.x, camera.position.z, 0).life < 1 ? 0 : 1
+    if (outside.value === to) return
+    outside.value = THREE.MathUtils.clamp(to, outside.value - 1.5 * seconds, outside.value + 1.5 * seconds)
+    dirty = true
+  }
+
   // Everything that moves by itself while playing.
   function tick(seconds: number) {
     if (opening.active || inspect.active) {
@@ -345,7 +354,9 @@ function start() {
       dirty = true
     }
     flashlight.step(camera)
-    if (house.step(seconds, worldOf(player.progress).sideOpen)) dirty = true
+    shelter(seconds)
+    if (reeds.step(seconds, camera.position)) dirty = true
+    if (house.step(seconds, worldOf(player.progress).sideOpen, camera.position)) dirty = true
     if (mirror.step(seconds, !player.progress.posted, camera)) dirty = true
     effects.step(seconds)
     if (sky.changing) {
@@ -390,7 +401,6 @@ function start() {
     tick(Math.min(seconds, 0.1))
     if (state !== 'playing') return
     if (dirty || measure) renderView()
-    if (!held()) showGoal(gates.opening ? { title: '', detail: '' } : player.goal, seconds, () => player.nudge)
     measure?.(now - previous, drawn)
     previous = now
     animation = requestAnimationFrame(frame)
@@ -407,6 +417,7 @@ function start() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1.35 : 2))
     renderer.toneMappingExposure = light.valueAsNumber / 100
     models.sparse(low)
+    reeds.sparse(low)
     renderer.setSize(innerWidth, innerHeight, false)
     mirror.size(canvas.width, canvas.height, low)
     paint()
@@ -543,7 +554,6 @@ function start() {
 
   const book = document.querySelector<HTMLButtonElement>('#book')!
   const { reader, open } = bindBook(player)
-  if (!touch) book.textContent = 'Tab　物品冊'
 
   function closeBook() {
     reader.close()
@@ -603,8 +613,8 @@ function start() {
       settle()
       player.place(place)
     },
-    darken(searched) {
-      sky.darken(searched, 1.5)
+    darken(searched, sight) {
+      sky.darken(searched, 1.5, sight)
       sound?.thin(searched, 1.5)
     },
     load(progress) {
@@ -623,7 +633,7 @@ function start() {
 
   let hinted = 0
   function showHint() {
-    hint.textContent = touch ? '左側移動，外圈快走\n右側滑動環視' : 'WASD 或方向鍵移動　Shift 快走　滑鼠環視　Esc 暫停' + (testing ? '　T 測試' : '')
+    hint.textContent = touch ? '左側移動，外圈快走\n右側滑動環視' : 'WASD 或方向鍵移動　Shift 快走　滑鼠環視　Tab 物品冊　Esc 暫停' + (testing ? '　T 測試' : '')
     hinted = performance.now()
   }
 
@@ -648,6 +658,8 @@ function start() {
     }
     hud.hidden = false
     if (!ending.outside) flashlight.step(camera)
+    shelter()
+    reeds.step(0, camera.position)
     renderView()
     previous = performance.now()
     animation = requestAnimationFrame(frame)
@@ -777,7 +789,7 @@ function start() {
 }
 
 try {
-  await loadPortrait(version)
+  await Promise.all([loadPortrait(version), loadFonts(version)])
   start()
 } catch (error) {
   console.error(error)

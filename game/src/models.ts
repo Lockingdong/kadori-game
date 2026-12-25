@@ -2,6 +2,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { setCladding } from './cladding'
 import type { Carousel } from './carousel'
+import { dressCrowd } from './crowd'
 import type { Cups } from './cups'
 import { awnings, ground, pillars } from './entrance'
 import { layGround, setWear, type Area } from './ground'
@@ -14,7 +15,7 @@ import { climbZ, deck } from './coaster'
 import { mirrorOnly, type Mirror } from './mirror'
 import { hang, hub, loose, type Octopus } from './octopus'
 import { cars } from './route'
-import { plant, type Sign } from './garden'
+import { plant } from './garden'
 
 type Made = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
 // ROWS['band'] in cups.py, as a share of the picture.
@@ -37,7 +38,7 @@ export class Models {
   private wanted = true
   private version = ''
 
-  constructor(private renderer: T.WebGLRenderer, private scene: T.Object3D, private marks: Mark[], private areas: Area[], private signs: Sign[],
+  constructor(private renderer: T.WebGLRenderer, private scene: T.Object3D, private marks: Mark[], private areas: Area[],
     private rides: { carousel: Carousel; cups: Cups; octopus: Octopus; house: Dummy; office: Drawer; hand: Flashlight; mirror: Mirror }) {}
 
   // What is seen from the gate comes first and is waited for. The rest follows
@@ -142,7 +143,7 @@ export class Models {
 
   private garden(part: (name: string) => Made) {
     const { map, normalMap } = part('bush').material
-    const all = plant(name => part(name).geometry, map!, normalMap!, steel(), this.signs)
+    const all = plant(name => part(name).geometry, map!, normalMap!, steel())
     this.scene.add(...all)
     return all
   }
@@ -262,8 +263,9 @@ export class Models {
     const skin = painted(part('body')), body = new T.Mesh(part('body').geometry, skin)
     body.position.set(60, 0, 16.62)
     const cloth = litByLamp(new T.MeshLambertMaterial({ vertexColors: true }))
-    const still = [body, new T.Mesh(part('mask').geometry, painted(part('mask'))),
-      new T.Mesh(part('iron').geometry, steel()), new T.Mesh(part('cloth').geometry, cloth)]
+    const still: T.Object3D[] = [body, new T.Mesh(part('mask').geometry, painted(part('mask'))),
+      new T.Mesh(part('iron').geometry, steel()), new T.Mesh(part('cloth').geometry, cloth),
+      dressCrowd(part, skin, litByLamp(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })))]
     this.scene.add(...still)
     // The arms belong to dummy.ts. The second is the left one, so it is turned over.
     const limbs = this.rides.house.limbs.flatMap((arm, side) => arm.map((joint, i) => {

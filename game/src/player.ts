@@ -6,8 +6,8 @@ import type { Ride } from './ride'
 import * as T from 'three'
 import type { Wall } from './greybox'
 import {
-  canPost, canTake, goalOf, itemsOf, newProgress, post, resumeAt, resumePoint, rideNames, rides, takePiece, takeTicket, worldOf,
-  type Piece, type Progress, type Ride as SearchedRide,
+  canPost, canTake, goalOf, itemsOf, newProgress, post, resumePoint, takePiece, takeTicket, worldOf,
+  type Piece, type Progress,
 } from './progress'
 
 const radius = 0.24
@@ -44,18 +44,6 @@ export class Player {
 
   get goal() { return this.ended ? { title: '', detail: '' } : goalOf(this.progress) }
   get items() { return itemsOf(this.progress) }
-  // For someone who has been lost for a while: the nearest ride not searched
-  // yet, or where to go when none is left.
-  get nudge() {
-    const away = (ride: SearchedRide) => {
-      // To the front door, not to where the house is left.
-      const { x, z } = checkpoints.find(({ name }) => name === (ride === 'house' ? '鬼屋' : resumeAt[ride]))!
-      return Math.hypot(x - this.camera.position.x, z - this.camera.position.z)
-    }
-    const left = rides.filter(ride => !this.progress.pieces.includes(ride)).sort((a, b) => away(a) - away(b))
-    return left.length ? `還沒找過${rideNames[left[0]]}。` : this.goal.detail
-  }
-
   constructor(
     private camera: T.PerspectiveCamera,
     private walls: Wall[],
@@ -120,7 +108,6 @@ export class Player {
     if (this.ended) return ''
     const said = this.rides.find(({ message }) => message)
     if (said) return said.message
-    if (this.near(-14.2, 19, 2.5)) return '單向入口，請從出口離園。'
     const world = worldOf(this.progress)
     if (!world.officeOpen && this.near(26, 16, 2)) return '辦公室鎖著。'
     if (!world.sideOpen && this.near(20, 23.5, 2.5)) return '側門鎖著。'

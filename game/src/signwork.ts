@@ -1,5 +1,6 @@
 // Everything painted on a board. All of it is set in type and drawn here, and
 // then left out in the rain for fifteen years.
+import { brush, print } from './fonts'
 type Ctx = CanvasRenderingContext2D
 type Draw = (ctx: Ctx, width: number, height: number) => void
 
@@ -74,38 +75,69 @@ function screws(ctx: Ctx, w: number, h: number, inset: number, r: number) {
 }
 
 let signs = 0
-// The park's own signs: dark enamel, a cream rim and cream letters.
-export const plate = (text: string): Draw => (ctx, w, h) => {
-  ctx.fillStyle = '#1f3438'
-  ctx.fillRect(0, 0, w, h)
-  ctx.strokeStyle = ctx.fillStyle = '#ecd9ac'
-  ctx.lineWidth = h * 0.028
-  ctx.strokeRect(h * 0.075, h * 0.075, w - h * 0.15, h * 0.85)
-  ctx.font = `bold ${h * 0.61}px serif`
-  ctx.textAlign = 'center'
-  ctx.fillText(text, w / 2, h * 0.725, w * 0.88)
-  weather(ctx, w, h, ++signs, 0.75)
-  screws(ctx, w, h, h * 0.15, h * 0.028)
+// Red enamel laid on by hand. Every letter sits a little off, the brush ran dry
+// in places and the rain has pulled some of it down.
+function letters(ctx: Ctx, text: string, x: number, y: number, size: number, pitch: number, seed: number) {
+  const random = dice(seed), chars = [...text]
+  const layer = document.createElement('canvas')
+  layer.width = ctx.canvas.width
+  layer.height = ctx.canvas.height
+  const ink = layer.getContext('2d')!
+  ink.textAlign = 'center'
+  ink.font = `bold ${size}px ${brush}`
+  ink.lineJoin = 'round'
+  chars.forEach((char, i) => {
+    const cx = x + pitch * (i - (chars.length - 1) / 2)
+    // Runs first, from the lower half of the letter.
+    for (let k = 0; k < 4; k++) {
+      const at = cx + size * (random() - 0.5) * 0.7, from = y - size * 0.3 * random(), long = size * (0.15 + 0.5 * random())
+      const run = ink.createLinearGradient(0, from, 0, from + long)
+      run.addColorStop(0, 'rgba(122,34,26,.75)')
+      run.addColorStop(1, 'rgba(122,34,26,0)')
+      ink.fillStyle = run
+      ink.fillRect(at, from, size * (0.012 + 0.018 * random()), long)
+    }
+    ink.save()
+    ink.translate(cx, y)
+    ink.rotate((random() - 0.5) * 0.05)
+    ink.fillStyle = ink.strokeStyle = '#8f2a20'
+    ink.lineWidth = size * 0.035
+    ink.fillText(char, 0, 0)
+    ink.strokeText(char, 0, 0)
+    ink.restore()
+  })
+  // Worn off again, down to the board.
+  ink.globalCompositeOperation = 'destination-out'
+  for (let i = 0; i < 90 * chars.length; i++) {
+    ink.globalAlpha = 0.25 + 0.75 * random()
+    ink.beginPath()
+    ink.ellipse(x + pitch * chars.length * (random() - 0.5), y + size * (0.2 - 1.1 * random()),
+      size * (0.004 + 0.03 * random() ** 3), size * (0.004 + 0.016 * random() ** 2), random() * 3, 0, 7)
+    ink.fill()
+  }
+  ctx.drawImage(layer, 0, 0)
 }
 
-// One character of the name over the gate, in a round-cornered frame.
-export const tile = (text: string, seed: number): Draw => (ctx, w, h) => {
-  ctx.fillStyle = '#e4d6b2'
+// A whitewashed board with its frame rusting through, for the names of places.
+export const board = (text: string): Draw => (ctx, w, h) => {
+  ctx.fillStyle = '#c9c1aa'
   ctx.fillRect(0, 0, w, h)
-  ctx.fillStyle = '#8c3a2f'
-  ctx.beginPath()
-  ctx.roundRect(w * 0.05, h * 0.05, w * 0.9, h * 0.9, w * 0.13)
-  ctx.fill()
-  ctx.strokeStyle = '#d6a94f'
-  ctx.lineWidth = w * 0.022
-  ctx.beginPath()
-  ctx.roundRect(w * 0.095, h * 0.095, w * 0.81, h * 0.81, w * 0.1)
-  ctx.stroke()
-  ctx.fillStyle = '#f1e4c4'
-  ctx.font = `bold ${h * 0.68}px serif`
-  ctx.textAlign = 'center'
-  ctx.fillText(text, w / 2, h * 0.745)
-  weather(ctx, w, h, 60 + seed, 1)
+  const count = [...text].length, size = Math.min(h * 0.74, w * 0.86 / count)
+  const seed = 200 + ++signs
+  weather(ctx, w, h, seed, 1.3)
+  letters(ctx, text, w / 2, h / 2 + size * 0.36, size, Math.min(size * 1.25, w * 0.9 / count), seed)
+  ctx.strokeStyle = '#4b382a'
+  ctx.lineWidth = h * 0.05
+  ctx.strokeRect(0, 0, w, h)
+  screws(ctx, w, h, h * 0.13, h * 0.026)
+}
+
+// One character of the name over the gate, on a sheet of its own.
+export const tile = (text: string, seed: number): Draw => (ctx, w, h) => {
+  ctx.fillStyle = '#c9c1aa'
+  ctx.fillRect(0, 0, w, h)
+  weather(ctx, w, h, 60 + seed, 1.5)
+  letters(ctx, text, w / 2, h * 0.5 + h * 0.3, h * 0.82, h, 60 + seed)
 }
 
 // The wall across the street: a night fair under a fan of rays.
@@ -167,7 +199,7 @@ export const welcome: Draw = (ctx, w, h) => {
   ctx.textAlign = 'center'
   ctx.lineJoin = 'round'
   const line = (text: string, y: number, size: number, color: string, under: string, span: number) => {
-    ctx.font = `bold ${size}px serif`
+    ctx.font = `bold ${size}px ${brush}`
     const chars = [...text]
     for (const [i, char] of chars.entries()) {
       const x = middle + span * w * (i / (chars.length - 1) - 0.5)
@@ -180,10 +212,6 @@ export const welcome: Draw = (ctx, w, h) => {
       ctx.fillText(char, x, y)
     }
   }
-  line('歡迎光臨', h * 0.32, h * 0.15, '#e9c66f', '#1d3a3c', 0.26)
-  line('卡哆里樂園', h * 0.7, h * 0.33, '#f2e6c8', '#8c3a2f', 0.5)
-  ctx.font = `bold ${h * 0.085}px sans-serif`
-  ctx.fillStyle = '#f0dfb4'
-  ctx.fillText([...'KADORI'].join('  '), middle, h * 0.958)
+  line('卡哆里樂園', h * 0.64, h * 0.36, '#f2e6c8', '#8c3a2f', 0.54)
   weather(ctx, w, h, 97, 1.5, 0.35)
 }

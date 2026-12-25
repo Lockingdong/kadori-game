@@ -1,6 +1,8 @@
 # 卡哆里｜開發交接
 
-**待驗候選版已完成，等製作人親自驗。** 版本 `0.1.0-alpha.48`，測試包用 `npm run pack` 產生。程式能做的都已做完，三輪完整遊玩模擬通過。下一步照 [docs/hands-on.md](docs/hands-on.md) 實測，再做 K11 盲測。故事以[故事大綱 v1.0](docs/story-outline.md) 為準，舊故事文件在 `docs/archive/`。
+**恐怖氛圍改版已做完全園，等製作人用電腦與 iPhone 看過**（[任務 N01～N03](docs/tasks.md)，看過才勾選）。改動已提交到本機 `main`，未 push。120 種順序的動線已重測。
+
+**仍是待驗候選版。** 版本 `0.1.0-alpha.51`，測試包用 `npm run pack` 產生。程式能做的都已做完。三輪完整遊玩模擬是 alpha.48 跑的，改版後沒有重跑。下一步照 [docs/hands-on.md](docs/hands-on.md) 實測，再做 K11 盲測。故事以[故事大綱 v1.0](docs/story-outline.md) 為準，舊故事文件在 `docs/archive/`。
 
 **新故事：** 樂園拆除前一晚，小宇拿著撕碎的尋人啟事找失蹤的孩子。五座設施（木馬、咖啡杯、八爪章魚、斷軌坡頂、鬼屋）各藏一片，順序自由，最後一片在辦公室。拼完才發現是自己，鏡中只有啟事與手電筒。回出口貼上啟事後離開，只有一個結局。以恐怖氛圍為主，不追逐、不突然驚嚇。
 
@@ -10,7 +12,7 @@
 - 走得到的地方全部比照咖啡杯的細緻度，遠景維持簡化。園名統一「卡哆里樂園／KADORI」，拿掉 WORLD，歡迎牆自訂版面。
 - 啟事照片用 Blender 做虛構孩子的黑白影印照。手維持中性，配深色外套袖口。
 - 音效以 CC0 錄音為主、合成音補足，已接入，還沒有人耳試聽。來源與重做方式在 [docs/sound-sources.md](docs/sound-sources.md)。
-- 這輪只做繁中，不做改鍵。設定、製作名單、方向鍵與卡關提示已完成。
+- 這輪只做繁中，不做改鍵。設定、製作名單與方向鍵已完成，卡關提示已隨畫面上的目標一起移除。
 - 視覺錯覺（H06）這輪不做，K11 盲測後再評估。
 - 結尾已改為淡黑、片名、製作、虛構聲明，最後才出現「回到標題」。署名暫用「卡哆里製作組」，發布前確認。
 - 首次載入 5 MB 內、全部 20 MB 內（目前約 4.1 MB、12 MB）。`?test` 先保留。
@@ -53,6 +55,12 @@
 
 **分區載入：** `models.ts` 的 `first` 是進入前要等的，`later` 記下其餘模型的位置，由近到遠在背景載入。失敗依 `waits` 重試，再不行就由暫停選單的「重新載入場景」或恢復連線補載。
 
+**全園氛圍：** `reeds.ts` 是芒草，`trails` 是小路，`built` 是不長草的建物範圍（新增建物要補），`deepAt()` 回答某點是否在草裡，19 公尺外換成少量寬葉。`leftovers.ts` 是遺留物與它們的小碰撞牆。霧在 `lantern.ts` 的 `mistParts`，距離在 `daylight.ts` 的 `darkness`，室內由 `main.ts` 的 `shelter()` 關掉。招牌一律用 `greybox.ts` 的 `name()`，新字要先加進 `fonts.ts` 的 `brushed`。`orders.test.mjs` 的動線測試加 `WAYS=1` 會列出每段距離。
+
+**鬼屋：** 怒臉、光頭人偶頭與防塵布都在 `assets/models/house.py`（`--look mask` 等只算圖、不輸出）。`crowd.ts` 是人偶的位置、碰撞與組裝，沿用鐵網人偶的身體，看不到的房間由 `lookIn()` 收起。
+
+**字型：** 兩套 OFL 字型裁成只含遊戲用字。改過任何文字都要重跑 `assets/fonts/cut.py`，`fonts.test.mjs` 會抓到漏字。原始字型不入庫。
+
 **共用表面：** `surfaces.py` 是水泥、灰泥、木板、鐵皮、地磚與樹葉，`cladding.ts` 的 `clad(名稱)` 套用，顏色仍由各物件決定。招牌的舊化在 `signwork.ts`，植栽與圍欄在 `garden.ts`。啟事照片由 `portrait.py` 算圖，`paper.ts` 的 `loadPortrait()` 在開始前載入，失敗就畫簡圖。
 
 **模型：** `assets/models/` 的腳本用 Blender 產生 `game/public/assets/` 的 GLB。`models.ts` 載入後藏起 `greybox.ts` 以 `mark()` 標成同名的白模，以及 `name` 同名的單件，載入失敗就保留。會動的杯子掛在 `cups.cup`，會動的手臂與座艙掛在 `octopus.arm`、`octopus.cabin`。碰撞仍在 `entrance.ts` 與 `route.ts`，改尺寸時兩邊要一起改。木馬掛在 `carousel.turning` 下整座一起轉。新增模型要同步 `check.mjs` 的 `models`、`models.test.mjs` 與清冊。鏽色保持褐色，避免像血跡。`wear.py` 是花紋與舊化的共用工具，`look.py` 可算出單張檢查圖。三種杯色在 `cups.glb` 的同一張圖上下排列，`models.ts` 的 `bandShare` 要與 `cups.py` 的 `ROWS['band']` 一致。碎片旁的表面要保持偏暗，避免淺色掉漆混淆。
@@ -71,7 +79,7 @@
 
 **聲音：** `ambience.ts` 是各層的順序、位置影響與合成循環音（可測試）。`tapes.ts` 下載錄音，`sound.ts` 有錄音就播錄音，否則用合成音。`assets/audio/cut.py` 剪出 8 個檔案與 `clips.json`（每段的位置），音量在 `sound.ts` 的 `trims` 與各 `clip()`。腳步地面由 `ground.ts` 的 `pavedAt()` 判斷。`thin()` 逐片淡出，`surround()` 依所在位置調整。拍數與距離仍可在測試選單調整。
 
-**介面：** `objective.ts` 讓目標 6 秒後淡出，60 秒沒進展再提醒，3 分鐘起顯示 `player.nudge`。`book.ts` 是物品冊。`settings.ts` 以輸入框的 id 存取設定，新增一項要同步 `index.html` 的 `#options`。亮度是 `toneMappingExposure`，自訂著色器要包 `tonemapping_fragment` 才會跟著變。目標文字為暫定稿。
+**介面：** 畫面上沒有目標，只寫在 `book.ts` 的物品冊。`settings.ts` 以輸入框的 id 存取設定，新增一項要同步 `index.html` 的 `#options`。亮度是 `toneMappingExposure`，自訂著色器要包 `tonemapping_fragment` 才會跟著變。目標文字為暫定稿。
 
 **已移除：** 比對、出口循環、廣播、時刻、合照、真相演出、第一人稱的門票手錶，以及「即拍即取」攝影攤與辦公室的空公告欄（後兩項在 alpha.38 移除），需要參考時從 git `cd430b4` 取回。
 
@@ -79,4 +87,4 @@
 
 **手機實測：** iPhone Safari 已在 alpha.13 試玩，回報整體 OK、都是 60 fps，無阻擋問題，靈敏度維持預設 5。機型、iOS 版本、載入秒數、下載量、音訊、中斷恢復與截圖未逐項回報。目前沒有 Android 手機，A03、C04 不勾選，也不擋後續工作。
 
-**其他：** 鬼屋巨臉的實拍出處待查，見[參考素材](references/README.md)。JS 約 786 kB，仍有體積警告。素材共約 12 MB（含音效），進入前約需 4.1 MB。
+**其他：** 鬼屋怒臉已改為原創造型，概念圖所參考的實拍出處仍待查，見[參考素材](references/README.md)。JS 約 786 kB，仍有體積警告。素材共約 12.2 MB（含音效），進入前約需 4.1 MB。

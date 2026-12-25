@@ -1,6 +1,6 @@
-# What stands along the paths: `bush`, `tree` and `tuft` of grass, two metres
-# of `fence` between two posts, on the low wall, and the `post` of a sign that
-# faces south. Each round its own origin on the ground. The two pictures of the
+# What stands along the paths: `bush`, `tree`, `tuft` of grass, and two
+# metres of `fence` between two posts, on the low wall. Each round its own
+# origin on the ground. The two pictures of the
 # plants are their colour and, where relief would be, their outline.
 # From the project root:
 #   blender --background --factory-startup --python assets/models/garden.py
@@ -208,24 +208,6 @@ def ironwork():
         lathe_at(fence, (x, 0.97, 0), [(0.0095, 0), (0.021, 0.02), (0, 0.075)], IRON, 5)
     fence.build('fence', material, 'edges')
 
-    # The board itself, 2.6 by 0.65 with its middle at 2, is drawn by the game.
-    post = Shape()
-    lathe_at(post, (0, 0, -0.1), [(0.17, -0.02), (0.17, 0.05), (0.13, 0.09), (0.085, 0.11), (0.075, 0.3), (0.05, 0.36), (0.045, 2.42), (0.06, 2.44), (0.06, 2.47), (0.035, 2.5), (0.05, 2.56), (0.035, 2.61), (0, 2.63)], IRON, 14)
-    for y in (0.62, 1.55):
-        lathe_at(post, (0, y, -0.1), [(0.046, -0.03), (0.06, 0), (0.046, 0.03)], GOLD, 14)
-    w, h = 1.3, 0.325
-    for y in (2 - h - 0.018, 2 + h + 0.018):
-        post.block(0, y, 0, 2 * w + 0.09, 0.045, 0.14, IRON, 0.5)
-    for x in (-w - 0.02, w + 0.02):
-        post.block(x, 2, 0, 0.045, 2 * h + 0.02, 0.14, IRON, 0.5)
-    for y in (1.8, 2.2):
-        post.block(0, y, -0.066, 2 * w, 0.05, 0.03, IRON, 0.5)
-    for side in (-1, 1):
-        # Scrolls that carry the board.
-        hose(post, [(side * r, y, -0.1) for r, y in ((.05, 1.3), (.12, 1.47), (.3, 1.58), (.55, 1.63), (.8, 1.645))], [0.014] * 5, IRON, 6)
-        hose(post, [(side * (0.26 + 0.075 * math.cos(t)), 1.5 + 0.075 * math.sin(t), -0.1) for t in np.linspace(1.2, 6.6, 9)], [0.009] * 9, GOLD, 5)
-    settle(post.build('post', material, 'edges'), 0.2, 0.5, 14)
-
 
 start()
 with tempfile.TemporaryDirectory() as folder:
@@ -240,6 +222,6 @@ with tempfile.TemporaryDirectory() as folder:
         links.new(cut.outputs['Color'], nodes['Principled BSDF'].inputs['Alpha'])
         for l in list(nodes['Principled BSDF'].inputs['Normal'].links):
             links.remove(l)
-        for name, x, y in (('tree', 2.6, 3), ('tuft', -1.4, -1.2), ('fence', -2.6, 1), ('post', -3.4, 3.4)):
+        for name, x, y in (('tree', 2.6, 3), ('tuft', -1.4, -1.2), ('fence', -2.6, 1)):
             bpy.data.objects[name].location = (x, y, 0)
         look(sys.argv[-1], eye=(-1.0, -5.5, 1.9), to=(0, 2, 1.7))

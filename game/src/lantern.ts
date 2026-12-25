@@ -22,14 +22,56 @@ export const lantern = {
   mirrored: { value: 0 },
   // What is left of it everywhere. Set by daylight.ts, never by hand.
   dusk: { value: 1 },
+  // The fog that lies on the ground: its colour, how thick it is, and how much
+  // of it whoever looks is standing in. None indoors.
+  mistColor: { value: new T.Color() },
+  mist: { value: 0 },
+  outside: { value: 1 },
 }
+// Metres over which it thins out upwards. Whatever is taller stands clear of it.
+const mistHeight = 1.6
+// How thick it has to be for the ground to be gone at this many metres.
+export const mistFor = (metres: number) => 2.45 / metres
 
 const n = (value: number) => value.toFixed(3)
+
+// Also used by the sky in park.ts, so both end in the same fog.
+export const mistParts = /* glsl */`
+  uniform vec3 lampAt, lampTo, mistColor;
+  uniform float lampLevel, mist, outside;
+  // The share of the view that fog has taken, along the way to a place.
+  float mistOver(vec3 from, vec3 to) {
+    vec3 way = to - from;
+    float rise = way.y / ${n(mistHeight)};
+    float thin = abs(rise) < 0.001 ? 1.0 : (1.0 - exp(-rise)) / rise;
+    float all = mist * outside * length(way) * exp(-max(0.0, from.y) / ${n(mistHeight)}) * thin;
+    return 1.0 - exp(-all * all);
+  }
+  // The beam itself, lit up by the fog between here and there.
+  vec3 beamOver(vec3 from, vec3 to) {
+    float light = 0.0;
+    if (lampLevel * mist * outside > 0.0) {
+      vec3 way = to - from;
+      float far = length(way), before = 0.25, reach = 0.6;
+      way /= far;
+      for (int i = 0; i < 5; i++) {
+        float stretch = max(0.0, min(far, reach) - before), middle = before + 0.5 * stretch;
+        vec3 ray = from + way * middle - lampAt;
+        float away = length(ray);
+        light += stretch * smoothstep(0.87, 1.0, dot(ray, lampTo) / away) / (3.0 + away * away);
+        before = reach;
+        reach *= 2.2;
+      }
+    }
+    return min(1.0, mist * 6.0) * lampLevel * outside * light * vec3(0.13, 0.12, 0.1);
+  }
+`
+
 const parts = /* glsl */`
   varying vec3 vPlace;
   uniform sampler2D wear;
-  uniform vec3 lampAt, lampTo;
-  uniform float lampLevel, gloom, dusk, mirrored;
+  uniform float gloom, dusk, mirrored;
+  ${mistParts}
   float within(float v, float a, float b) { return step(a, v) * step(v, b); }
   float shadeAt(vec3 p) {
     if (p.y < -0.1 || p.y > 3.2 || p.z < 11.95 || p.z > 26.9) return 1.0;
@@ -51,7 +93,7 @@ const parts = /* glsl */`
   }
   vec3 lampOn(vec3 p, vec3 facing) {
     if (lampLevel <= 0.0) return vec3(0.0);
-    float light = beam(lampAt, lampTo, p, facing, 30.0);
+    float light = beam(lampAt, lampTo, p, facing, 62.0);
     // Seen from the lamp's own image behind the glass, through its frame.
     if (mirrored > 0.0 && lampAt.x > 20.0 && lampAt.x < 29.0 && lampAt.z > 17.0 && lampAt.z < ${n(glass.z)} && p.z < ${n(glass.z - 0.02)}
       && p.z > 16.9 && p.x > 19.9 && p.x < 29.0 && p.y < 3.6) {
@@ -60,7 +102,7 @@ const parts = /* glsl */`
       vec2 off = abs(cross.xy - vec2(${n(glass.x)}, ${n(glass.y)}));
       float open = smoothstep(${n(glass.width / 2)}, ${n(glass.width / 2 - 0.12)}, off.x)
         * smoothstep(${n(glass.height / 2)}, ${n(glass.height / 2 - 0.12)}, off.y);
-      light += open * beam(image, vec3(lampTo.xy, -lampTo.z), p, facing, 24.0);
+      light += open * beam(image, vec3(lampTo.xy, -lampTo.z), p, facing, 48.0);
     }
     return lampLevel * light * vec3(1.0, 0.88, 0.68);
   }
@@ -95,6 +137,8 @@ export function litByLamp<M extends T.MeshLambertMaterial | T.MeshBasicMaterial>
       .replace('#include <color_fragment>', '#include <color_fragment>' + (wears ? worn : ''))
       .replace('#include <opaque_fragment>', `
         outgoingLight = outgoingLight * dusk * shadeAt(vPlace) + diffuseColor.rgb * lampOn(vPlace, ${facing});
+        // wet
+        outgoingLight = mix(outgoingLight, mistColor, mistOver(cameraPosition, vPlace)) + beamOver(cameraPosition, vPlace);
         #include <opaque_fragment>`)
   }
   material.customProgramCacheKey = () => 'lamp ' + wears + facing

@@ -3,7 +3,8 @@ import { disc, slab, strip, type Area, type Paving } from './ground'
 import { clad, type Surface } from './cladding'
 import { litByLamp } from './lantern'
 import { paintTicket } from './paper'
-import { plate } from './signwork'
+import { print } from './fonts'
+import { board } from './signwork'
 
 export type Wall = { x: number; z: number } & (
   { width: number; depth: number } | { radius: number }
@@ -36,7 +37,7 @@ export function createTicket() {
 }
 
 // All dimensions are metres. Keep static pieces batched by shape, including
-// the plantings and railings. Tickets and readable signs stay separate.
+// the plantings and railings. Tickets and signs stay separate.
 export function createGreybox() {
   const group = new T.Group()
   const walls: Wall[] = []
@@ -50,7 +51,6 @@ export function createGreybox() {
   const batches: Batch[] = []
   const marks: Mark[] = []
   const areas: Area[] = []
-  const signs: { x: number; z: number; angle: number }[] = []
   let marking = ''
   function mark(name: string, build: () => void) {
     marking = name
@@ -91,7 +91,7 @@ export function createGreybox() {
       group.add(mesh)
     }
     batches.length = 0
-    return { group, walls, marks, areas, signs }
+    return { group, walls, marks, areas }
   }
   function box(x: number, y: number, z: number, w: number, h: number, d: number, color: number) {
     return piece(cube, x, y, z, w, h, d, color)
@@ -159,17 +159,12 @@ export function createGreybox() {
     group.add(board)
     return board
   }
-  function label(text: string, x: number, y: number, z: number, angle = 0, width = 2.6) {
-    const board = panel(x + 0.055 * Math.sin(angle), y, z + 0.055 * Math.cos(angle), width, width / 4, angle, 160, plate(text))
-    box(x, y, z, width, width / 4, 0.1, iron).rotation.y = angle
-    return board
+  // The name of a place, in the sign painter's hand.
+  function name(text: string, x: number, y: number, z: number, angle = 0, width = 2.6, height = width / 3.4) {
+    panel(x + 0.055 * Math.sin(angle), y, z + 0.055 * Math.cos(angle), width, height, angle, 256, board(text))
+    box(x, y, z, width, height, 0.1, iron).rotation.y = angle
   }
-  function sign(text: string, x: number, z: number, angle = 0) {
-    mark('garden', () => solid(x, z, 0.14, 0.14, 1.7, iron))
-    signs.push({ x, z, angle })
-    label(text, x, 2, z, angle)
-  }
-  return { group, walls, mark, surface, paved, box, solid, cylinder, ball, awning, foliage, path, panel, label, sign, finish }
+  return { group, walls, mark, surface, paved, box, solid, cylinder, ball, awning, foliage, path, panel, name, finish }
 }
 
 // The outline of trees seen from far off: a ball pushed in and out.
@@ -196,7 +191,7 @@ export function condemned(ctx: CanvasRenderingContext2D, w: number, h: number, g
   ctx.beginPath()
   ctx.ellipse(w / 2, h * 0.44, w * 0.38, w * 0.36, -0.2, 0.3, 6.35)
   ctx.stroke()
-  ctx.font = `bold ${w * 0.46}px serif`
+  ctx.font = `bold ${w * 0.46}px ${print}`
   ctx.textAlign = 'center'
   ctx.fillText('拆', w / 2, h * 0.44 + w * 0.17)
   // Runs where the can was held too long.

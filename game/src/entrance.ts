@@ -3,6 +3,7 @@ import { drawParts } from './paper'
 import { rides } from './progress'
 import { sheet, sheetSize } from './sheet'
 import { condemned, createGreybox, createTicket, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
+import { buildLeftovers } from './leftovers'
 import { buildRoute } from './route'
 import { tile, welcome } from './signwork'
 import { buildHillside } from './park'
@@ -83,7 +84,7 @@ export const ground = -0.02
 export const boardAt = { x: -6.14, y: 1.65, z: 18.05 }
 
 function ticketPlaza(layout: Greybox) {
-  const { box, solid, label, awning, panel, mark, paved, surface } = layout
+  const { box, solid, name, awning, panel, mark, paved, surface } = layout
   // Everything marked is drawn as in assets/models once models.ts has it. The
   // walls are always these.
   // The tall west wing and three covered bays share the front of the park.
@@ -112,7 +113,7 @@ function ticketPlaza(layout: Greybox) {
     for (const x of [-19.4, -18.8, -16.8, -16.2]) box(x, 1.48, 17.95, 0.06, 1.16, 0.08, ivory)
     box(-17.8, 2.44, 17.62, 3.65, 0.11, 1, iron).rotation.x = -0.34
   })
-  label('售 票 亭', -17.8, 2.98, 17.9, Math.PI)
+  name('售票亭', -17.8, 2.98, 17.9, Math.PI)
   mark('entrance', () => {
     for (const x of pillars) solid(x, 19, 0.64, 3, 3.5, red)
     for (const { x, color } of awnings) {
@@ -130,14 +131,9 @@ function ticketPlaza(layout: Greybox) {
     for (let y = 0.2; y < 3.4; y += 0.3) box(-9.5, y, 19.2, 5.1, 0.05, 0.06, iron)
     for (const x of [-6.3, -1.7]) solid(x, 18.8, 0.24, 3.5, 1.05, teal)
   })
-  label('入口 ↑', -14.2, 2.8, 21.2)
-  label('禁止逆行', -14.2, 2.65, 17.2, Math.PI)
-  // Both are also seen from behind: on the way out, and in the last view.
-  for (const angle of [0, Math.PI]) {
-    label('出 口', -4, 3.1, 16.65, angle, 3)
-    label('出 口', -4, 3.1, 21.16, angle)
-  }
-  label('出 口', -0.91, 2.1, 19, Math.PI / 2, 2.2)
+  // The only way out, seen from inside the park. High enough that its back
+  // stays out of the last view from the street.
+  name('出口', -4, 3.62, 17.16, Math.PI, 2.4)
   // The notice board. Four corners of old tape are all that is left of what
   // hung in the middle.
   const { x: bx, y: by, z: bz } = boardAt
@@ -183,6 +179,7 @@ export function createEntrance() {
   const notice = ticketPlaza(layout)
   buildRoute(layout)
   buildHillside(layout)
+  buildLeftovers(group, layout.walls)
 
   function ticket(x: number, y: number, z: number) {
     const paper = createTicket()
