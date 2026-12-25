@@ -142,8 +142,11 @@ function ticketPlaza(layout: Greybox) {
   for (let y = 0.2; y < 3.4; y += 0.3) box(-9.5, y, 19.2, 5.1, 0.05, 0.06, iron)
   label('入口 ↑', -14.2, 2.8, 21.2)
   label('禁止逆行', -14.2, 2.65, 17.2, Math.PI)
-  label('出 口', -4, 3.1, 16.65, Math.PI, 3)
-  label('出 口', -4, 3.1, 21.16)
+  // Both are also seen from behind: on the way out, and in the last view.
+  for (const angle of [0, Math.PI]) {
+    label('出 口', -4, 3.1, 16.65, angle, 3)
+    label('出 口', -4, 3.1, 21.16, angle)
+  }
   label('出 口', -0.91, 2.1, 19, Math.PI / 2, 2.2)
   for (const x of [-6.3, -1.7]) solid(x, 18.8, 0.24, 3.5, 1.05, teal)
   // The notice board. Four corners of old tape are all that is left of what
