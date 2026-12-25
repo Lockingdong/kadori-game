@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>卡哆里｜最後一位遊客</title>
+  <title>卡哆里</title>
   <style>
     :root {
       --left:max(12px, env(safe-area-inset-left));
@@ -73,12 +73,12 @@
     #menu input[type=range] {min-width:0;width:100%;height:48px}
     #subtitles {justify-self:end;width:22px;height:22px}
     #menu output {color:#ffda99;font-variant-numeric:tabular-nums;text-align:right}
-    #notice,#storage,#saveState {font-size:14px;line-height:1.5;color:#ffd99b}
+    #notice,#storage,#saveState,#scenery {font-size:14px;line-height:1.5;color:#ffd99b}
     #actions {display:flex;gap:10px;margin-top:14px}
     #actions button {flex:1;padding:0 6px}
     #resume {background:#ffda99;color:#19232b;font-weight:bold}
     #resume:hover,#resume:focus-visible {background:#fff1d6}
-    #actions button:disabled {opacity:.5;cursor:default}
+    #actions button:disabled,#starts button:disabled {opacity:.5;cursor:default}
     @media (max-height:420px), (max-width:390px) {
       #menu section {padding:8px 16px}
       #menu h2 {font-size:20px;margin:0 0 4px}
@@ -200,6 +200,8 @@
       <label>聲音字幕<input id="subtitles" type="checkbox" checked><output for="subtitles"></output></label>
       <div id="storage" role="status"></div>
       <div id="saveState" role="status"></div>
+      <div id="scenery" role="status"></div>
+      <button id="refetch" hidden>重新載入場景</button>
       <div id="actions">
         <button id="reset">回安全點</button>
         <button id="resume">繼續</button>

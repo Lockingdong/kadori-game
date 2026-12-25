@@ -80,8 +80,8 @@ def awning(material):
 
 
 def signs(paint):
-    """What holds up the six name tiles, over the awnings."""
-    centres = [-16.375 + i * 2.75 for i in range(6)]
+    """What holds up the five name tiles, between the awnings."""
+    centres = [-15 + i * 2.75 for i in range(5)]
     z = 19
     for x in centres:
         paint.block(x, 5.77, z, 1.4, 1.4, 0.1, iron, 0.75)

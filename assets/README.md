@@ -12,6 +12,13 @@ blender --background --factory-startup --python assets/models/carousel.py
 blender --background --factory-startup --python assets/models/cups.py
 blender --background --factory-startup --python assets/models/octopus.py
 blender --background --factory-startup --python assets/models/ground.py
+blender --background --factory-startup --python assets/models/surfaces.py
+blender --background --factory-startup --python assets/models/station.py
+blender --background --factory-startup --python assets/models/house.py
+blender --background --factory-startup --python assets/models/office.py
+blender --background --factory-startup --python assets/models/garden.py
+blender --background --factory-startup --python assets/models/hand.py
+blender --background --factory-startup --python assets/models/portrait.py
 ```
 
 ## 權利清冊

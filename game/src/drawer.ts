@@ -18,7 +18,7 @@ export class Drawer implements Ride {
   readonly piece = 'office'
   readonly work = new Effort(3.2)
   readonly message = ''
-  private box = new T.Group()
+  readonly box = new T.Group()
   private paper = torn('office')
   private time = 0
 
@@ -28,6 +28,7 @@ export class Drawer implements Ride {
       const mesh = new T.Mesh(cube, litByLamp(new T.MeshLambertMaterial({ color })))
       mesh.position.set(...at)
       mesh.scale.set(...size)
+      mesh.name = 'office'
       this.box.add(mesh)
     }
     const steel = 0x6f7a74, inside = 0x3d4441

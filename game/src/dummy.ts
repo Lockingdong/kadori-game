@@ -27,11 +27,15 @@ export class Dummy implements Ride {
   private paper = torn('house')
   private wait = 0
 
+  // Each arm in three, from the shoulder down, for models.ts to dress.
+  readonly limbs: T.Group[][] = []
+
   constructor(scene: T.Object3D, private camera: T.Camera) {
     const skin = litByLamp(new T.MeshLambertMaterial({ color: 0xb0a78f }))
     const sleeve = litByLamp(new T.MeshLambertMaterial({ color: 0x858075 }))
     const limb = (to: T.Group, material: T.Material, r: number, length: number, x = 0, z = 0) => {
       const mesh = new T.Mesh(new T.CapsuleGeometry(r, length - r, 4, 12), material)
+      mesh.name = 'house'
       mesh.position.set(x, -length / 2, z)
       to.add(mesh)
       return mesh
@@ -49,6 +53,7 @@ export class Dummy implements Ride {
       elbow.add(fingers)
       arm.add(elbow)
       scene.add(arm)
+      this.limbs.push([arm, elbow, fingers])
     }
     const other = new T.Group(), bent = new T.Group(), open = new T.Group()
     build(this.arm, this.elbow, this.fingers)

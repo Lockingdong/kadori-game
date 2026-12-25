@@ -4,62 +4,33 @@ import { rides } from './progress'
 import { sheet, sheetSize } from './sheet'
 import { condemned, createGreybox, createTicket, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
 import { buildRoute } from './route'
+import { tile, welcome } from './signwork'
 import { buildHillside } from './park'
 
-// Six white tiles over the six awnings. Both faces read from right to left,
-// so each tile carries a different character on its street and park sides.
-function nameTiles({ box, panel, mark }: Greybox, centres: number[]) {
-  const name = [...'卡哆里遊樂園']
-  for (const [i, x] of centres.entries()) {
+// The five characters of the name stand between the six awnings. Both faces
+// read from left to right, so each board carries one on its street side and
+// another on its park side.
+export const nameAt = Array.from({ length: 5 }, (_, i) => -15 + i * 2.75)
+function nameTiles({ box, panel, mark }: Greybox) {
+  const name = [...'卡哆里樂園']
+  for (const [i, x] of nameAt.entries()) {
     mark('entrance', () => {
       for (const dx of [-0.4, 0.4]) box(x + dx, 4.7, 19, 0.07, 1.1, 0.07, iron)
       box(x, 5.75, 19, 1.44, 1.44, 0.12, iron)
     })
-    for (const side of [1, -1]) {
-      const char = name[side > 0 ? name.length - 1 - i : i]
-      panel(x, 5.75, 19 + side * 0.07, 1.36, 1.36, side > 0 ? 0 : Math.PI, 192, (ctx, w, h) => {
-        ctx.fillStyle = '#ece6d6'
-        ctx.fillRect(0, 0, w, h)
-        ctx.fillStyle = '#2b57a6'
-        ctx.font = 'bold 158px serif'
-        ctx.textAlign = 'center'
-        ctx.fillText(char, w / 2, 152)
-      })
-    }
+    for (const side of [1, -1])
+      panel(x, 5.75, 19 + side * 0.07, 1.36, 1.36, side > 0 ? 0 : Math.PI, 256, tile(name[side > 0 ? i : name.length - 1 - i], i + 9 * side))
   }
 }
 
 // The painted retaining wall, across the street from the exit gate.
-function welcomeWall({ solid, box, panel }: Greybox) {
+function welcomeWall({ solid, box, panel, surface }: Greybox) {
   const x = -11, z = 37.2, width = 19, height = 5.4
-  solid(x, z, width, 0.5, height, 0x8a7a55)
-  box(x, height + 0.05, z, width + 0.3, 0.18, 0.7, stone)
-  panel(x, height / 2, z - 0.27, width, height, Math.PI, 512, (ctx, w, h) => {
-    ctx.fillStyle = '#d9a52e'
-    ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#96342b'
-    ctx.fillRect(0, h * 0.84, w, h * 0.1)
-    ctx.textAlign = 'center'
-    ctx.lineJoin = 'round'
-    function line(text: string, y: number, size: number, color: string, span: number) {
-      ctx.font = `bold ${size}px serif`
-      // Spread the characters evenly, as on the painted original.
-      const chars = [...text]
-      for (const [i, char] of chars.entries()) {
-        const cx = w / 2 + span * w * (i / (chars.length - 1) - 0.5)
-        ctx.lineWidth = size * 0.07
-        ctx.strokeStyle = '#4b2a1c'
-        ctx.strokeText(char, cx, y)
-        ctx.fillStyle = color
-        ctx.fillText(char, cx, y)
-      }
-    }
-    line('歡迎光臨', h * 0.25, 96, '#3565b5', 0.5)
-    line('卡哆里遊樂園', h * 0.6, 168, '#a8352c', 0.78)
-    ctx.font = 'bold 56px sans-serif'
-    ctx.fillStyle = '#3565b5'
-    ctx.fillText('WELCOME TO THE KADORI WORLD', w / 2, h * 0.77, w * 0.86)
+  surface('concrete', () => {
+    solid(x, z, width, 0.5, height, 0x8a7a55)
+    box(x, height + 0.05, z, width + 0.3, 0.18, 0.7, stone)
   })
+  panel(x, height / 2, z - 0.27, width, height, Math.PI, 512, welcome)
 }
 
 // One low wall runs through the east gate post, on both sides of the gate.
@@ -112,7 +83,7 @@ export const ground = -0.02
 export const boardAt = { x: -6.14, y: 1.65, z: 18.05 }
 
 function ticketPlaza(layout: Greybox) {
-  const { box, solid, label, awning, panel, mark, paved } = layout
+  const { box, solid, label, awning, panel, mark, paved, surface } = layout
   // Everything marked is drawn as in assets/models once models.ts has it. The
   // walls are always these.
   // The tall west wing and three covered bays share the front of the park.
@@ -124,7 +95,7 @@ function ticketPlaza(layout: Greybox) {
   })
   mark('ground', () => box(-10, -0.07, 21, 29, 0.1, 18, stone))
   paved('plaza', -10, 21, 29, 18)
-  box(-15, -0.01, 17, 4, 0.04, 14, 0x8a7970)
+  surface('concrete', () => box(-15, -0.01, 17, 4, 0.04, 14, 0x8a7970))
   for (let z = 11; z < 24; z += 2) box(-15, 0.012, z, 4, 0.004, 0.025, iron)
   for (const x of [-16.84, -13.16]) box(x, 0.014, 17, 0.055, 0.008, 14, gold)
 
@@ -151,7 +122,7 @@ function ticketPlaza(layout: Greybox) {
       box(x, 3.36, 20.72, 2.72, 0.34, 0.06, color)
     }
   })
-  nameTiles(layout, awnings.map(({ x }) => x))
+  nameTiles(layout)
   welcomeWall(layout)
   // The street ends at the canopy. The centre bay is a closed shutter.
   mark('entrance', () => {
@@ -191,7 +162,7 @@ function ticketPlaza(layout: Greybox) {
   })
   notice.visible = false
   exitWall(layout)
-  solid(-1.25, 28.5, 0.2, 19, 0.65, stone)
+  surface('concrete', () => solid(-1.25, 28.5, 0.2, 19, 0.65, stone))
   for (let z = 20; z <= 38; z++) box(-1.25, 1, z, 0.08, 1, 0.08, iron)
   box(-1.25, 1.46, 29, 0.09, 0.09, 18, iron)
   mark('ground', () => box(-16.5, -0.042, 30, 30, 0.08, 8, 0x555458))

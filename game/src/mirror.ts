@@ -5,9 +5,10 @@ import { glass, lantern, litByLamp } from './lantern'
 import { picture } from './paper'
 import { rides } from './progress'
 import { sheetSize } from './sheet'
+import { weather } from './signwork'
 
 // Seen only in the mirror: the light and the notice, with nobody holding them.
-const mirrorOnly = 1
+export const mirrorOnly = 1
 const across = 18, down = 30
 const cloth = { width: glass.width + 0.4, top: glass.y + glass.height / 2 + 0.13 }
 const slideTime = 2.2
@@ -25,13 +26,53 @@ function disc() {
   return new T.CanvasTexture(face)
 }
 
+// An old bed sheet: folded away for years, then hung up in the damp.
+function stained() {
+  const face = document.createElement('canvas')
+  face.width = 512
+  face.height = 768
+  const ctx = face.getContext('2d')!
+  ctx.fillStyle = '#8d8674'
+  ctx.fillRect(0, 0, 512, 768)
+  // Threads, then the creases it was folded along.
+  for (let i = 0; i < 512; i += 2) {
+    ctx.fillStyle = i % 4 ? '#00000008' : '#ffffff07'
+    ctx.fillRect(i, 0, 1, 768)
+    ctx.fillRect(0, i * 1.5, 512, 1)
+  }
+  for (const [x, y, w, h] of [[128, 0, 2, 768], [256, 0, 2, 768], [384, 0, 2, 768], [0, 192, 512, 2], [0, 384, 512, 2], [0, 576, 512, 2]]) {
+    ctx.fillStyle = '#5a53441c'
+    ctx.fillRect(x, y, w, h)
+    ctx.fillStyle = '#fff6dd10'
+    ctx.fillRect(x + (w < h ? 2 : 0), y + (w < h ? 0 : 2), w, h)
+  }
+  weather(ctx, 512, 768, 83, 0)
+  // Tide marks where water rose and dried.
+  ctx.strokeStyle = '#4d3f2433'
+  for (const [x, y, r] of [[90, 690, 120], [430, 740, 150], [330, 90, 70]]) {
+    ctx.fillStyle = '#4d3f241c'
+    ctx.beginPath()
+    for (let i = 0; i <= 40; i++) {
+      const a = i / 40 * 2 * Math.PI, far = r * (1 + 0.12 * Math.sin(a * 3 + x) + 0.06 * Math.sin(a * 7 + y))
+      ctx.lineTo(x + far * Math.cos(a), y + far * Math.sin(a) * 0.8)
+    }
+    ctx.closePath()
+    ctx.lineWidth = 4
+    ctx.fill()
+    ctx.stroke()
+  }
+  const map = new T.CanvasTexture(face)
+  map.colorSpace = T.SRGBColorSpace
+  return map
+}
+
 // Beside the side door of the office, under a sheet until the notice is whole.
 export class Mirror {
   private mirror: Reflector
   // Stands in for the reflection from too far away to matter.
   private dull: T.Mesh
   private sheet: T.Mesh<T.PlaneGeometry>
-  private torch = model()
+  readonly torch = model()
   private glow: T.Sprite
   private notice: T.Mesh
   private bare = false
@@ -47,7 +88,7 @@ export class Mirror {
       group.add(face)
     }
     this.sheet = new T.Mesh(new T.PlaneGeometry(1, 1, across, down),
-      litByLamp(new T.MeshLambertMaterial({ color: 0x8d8674, side: T.DoubleSide })))
+      litByLamp(new T.MeshLambertMaterial({ map: stained(), side: T.DoubleSide })))
     this.sheet.frustumCulled = false
     group.add(this.sheet)
 

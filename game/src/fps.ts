@@ -10,7 +10,7 @@ export function bindFps() {
   const frames: number[] = []
   let total = 0
   let shown = 0
-  return (delta: number) => {
+  return (delta: number, { calls, triangles }: { calls: number; triangles: number }) => {
     if (delta <= 0) return
     frames.push(delta)
     total += delta
@@ -21,6 +21,6 @@ export function bindFps() {
     readout.hidden = false
     const rate = (frames.length * 1000 / total).toFixed(1)
     const slowest = Math.round(frames.reduce((a, b) => Math.max(a, b)))
-    readout.textContent = `${Math.round(total / 1000)} 秒　平均 ${rate} fps　最慢 ${slowest} ms`
+    readout.textContent = `${Math.round(total / 1000)} 秒　平均 ${rate} fps　最慢 ${slowest} ms　${calls} 批　${Math.round(triangles / 1000)} 千面`
   }
 }

@@ -13,33 +13,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
-from common import SEED, Shape, clouds, export, picture, pictured, plain_material, smooth, start  # noqa: E402
+from common import SEED, Shape, export, picture, pictured, plain_material, smooth, start  # noqa: E402
+from kit import rough, torn_cells  # noqa: E402
 from wear import DEEP, GRIME, MOSS, blend, paint  # noqa: E402
 
 SIZE = 1024
 # Metres that one square covers.
 PAVING, GRASS, WEAR = 4.0, 3.0, 2.0
-
-
-def rough(seed, cells, octaves=4):
-    """Noise that meets itself on every side, 0 on average, mostly -2 to 2."""
-    rng = np.random.default_rng((SEED, 900 + seed))
-    total = sum(0.5 ** i * clouds(rng, SIZE, cells * 2 ** i) for i in range(octaves))
-    return (total - total.mean()) / total.std()
-
-
-def torn_cells(seed, count, bend):
-    """Metres to the nearest crack between `count` slabs of no regular shape."""
-    rng = np.random.default_rng((SEED, seed))
-    points = rng.random((count, 2))
-    x, y = np.meshgrid((np.arange(SIZE) + 0.5) / SIZE, (np.arange(SIZE) + 0.5) / SIZE)
-    x, y = x + bend * rough(seed + 1, 6), y + bend * rough(seed + 2, 6)
-    first, second = np.full(x.shape, 9.0), np.full(x.shape, 9.0)
-    for px, py in points:
-        away = np.hypot((x - px + 0.5) % 1 - 0.5, (y - py + 0.5) % 1 - 0.5)
-        second = np.where(away < first, first, np.minimum(second, away))
-        first = np.minimum(first, away)
-    return (second - first) / 2
 
 
 def scatter(colour, height, rng, count, sizes, tones, metres, thick):

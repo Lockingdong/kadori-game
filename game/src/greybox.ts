@@ -1,7 +1,9 @@
 import * as T from 'three'
 import { disc, slab, strip, type Area, type Paving } from './ground'
+import { clad, type Surface } from './cladding'
 import { litByLamp } from './lantern'
 import { paintTicket } from './paper'
+import { plate } from './signwork'
 
 export type Wall = { x: number; z: number } & (
   { width: number; depth: number } | { radius: number }
@@ -40,32 +42,45 @@ export function createGreybox() {
   const walls: Wall[] = []
   const cube = new T.BoxGeometry()
   const drum = new T.CylinderGeometry(1, 1, 1, 32)
-  const crown = new T.DodecahedronGeometry(1)
+  const crown = lumpy()
   const sphere = new T.SphereGeometry(1, 20, 12)
   // Upper half of a barrel running along z, for the entrance awnings.
   const barrel = new T.CylinderGeometry(1, 1, 1, 16, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2)
-  const batches = new Map<T.BufferGeometry, { part: T.Object3D; color: number; name: string }[]>()
+  type Batch = { shape: T.BufferGeometry; cover: Surface | ''; parts: { part: T.Object3D; color: number; name: string }[] }
+  const batches: Batch[] = []
   const marks: Mark[] = []
   const areas: Area[] = []
+  const signs: { x: number; z: number; angle: number }[] = []
   let marking = ''
   function mark(name: string, build: () => void) {
     marking = name
     build()
     marking = ''
   }
+  // Painted iron unless something else is said.
+  let covering: Surface | '' = ''
+  function surface(kind: Surface, build: () => void) {
+    const before = covering
+    covering = kind
+    build()
+    covering = before
+  }
   function piece(shape: T.BufferGeometry, x: number, y: number, z: number,
     w: number, h: number, d: number, color: number) {
     const part = new T.Object3D()
     part.position.set(x, y, z)
     part.scale.set(w, h, d)
-    if (!batches.has(shape)) batches.set(shape, [])
-    batches.get(shape)!.push({ part, color, name: marking })
+    let batch = batches.find(batch => batch.shape === shape && batch.cover === covering)
+    if (!batch) batches.push(batch = { shape, cover: covering, parts: [] })
+    batch.parts.push({ part, color, name: marking })
     return part
   }
   function finish() {
-    const painted = litByLamp(new T.MeshLambertMaterial(), true), growing = litByLamp(new T.MeshLambertMaterial())
-    for (const [shape, parts] of batches) {
-      const material = shape === crown ? growing : painted
+    const painted = litByLamp(new T.MeshLambertMaterial(), true), growing = clad('leaves')
+    const covers = new Map<string, T.Material>([['', painted]])
+    for (const { shape, cover, parts } of batches) {
+      if (cover && !covers.has(cover)) covers.set(cover, clad(cover))
+      const material = shape === crown ? growing : covers.get(cover)!
       const mesh = new T.InstancedMesh(shape, material, parts.length)
       parts.forEach(({ part, color, name }, i) => {
         part.updateMatrix()
@@ -75,8 +90,8 @@ export function createGreybox() {
       })
       group.add(mesh)
     }
-    batches.clear()
-    return { group, walls, marks, areas }
+    batches.length = 0
+    return { group, walls, marks, areas, signs }
   }
   function box(x: number, y: number, z: number, w: number, h: number, d: number, color: number) {
     return piece(cube, x, y, z, w, h, d, color)
@@ -128,7 +143,7 @@ export function createGreybox() {
   }
   // One printed face. `pixels` is the texture height.
   function panel(x: number, y: number, z: number, width: number, height: number, angle: number,
-    pixels: number, draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void, lit = false) {
+    pixels: number, draw: (ctx: CanvasRenderingContext2D, width: number, height: number) => void) {
     const face = document.createElement('canvas')
     face.height = pixels
     face.width = Math.round(pixels * width / height)
@@ -136,32 +151,39 @@ export function createGreybox() {
     const map = new T.CanvasTexture(face)
     map.colorSpace = T.SRGBColorSpace
     const material = litByLamp(new T.MeshBasicMaterial({ map }))
-    if (!lit) material.color = paint
+    material.color = paint
+    map.anisotropy = 4
     const board = new T.Mesh(new T.PlaneGeometry(width, height), material)
     board.position.set(x, y, z)
     board.rotation.y = angle
     group.add(board)
     return board
   }
-  function label(text: string, x: number, y: number, z: number, angle = 0, width = 2.6, lit = false) {
-    const board = panel(x + 0.055 * Math.sin(angle), y, z + 0.055 * Math.cos(angle), width, width / 4, angle, 128, ctx => {
-      ctx.fillStyle = lit ? '#ffd98a' : '#252b31'
-      ctx.fillRect(0, 0, 512, 128)
-      ctx.strokeStyle = ctx.fillStyle = lit ? '#5a2112' : '#ffdf9c'
-      ctx.lineWidth = 4
-      ctx.strokeRect(7, 7, 498, 114)
-      ctx.font = 'bold 78px serif'
-      ctx.textAlign = 'center'
-      ctx.fillText(text, 256, 93, 466)
-    }, lit)
+  function label(text: string, x: number, y: number, z: number, angle = 0, width = 2.6) {
+    const board = panel(x + 0.055 * Math.sin(angle), y, z + 0.055 * Math.cos(angle), width, width / 4, angle, 160, plate(text))
     box(x, y, z, width, width / 4, 0.1, iron).rotation.y = angle
     return board
   }
   function sign(text: string, x: number, z: number, angle = 0) {
-    solid(x, z, 0.14, 0.14, 1.7, iron)
+    mark('garden', () => solid(x, z, 0.14, 0.14, 1.7, iron))
+    signs.push({ x, z, angle })
     label(text, x, 2, z, angle)
   }
-  return { group, walls, mark, paved, box, solid, cylinder, ball, awning, foliage, path, panel, label, sign, finish }
+  return { group, walls, mark, surface, paved, box, solid, cylinder, ball, awning, foliage, path, panel, label, sign, finish }
+}
+
+// The outline of trees seen from far off: a ball pushed in and out.
+function lumpy() {
+  const shape = new T.IcosahedronGeometry(1, 1)
+  const at = shape.getAttribute('position'), normal = shape.getAttribute('normal')
+  const p = new T.Vector3()
+  for (let i = 0; i < at.count; i++) {
+    p.fromBufferAttribute(at, i)
+    normal.setXYZ(i, p.x, p.y, p.z)
+    p.multiplyScalar(0.96 + 0.11 * Math.sin(p.x * 7 + p.z * 5) * Math.cos(p.y * 6 - p.z * 4))
+    at.setXYZ(i, p.x, p.y, p.z)
+  }
+  return shape
 }
 
 // The same red spray marks what comes down first, at the entrance and inside.

@@ -1,16 +1,31 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { setCladding } from './cladding'
 import type { Carousel } from './carousel'
 import type { Cups } from './cups'
 import { awnings, ground, pillars } from './entrance'
 import { layGround, setWear, type Area } from './ground'
+import type { Dummy } from './dummy'
+import type { Flashlight } from './flashlight'
 import type { Mark } from './greybox'
-import { litByLamp } from './lantern'
+import { cabinet, type Drawer } from './drawer'
+import { glass, litByLamp } from './lantern'
+import { climbZ, deck } from './coaster'
+import { mirrorOnly, type Mirror } from './mirror'
 import { hang, hub, loose, type Octopus } from './octopus'
+import { cars } from './route'
+import { plant, type Sign } from './garden'
 
 type Made = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
 // ROWS['band'] in cups.py, as a share of the picture.
 const bandShare = 208 / 1024
+const first = ['ground', 'surfaces', 'entrance', 'garden', 'hand'] as const
+// And where the others stand.
+const later = { carousel: [28.4, -17], cups: [52, -19], octopus: [88, 2], station: [28, -65], house: [54, 22], office: [24.5, 21] }
+type Later = keyof typeof later
+type Name = typeof first[number] | Later
+// Seconds before each new try.
+const waits = [2, 6, 20]
 const none = new T.Matrix4().makeScale(0, 0, 0)
 
 // The finished models, built by the scripts in assets/models. Only what is seen
@@ -20,29 +35,102 @@ const none = new T.Matrix4().makeScale(0, 0, 0)
 export class Models {
   private sets: { plain: Mark[]; blocks: T.Object3D[]; finished: T.Object3D[] }[] = []
   private wanted = true
+  private version = ''
 
-  constructor(private renderer: T.WebGLRenderer, private scene: T.Object3D, private marks: Mark[], private areas: Area[],
-    private rides: { carousel: Carousel; cups: Cups; octopus: Octopus }) {}
+  constructor(private renderer: T.WebGLRenderer, private scene: T.Object3D, private marks: Mark[], private areas: Area[], private signs: Sign[],
+    private rides: { carousel: Carousel; cups: Cups; octopus: Octopus; house: Dummy; office: Drawer; hand: Flashlight; mirror: Mirror }) {}
 
-  // Settles once each model is in place or has failed. `ready` after each one.
-  load(version: string, ready: () => void) {
-    return Promise.all((['ground', 'entrance', 'carousel', 'cups', 'octopus'] as const).map(async name => {
-      try {
-        const { scene } = await new GLTFLoader().loadAsync(`/assets/${name}.glb?v=${version}`)
-        const blocks: T.Object3D[] = []
-        this.scene.traverse(object => { if (object.name === name) blocks.push(object) })
-        const set = {
-          plain: this.marks.filter(mark => mark.name === name),
-          blocks,
-          finished: this[name](part => scene.getObjectByName(part) as Made),
-        }
-        this.sets.push(set)
-        this.show(this.wanted)
-        ready()
-      } catch (error) {
-        console.warn(`模型 ${name} 未載入，改用白模。`, error)
-      }
+  // What is seen from the gate comes first and is waited for. The rest follows
+  // while the player walks, whatever stands nearest before the others.
+  private queue = Object.keys(later) as Later[]
+  private busy = 0
+  private tries = new Map<Name, number>()
+  // Given up on until asked again.
+  readonly failed = new Set<Name>()
+  get missing() { return this.queue.length + this.busy + this.failed.size }
+  // After each model that is in place.
+  ready: () => void = () => {}
+  private where: () => { x: number; z: number } = () => ({ x: 0, z: 0 })
+
+  // `progress` from 0 to 1. Settles once the first ones are here or have failed.
+  async load(version: string, where: () => { x: number; z: number }, progress: (share: number) => void) {
+    this.version = version
+    this.where = where
+    const shares = first.map(() => 0)
+    const report = (i: number, share: number) => {
+      shares[i] = Math.max(shares[i], share)
+      progress(shares.reduce((a, b) => a + b) / first.length)
+    }
+    await Promise.all(first.map(async (name, i) => {
+      if (!await this.fetch(name, share => report(i, share))) void this.again(name)
+      report(i, 1)
     }))
+    addEventListener('online', () => this.retry())
+    this.next()
+  }
+
+  retry() {
+    const names = [...this.failed]
+    this.failed.clear()
+    this.tries.clear()
+    for (const name of names) {
+      if (name in later) this.queue.push(name as Later)
+      else void this.again(name, 0)
+    }
+    this.next()
+  }
+
+  // Two at a time leaves room for everything else.
+  private next() {
+    while (this.busy < 2 && this.queue.length) {
+      const { x, z } = this.where()
+      const away = (name: Later) => Math.hypot(later[name][0] - x, later[name][1] - z)
+      const name = this.queue.reduce((a, b) => away(b) < away(a) ? b : a)
+      this.queue.splice(this.queue.indexOf(name), 1)
+      void this.again(name, 0)
+    }
+  }
+
+  // Tries a few times, further and further apart, then waits to be asked.
+  private async again(name: Name, wait = waits[0]) {
+    this.busy++
+    while (true) {
+      if (wait) await new Promise(done => setTimeout(done, wait * 1000))
+      if (await this.fetch(name)) break
+      const tried = (this.tries.get(name) ?? 0) + 1
+      this.tries.set(name, tried)
+      wait = waits[tried - 1]
+      if (!wait) {
+        this.failed.add(name)
+        break
+      }
+    }
+    this.busy--
+    this.next()
+    if (!this.missing || this.failed.size) this.ready()
+  }
+
+  private async fetch(name: Name, progress?: (share: number) => void) {
+    try {
+      const { scene } = await new GLTFLoader().loadAsync(`/assets/${name}.glb?v=${this.version}`,
+        ({ loaded, total, lengthComputable }) => { if (lengthComputable) progress?.(0.95 * loaded / total) })
+      const blocks: T.Object3D[] = []
+      // The hand is drawn over the park, in a scene of its own.
+      for (const root of [this.scene, this.rides.hand.hand])
+        root.traverse(object => { if (object.name === name) blocks.push(object) })
+      const set = {
+        plain: this.marks.filter(mark => mark.name === name),
+        blocks,
+        finished: this[name](part => scene.getObjectByName(part) as Made),
+      }
+      this.sets.push(set)
+      this.show(this.wanted)
+      this.ready()
+      return true
+    } catch (error) {
+      console.warn(`模型 ${name} 未載入，先用白模。`, error)
+      return false
+    }
   }
 
   private ground(part: (name: string) => Made) {
@@ -50,6 +138,18 @@ export class Models {
     const sheet = layGround(this.renderer, this.areas, part('paving').material, part('grass').material)
     this.scene.add(sheet)
     return [sheet]
+  }
+
+  private garden(part: (name: string) => Made) {
+    const { map, normalMap } = part('bush').material
+    const all = plant(name => part(name).geometry, map!, normalMap!, steel(), this.signs)
+    this.scene.add(...all)
+    return all
+  }
+
+  private surfaces(part: (name: string) => Made) {
+    setCladding(part)
+    return []
   }
 
   private entrance(part: (name: string) => Made) {
@@ -151,6 +251,56 @@ export class Models {
     return [still, ...own]
   }
 
+  private station(part: (name: string) => Made) {
+    const iron = new T.Mesh(part('iron').geometry, steel())
+    const train = many(part('car').geometry, painted(part('car')), cars, (x, _, spot) => spot.position.set(x, deck, climbZ))
+    this.scene.add(iron, train)
+    return [iron, train]
+  }
+
+  private house(part: (name: string) => Made) {
+    const skin = painted(part('body')), body = new T.Mesh(part('body').geometry, skin)
+    body.position.set(60, 0, 16.62)
+    const cloth = litByLamp(new T.MeshLambertMaterial({ vertexColors: true }))
+    const still = [body, new T.Mesh(part('mask').geometry, painted(part('mask'))),
+      new T.Mesh(part('iron').geometry, steel()), new T.Mesh(part('cloth').geometry, cloth)]
+    this.scene.add(...still)
+    // The arms belong to dummy.ts. The second is the left one, so it is turned over.
+    const limbs = this.rides.house.limbs.flatMap((arm, side) => arm.map((joint, i) => {
+      const limb = new T.Mesh(part(['upper', 'lower', 'fingers'][i]).geometry, skin)
+      limb.scale.x = side ? -1 : 1
+      joint.add(limb)
+      return limb
+    }))
+    return [...still, ...limbs]
+  }
+
+  private office(part: (name: string) => Made) {
+    const put = (name: string, x: number, y: number, z: number) => {
+      const thing = new T.Mesh(part(name).geometry, painted(part(name)))
+      thing.position.set(x, y, z)
+      return thing
+    }
+    const still = [put('desk', 22.7, 0, 18.4), put('cabinet', cabinet.x, 0, cabinet.z), put('frame', glass.x, glass.y, glass.z),
+      new T.Mesh(part('iron').geometry, steel())]
+    this.scene.add(...still)
+    // Slides with everything else in drawer.ts.
+    const drawer = put('drawer', 0, 0, 0)
+    this.rides.office.box.add(drawer)
+    return [...still, drawer]
+  }
+
+  private hand(part: (name: string) => Made) {
+    const torch = part('torch'), { map, normalMap, normalScale } = torch.material
+    const skin = new T.MeshLambertMaterial({ map, normalMap, normalScale, vertexColors: true })
+    const held = ['hand', 'torch'].map(name => new T.Mesh(part(name).geometry, skin))
+    this.rides.hand.hand.add(...held)
+    const other = new T.Mesh(torch.geometry, painted(torch))
+    other.layers.set(mirrorOnly)
+    this.rides.mirror.torch.add(other)
+    return [...held, other]
+  }
+
   // False brings the plain blocks back, to compare the two.
   show(on: boolean) {
     this.wanted = on
@@ -175,6 +325,11 @@ function painted({ material: { map, normalMap, normalScale } }: Made) {
   // Seen at a slant from close by.
   map!.anisotropy = 4
   return litByLamp(new T.MeshLambertMaterial({ map, normalMap, normalScale, vertexColors: true }))
+}
+
+// Painted steel with nothing but a colour of its own. The wear comes from ground.glb.
+function steel() {
+  return litByLamp(new T.MeshLambertMaterial({ vertexColors: true }), true)
 }
 
 function many<P>(shape: T.BufferGeometry, material: T.Material, places: P[], put: (place: P, i: number, spot: T.Object3D) => void) {

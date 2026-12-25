@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
-from common import SEED, linear, smooth  # noqa: E402
+from common import SEED, clouds, hose, linear, smooth  # noqa: E402
 from wear import DEEP, GRIME, MOSS, PRIMER, RUST, STAIN, blend, field, paint, weathered  # noqa: E402
 
 SIZE = 1024
@@ -359,7 +359,7 @@ class Parts:
         bpy.data.objects.remove(lump)
         self.add([(v.co.x, v.co.z, -v.co.y) for v in skin.vertices], [tuple(f.vertices) for f in skin.polygons], kind)
 
-    def build(self, name, angle=50, gap=0.004):
+    def build(self, name, angle=50, gap=0.004, outward=False):
         """A smooth mesh with its places on the picture, not yet painted."""
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata([(x, -z, y) for x, y, z in self.points], [], self.faces)
@@ -369,6 +369,9 @@ class Parts:
         joined = bmesh.new()
         joined.from_mesh(mesh)
         bmesh.ops.remove_doubles(joined, verts=joined.verts, dist=1e-5)
+        if outward:
+            # Only for shapes that are all closed.
+            bmesh.ops.recalc_face_normals(joined, faces=joined.faces)
         joined.to_mesh(mesh)
         joined.free()
         mesh.validate()
@@ -407,8 +410,8 @@ def tube(points, sides=12):
     return verts, faces
 
 
-def occlude(made, reach=0.5, dark=0.35, rays=48, floor=None):
-    """Corner colours that hold back light where the shape shuts it out."""
+def openness(made, reach, dark, rays, floor):
+    """How much light reaches every point, held back where the shape shuts it out."""
     from mathutils import Vector
     from mathutils.bvhtree import BVHTree
     mesh = made.data
@@ -431,9 +434,53 @@ def occlude(made, reach=0.5, dark=0.35, rays=48, floor=None):
                 hit = (start.z - floor) / -way.z
             free += c * (1 if hit is None else hit / reach * 0.6)
         open_.append(dark + (1 - dark) * free / total)
+    return open_
+
+
+def occlude(made, reach=0.5, dark=0.35, rays=48, floor=None):
+    """Corner colours that are only that light."""
+    mesh, open_ = made.data, openness(made, reach, dark, rays, floor)
     colours = mesh.color_attributes.new('Color', 'FLOAT_COLOR', 'CORNER')
     colours.data.foreach_set('color', [c for l in mesh.loops for c in (*(open_[l.vertex_index],) * 3, 1.0)])
     mesh.color_attributes.active_color = colours
+
+
+def settle(made, reach=0.4, dark=0.4, rays=32, floor=None):
+    """Holds the same light back from the colours a shape already has."""
+    mesh, open_ = made.data, openness(made, reach, dark, rays, floor)
+    layer = mesh.color_attributes['Color']
+    tints = np.empty(len(mesh.loops) * 4, np.float32)
+    layer.data.foreach_get('color', tints)
+    tints = tints.reshape(-1, 4)
+    tints[:, :3] *= np.array([open_[l.vertex_index] for l in mesh.loops])[:, None]
+    layer.data.foreach_set('color', tints.ravel())
+    return made
+
+
+def loft(sections):
+    """A closed skin through closed outlines with the same number of points."""
+    points, faces, n = [p for s in sections for p in s], [], len(sections[0])
+    for i in range(len(sections) - 1):
+        for k in range(n):
+            a, b = i * n + k, i * n + (k + 1) % n
+            faces.append((a, b, b + n, a + n))
+    faces += [tuple(range(n))[::-1], tuple(range(len(points) - n, len(points)))]
+    return points, faces
+
+
+def cushion(x, y, z, w, h, d, r=0.05, steps=3):
+    """A box with rounded edges, closed."""
+    sections = []
+    for t in [*np.linspace(0, math.pi / 2, steps + 1), *np.linspace(math.pi / 2, math.pi, steps + 1)]:
+        out, back = r * (1 - math.sin(t)), -math.cos(t) * r + math.copysign(h / 2 - r, -math.cos(t) if abs(math.cos(t)) > 1e-9 else (-1 if len(sections) <= steps else 1))
+        ring = []
+        for cx, cz, first in ((1, 1, 0), (-1, 1, 1), (-1, -1, 2), (1, -1, 3)):
+            for k in range(steps + 1):
+                a = (first + k / steps) * math.pi / 2
+                e = r - out
+                ring.append((x + cx * (w / 2 - r) + e * math.cos(a), y + back, z + cz * (d / 2 - r) + e * math.sin(a)))
+        sections.append(ring)
+    return loft(sections)
 
 
 def bake(made, painter, size=SIZE, lift=(0.0, 0.0), share=1.0):
@@ -493,3 +540,130 @@ def bake(made, painter, size=SIZE, lift=(0.0, 0.0), share=1.0):
         seen = seen | new
     colour[~seen], height[~seen] = colour[seen].mean(0), height[seen].mean()
     return colour, height, size * math.sqrt(round_ / flat)
+
+
+# ---- Painted steel, where it stands.
+def lathe_at(shape, at, profile, tint, sides=12):
+    ox, oy, oz = at
+    for (r0, y0), (r1, y1) in zip(profile, profile[1:]):
+        for i in range(sides):
+            t0, t1 = 2 * math.pi * i / sides, 2 * math.pi * (i + 1) / sides
+            spots = [(ox + r * math.sin(t), oy + y, oz + r * math.cos(t)) for t, r, y in ((t0, r0, y0), (t1, r0, y0), (t1, r1, y1), (t0, r1, y1))]
+            if not r1:
+                spots.pop()
+            shape.face(spots, tint)
+
+
+def railing(iron, a, b, posts, colour, lower=(0.52,), high=1.0, infill=0.0):
+    """A handrail on round posts, from foot a to foot b, with a foot plate each."""
+    a, b = np.array(a, float), np.array(b, float)
+    up = np.array((0, 1, 0))
+    run = [a + (b - a) * t for t in np.linspace(0, 1, 9)]
+    hose(iron, [p + up * high for p in run], [0.034] * 9, colour, 8)
+    for y in lower:
+        hose(iron, [p + up * y for p in run[::4]], [0.02] * 3, colour, 6)
+    for t in np.linspace(0, 1, posts):
+        p = a + (b - a) * t
+        iron.rod(p, p + up * high, 0.026, colour, 8)
+        lathe_at(iron, p, [(0.075, 0), (0.075, 0.014), (0.045, 0.02), (0.034, 0.05)], colour, 8)
+        lathe_at(iron, p + up * high, [(0.036, -0.03), (0.046, 0), (0.036, 0.03), (0, 0.042)], colour, 8)
+    if infill:
+        far = np.linalg.norm(b - a)
+        for t in np.arange(infill, far, infill) / far:
+            p = a + (b - a) * t
+            iron.rod(p + up * lower[-1], p + up * high, 0.009, colour, 4)
+
+
+def lamp(iron, x, top, z, drop, coat, inside, metal):
+    """An enamel shade on a pipe. The bulb is gone."""
+    iron.rod((x, top, z), (x, top - drop, z), 0.014, metal, 6)
+    y = top - drop
+    lathe_at(iron, (x, y, z), [(0.05, 0.05), (0.06, 0.0), (0.09, -0.05), (0.24, -0.15), (0.26, -0.165)][::-1], coat, 20)
+    lathe_at(iron, (x, y, z), [(0.0, -0.02), (0.05, -0.02), (0.085, -0.06), (0.255, -0.165)], tuple(0.55 * c for c in inside), 20)
+
+
+def valance(iron, a, b, y, out, tints, rim, step=0.367):
+    """A cut-out edge below height y from a to b, facing out, on both sides."""
+    (ax, az), (bx, bz) = a, b
+    count = round(math.hypot(bx - ax, bz - az) / step)
+    at = lambda t, d, o=0.0: (ax + (bx - ax) * t + out[0] * o, y + d, az + (bz - az) * t + out[1] * o)
+    for i in range(count):
+        tint, t0, t1 = tints[i % 2], i / count, (i + 1) / count
+        low = [(t0 + (t1 - t0) * k / 6, -0.13 - 0.12 * math.sin(math.pi * k / 6) ** 0.7) for k in range(7)]
+        face = [at(t0, 0.24, 0.03), *[at(t, d, 0.03) for t, d in low], at(t1, 0.24, 0.03)]
+        iron.face(face, tint)
+        iron.face([at(t0, 0.24), *[at(t, d) for t, d in low], at(t1, 0.24)][::-1], tuple(0.6 * c for c in tint))
+    iron.rod(at(0, 0.24, 0.03), at(1, 0.24, 0.03), 0.03, rim, 6)
+
+
+def split(made, parts):
+    """Cuts one painted object into several that share its picture. Each part
+    is (first x, last x, origin) in the game's directions."""
+    import bmesh
+    made.name = made.data.name = 'whole'
+    for name, (first, last, origin) in parts.items():
+        mesh = made.data.copy()
+        mesh.name = name
+        cut = bmesh.new()
+        cut.from_mesh(mesh)
+        bmesh.ops.delete(cut, geom=[f for f in cut.faces if not first < f.calc_center_median().x < last], context='FACES')
+        bmesh.ops.translate(cut, verts=cut.verts, vec=(-origin[0], origin[2], -origin[1]))
+        cut.to_mesh(mesh)
+        cut.free()
+        bpy.context.collection.objects.link(bpy.data.objects.new(name, mesh))
+    bpy.data.objects.remove(made)
+
+
+# ---- Squares that repeat without a seam.
+def rough(seed, cells, octaves=4):
+    """Noise that meets itself on every side, 0 on average, mostly -2 to 2."""
+    rng = np.random.default_rng((SEED, 900 + seed))
+    total = sum(0.5 ** i * clouds(rng, SIZE, cells * 2 ** i) for i in range(octaves))
+    return (total - total.mean()) / total.std()
+
+
+def torn_cells(seed, count, bend):
+    """Metres to the nearest crack between `count` slabs of no regular shape."""
+    rng = np.random.default_rng((SEED, seed))
+    points = rng.random((count, 2))
+    x, y = np.meshgrid((np.arange(SIZE) + 0.5) / SIZE, (np.arange(SIZE) + 0.5) / SIZE)
+    x, y = x + bend * rough(seed + 1, 6), y + bend * rough(seed + 2, 6)
+    first, second = np.full(x.shape, 9.0), np.full(x.shape, 9.0)
+    for px, py in points:
+        away = np.hypot((x - px + 0.5) % 1 - 0.5, (y - py + 0.5) % 1 - 0.5)
+        second = np.where(away < first, first, np.minimum(second, away))
+        first = np.minimum(first, away)
+    return (second - first) / 2
+
+
+# ---- Leaves.
+def leaf_at(light, tall, mask, x, y, long, wide, turn, tone, lift):
+    """One leaf in pixels from its stalk at (x, y), over whatever is there. It
+    comes back in on the other side where it runs off the picture."""
+    rows, columns = light.shape
+    reach = int(long + wide) + 2
+    j, i = np.mgrid[int(y) - reach:int(y) + reach, int(x) - reach:int(x) + reach]
+    a = (i - x) * math.cos(turn) + (j - y) * math.sin(turn)
+    b = (j - y) * math.cos(turn) - (i - x) * math.sin(turn)
+    along = np.clip(a / long, 0, 1)
+    half = wide * np.sin(np.pi * along ** 0.8) ** 0.85
+    cover = np.clip(half - np.abs(b) + 0.5, 0, 1) * (a > 0) * (a < long)
+    across = np.abs(b) / np.maximum(half, 1)
+    vein = np.clip(1.4 - np.abs(b), 0, 1) + 0.35 * (np.abs((a - 0.7 * np.abs(b)) / long * 9 % 1 - 0.5) < 0.09)
+    shade = tone * (0.82 + 0.3 * along - 0.16 * across * (b > 0)) * (1 + 0.16 * vein)
+    j, i = j % rows, i % columns
+    light[j, i] += (shade - light[j, i]) * cover
+    tall[j, i] += (lift + 0.35 * long * (0.12 * np.sin(np.pi * along) - 0.1 * across ** 2) - tall[j, i]) * cover
+    mask[j, i] = np.maximum(mask[j, i], cover)
+
+
+def leafy(size, count, long, seed):
+    """A square covered in leaves, dark between them. Heights are in pixels."""
+    rng = np.random.default_rng((SEED, seed))
+    light, tall, mask = np.full((size, size), 0.12), np.zeros((size, size)), np.zeros((size, size))
+    for k in range(count):
+        far = k / count
+        r = long * rng.uniform(0.7, 1.25)
+        leaf_at(light, tall, mask, rng.uniform(0, size), rng.uniform(0, size), r, r * rng.uniform(0.2, 0.28), rng.uniform(0, 6.28),
+                (0.2 + 0.5 * far) * rng.uniform(0.8, 1.2), far * long * 0.5)
+    return light, tall

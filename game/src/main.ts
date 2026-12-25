@@ -15,6 +15,7 @@ import { Flashlight } from './flashlight'
 import { House } from './house'
 import { Inspect } from './inspect'
 import { glass, lantern } from './lantern'
+import { loadPortrait } from './paper'
 import { Mirror } from './mirror'
 import { Models } from './models'
 import { Octopus } from './octopus'
@@ -90,12 +91,10 @@ function start() {
   const carousel = new Carousel(entrance.group, entrance.walls, entrance.marks.filter(mark => mark.name === 'carousel'), camera)
   const cups = new Cups(entrance.group, camera)
   const octopus = new Octopus(entrance.group, camera)
-  const models = new Models(renderer, entrance.group, entrance.marks, entrance.areas, { carousel, cups, octopus })
-  // The park is whole without them, so nothing waits for them.
-  const loaded = models.load(version, () => { dirty = true })
-  const climb = new Climb(entrance.group, camera)
   const dummy = new Dummy(entrance.group, camera)
   const drawer = new Drawer(entrance.group, camera)
+  const models = new Models(renderer, entrance.group, entrance.marks, entrance.areas, entrance.signs, { carousel, cups, octopus, house: dummy, office: drawer, hand: flashlight, mirror })
+  const climb = new Climb(entrance.group, camera)
   const rides = [carousel, cups, octopus, climb, dummy, drawer]
   const player = new Player(camera, entrance.walls, entrance.tickets, entrance.notice, rides, gates)
   const steps = new Steps()
@@ -120,6 +119,22 @@ function start() {
   let dirty = false
   let previous = 0
   const measure = bindFps()
+  models.ready = () => {
+    dirty = true
+    showScenery()
+  }
+  const scenery = document.querySelector<HTMLElement>('#scenery')!
+  const refetch = document.querySelector<HTMLButtonElement>('#refetch')!
+  // In the pause menu. Until something is here, plain shapes stand in for it.
+  function showScenery() {
+    const { missing, failed } = models
+    scenery.textContent = failed.size ? `有 ${failed.size} 處場景沒有載入，請檢查網路。` : missing ? '其餘場景還在載入，可以先玩。' : ''
+    refetch.hidden = !failed.size
+  }
+  refetch.onclick = () => {
+    models.retry()
+    showScenery()
+  }
 
   inspect.rustle = () => sound?.paper()
   // With his name on it everything falls silent, there and then.
@@ -311,8 +326,12 @@ function start() {
     updateCaption()
   }
 
+  // Of the last picture, for ?fps. The hand is not counted.
+  const drawn = { calls: 0, triangles: 0 }
   function paint() {
     renderer.render(scene, camera)
+    const { calls, triangles } = renderer.info.render
+    Object.assign(drawn, { calls, triangles })
     if (entrance.group.visible && !ending.outside) flashlight.draw(renderer, camera.aspect)
   }
 
@@ -343,7 +362,7 @@ function start() {
     if (state !== 'playing') return
     if (dirty || measure) renderView()
     if (!held()) showGoal(gates.opening ? { title: '', detail: '' } : player.goal, seconds)
-    measure?.(now - previous)
+    measure?.(now - previous, drawn)
     previous = now
     animation = requestAnimationFrame(frame)
   }
@@ -701,16 +720,16 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
-  status.textContent = (testing ? '測試模式 / ' : '') + 'H02 / v' + version + ' · WebGL 2'
-  const ready = performance.now()
-  window.addEventListener('load', async () => {
-    await loaded
-    const entries = ['navigation', 'resource'].flatMap(type =>
-      performance.getEntriesByType(type) as PerformanceResourceTiming[])
-    const bytes = entries.reduce((total, entry) => total + entry.transferSize, 0)
-    const size = bytes ? (bytes / 1000).toFixed(1) + ' kB' : '快取或無資料'
-    status.textContent += ' · ' + (ready / 1000).toFixed(2) + ' s · ' + size
-  }, { once: true })
+  // The gate and everything seen from it. Whatever fails is tried again later.
+  enter.disabled = fresh.disabled = true
+  void models.load(version, () => camera.position, share => {
+    status.textContent = `載入園區 ${Math.round(share * 100)}%`
+  }).then(() => {
+    enter.disabled = fresh.disabled = false
+    draw()
+    showScenery()
+    status.textContent = (testing ? '測試模式 / ' : '') + 'v' + version
+  })
   window.addEventListener('resize', () => {
     if (touch && innerHeight > innerWidth) pause()
     if (state === 'paused' && touch) updateMenu()
@@ -723,6 +742,7 @@ function start() {
 }
 
 try {
+  await loadPortrait(version)
   start()
 } catch (error) {
   console.error(error)

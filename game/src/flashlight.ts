@@ -6,13 +6,14 @@ import { lantern } from './lantern'
 // flickers or runs out, however dark the park becomes.
 const level = 1
 
-// A plain torch pointing along -z.
+// A plain torch pointing along -z. All but the glass gives way to hand.glb.
 export function model() {
   const torch = new T.Group()
   const add = (shape: T.BufferGeometry, material: T.Material, z: number, turn = Math.PI / 2) => {
     const part = new T.Mesh(shape, material)
     part.position.z = z
     part.rotation.x = turn
+    part.name = 'hand'
     torch.add(part)
     return part
   }
@@ -22,6 +23,7 @@ export function model() {
   add(new T.CylinderGeometry(0.088, 0.055, 0.1, 24), metal, -0.18, -Math.PI / 2)
   const lens = add(new T.CircleGeometry(0.078, 24), new T.MeshBasicMaterial({ color: 0xfff0c8 }), -0.232, 0)
   lens.rotation.y = Math.PI
+  lens.name = ''
   const button = add(new T.BoxGeometry(0.026, 0.05, 0.012), metal, -0.05)
   button.position.y = 0.052
   return torch
@@ -35,6 +37,7 @@ function grip() {
   const add = (shape: T.BufferGeometry, x: number, y: number, z: number) => {
     const part = new T.Mesh(shape, skin)
     part.position.set(x, y, z)
+    part.name = 'hand'
     hand.add(part)
     return part
   }
@@ -69,7 +72,7 @@ function grip() {
 export class Flashlight {
   private scene = new T.Scene()
   private camera = new T.PerspectiveCamera(35, 1, 0.1, 10)
-  private hand = new T.Group()
+  readonly hand = new T.Group()
 
   constructor() {
     const moon = new T.DirectionalLight(0xc3d2ee, 0.9)

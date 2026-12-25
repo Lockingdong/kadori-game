@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
-// Every model shipped with the game. Each has a row in assets/register.csv.
-const models = ['ground', 'entrance', 'carousel', 'cups', 'octopus'].map(name => `assets/${name}.glb`)
+// Every model and picture shipped with the game. Each has a row in assets/register.csv.
+const models = ['ground', 'surfaces', 'entrance', 'carousel', 'cups', 'octopus', 'station', 'house', 'office', 'garden', 'hand'].map(name => `assets/${name}.glb`).concat('assets/portrait.jpg')
 const json = name => JSON.parse(readFileSync(join(root, name), 'utf8'))
 
 function checkVersion() {
@@ -38,7 +38,7 @@ function checkDist(version) {
     }
     files.set(path, text)
   }
-  for (const model of models) if (!files.delete(model)) throw new Error(`發布包缺少模型 ${model}`)
+  for (const model of models) if (!files.delete(model)) throw new Error(`發布包缺少素材 ${model}`)
   const licenses = files.get('licenses.txt') ?? ''
   if (!/three\.js authors/.test(licenses) || !/Permission is hereby granted/.test(licenses)) {
     throw new Error('licenses.txt 缺少 three.js 的 MIT 授權聲明，請重新建置')

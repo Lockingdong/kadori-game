@@ -1,6 +1,6 @@
 import { boundsOf, glyphs, outlines, photo, sheet, type Glyph, type Part } from './sheet'
 
-// Draws the notice and the ticket. Every word is set in type, none is a
+// Draws the notice and the ticket. Every word is set in type, none is in a
 // picture, so docs/story-outline.md can be checked against the code.
 type Ctx = CanvasRenderingContext2D
 const ink = '#2b2620', serif = '"Songti TC","Noto Serif TC","PMingLiU",serif'
@@ -19,7 +19,7 @@ function shape(ctx: Ctx, fill: string, draw: () => void) {
   ctx.fill()
 }
 
-// Head and shoulders, smiling at the camera. The origin is between the eyes and
+// Stands in for the photograph if portrait.jpg never comes. The origin is between the eyes and
 // the head is about two units high.
 function paintChild(ctx: Ctx) {
   const skin = '#dba987', hair = '#241d1a'
@@ -67,8 +67,22 @@ function paintChild(ctx: Ctx) {
   })
 }
 
+// Made by portrait.py. The sheet is drawn once, so the game waits for this.
+let copy: HTMLImageElement | undefined
+export async function loadPortrait(version: string) {
+  const image = new Image()
+  image.src = `/assets/portrait.jpg?v=${version}`
+  try {
+    await image.decode()
+    copy = image
+  } catch (error) {
+    console.warn('照片未載入，改用簡圖。', error)
+  }
+}
+
 // A photocopy of a photograph.
 function paintPortrait(width: number, height: number) {
+  if (copy) return copy
   const { canvas, ctx } = blank(width, height)
   ctx.fillStyle = '#b9b2a4'
   ctx.fillRect(0, 0, width, height)

@@ -8,6 +8,7 @@ export class House {
     for (let i = 0; i < 9; i++) {
       const fold = new T.Mesh(new T.BoxGeometry(0.108, 2.62, 0.05), cloth)
       fold.position.set(65 + i * 0.02, 1.33, 16 + (i % 2 ? 0.045 : -0.045))
+      fold.name = 'house'
       group.add(fold)
     }
   }
