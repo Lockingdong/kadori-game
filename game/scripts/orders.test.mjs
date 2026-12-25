@@ -1,0 +1,268 @@
+// Plays the real park, without drawing it, in every order of the five rides.
+// After each event a second park is rebuilt from the save and compared.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { fileURLToPath } from 'node:url'
+import { build } from 'vite'
+
+// Signs and papers are painted, but nobody looks at them here.
+const nothing = new Proxy(() => nothing, {
+  get: (_, name) => name === Symbol.toPrimitive ? () => 0 : name === Symbol.iterator ? undefined : nothing,
+  set: () => true,
+})
+globalThis.document = { createElement: () => ({ width: 1, height: 1, getContext: () => nothing }) }
+
+const src = name => JSON.stringify(fileURLToPath(new URL(`../src/${name}.ts`, import.meta.url)))
+const entry = 'park-entry'
+const [{ output }] = await build({
+  configFile: false, logLevel: 'error',
+  build: { write: false, minify: false, lib: { entry, formats: ['es'], fileName: 'park' } },
+  plugins: [{
+    name: 'park',
+    resolveId: id => id.endsWith(entry) ? '\0' + entry : undefined,
+    load: id => id === '\0' + entry ? `
+      export { PerspectiveCamera } from 'three'
+      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'octopus', 'climb', 'coaster', 'dummy', 'drawer']
+        .map(name => `export * from ${src(name)}`).join('\n')}` : undefined,
+  }],
+})
+const {
+  PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter,
+  Carousel, Cups, Octopus, Climb, Dummy, Drawer, climbEnd, climbZ, rides, newProgress, worldOf,
+} = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'))
+
+const orders = (left, done = []) => left.length ? left.flatMap(one => orders(left.filter(x => x !== one), [...done, one])) : [done]
+const south = Math.PI
+
+// Where to stand and which way to look for everything there is to do.
+const spots = {
+  carousel: { x: 25 + 7.9 * Math.sin(Math.atan2(-6, 13)), z: -18 + 7.9 * Math.cos(Math.atan2(-6, 13)), yaw: Math.atan2(-6, 13) },
+  cups: { x: 52, z: -11.6, yaw: 0 },
+  octopus: { x: 88 + 8.3 * Math.sin(5.5 * Math.PI / 4), z: 2 + 8.3 * Math.cos(5.5 * Math.PI / 4), yaw: 5.5 * Math.PI / 4 },
+  climb: { x: climbEnd - 0.4, z: climbZ, yaw: -Math.PI / 2 },
+  house: { x: 60.3, z: 17.6, yaw: 0 },
+  office: { x: 23.45, z: 23.6, yaw: south },
+  board: { x: -4, z: 17.6, yaw: Math.PI / 2 },
+  ticket: { x: -15, z: 13.2, yaw: south, pitch: -0.8 },
+}
+
+function park() {
+  const camera = new PerspectiveCamera(70, 16 / 9, 0.1, 320)
+  const { group, walls, marks, tickets, notice } = createEntrance()
+  const gates = createGates(group, walls)
+  const machines = [
+    new Carousel(group, walls, marks.filter(mark => mark.name === 'carousel'), camera),
+    ...[Cups, Octopus, Climb, Dummy, Drawer].map(Ride => new Ride(group, camera)),
+  ]
+  const player = new Player(camera, walls, tickets, notice, machines, gates)
+  const at = name => {
+    const { pitch = 0, ...spot } = spots[name]
+    player.place({ ...spot, pitch })
+  }
+  const run = seconds => {
+    for (let t = 0; t < seconds; t += 0.05) {
+      gates.step(0.05)
+      for (const machine of machines) machine.step(0.05)
+    }
+  }
+  return { camera, walls, tickets, notice, gates, machines, player, at, run }
+}
+
+function disk() {
+  const data = new Map()
+  return {
+    data,
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => { data.set(key, value) },
+    removeItem: key => { data.delete(key) },
+  }
+}
+
+// The walls themselves, not what the gates were told.
+const closed = ({ walls }, x, z) => walls.some(wall => wall.x === x && wall.z === z)
+const doors = world => ({ office: !closed(world, 26, 17), side: !closed(world, 20, 23.5), exit: !closed(world, -4, 19) })
+
+// Everything the player can tell apart, seen from every spot in turn.
+function observe(world) {
+  const { player, notice, tickets, machines } = world
+  const offered = {}
+  for (const name in spots) {
+    world.at(name)
+    offered[name] = player.action
+  }
+  return {
+    doors: doors(world), offered, goal: player.goal, items: player.items,
+    notice: notice.visible, tickets: tickets.map(({ visible }) => visible),
+    moved: machines.map(({ share }) => share),
+    lying: machines.map(({ paper, caught }) => (paper ?? caught).visible),
+  }
+}
+
+// What the documents ask for at this point.
+function expected({ pieces, ticket, posted }) {
+  const found = rides.filter(ride => pieces.includes(ride)).length, whole = pieces.includes('office')
+  const verbs = {
+    carousel: '按住推轉台', cups: '按住轉開杯子', octopus: '按住拉低座艙', climb: '拿碎片', house: '按住抽出碎片', office: '按住拉開抽屜',
+  }
+  const offered = {}
+  for (const piece in verbs)
+    offered[piece] = pieces.includes(piece) || (piece === 'office' && found < 5) ? '' : verbs[piece]
+  return {
+    doors: { office: found === 5, side: whole, exit: posted },
+    offered: { ...offered, board: whole && !posted ? '貼啟事' : '', ticket: ticket ? '' : '拿票' },
+    title: posted ? '門開了。' : whole ? '回出口去。' : found === 5 ? '去員工辦公室。'
+      : found ? `還有${'四三兩一'[found - 1]}座設施沒找。` : '找找園裡的遊樂設施。',
+    items: [...posted ? [] : ['notice'], ...ticket ? ['ticket'] : []],
+    notice: posted, tickets: [!ticket, !ticket],
+  }
+}
+
+function check(world, progress, when) {
+  const { goal, moved, lying, ...seen } = observe(world)
+  assert.deepEqual({ ...seen, title: goal.title }, expected(progress), when)
+  world.machines.forEach(({ piece }, i) => {
+    const taken = progress.pieces.includes(piece)
+    assert.equal(lying[i], !taken, `${when}：${piece} 的碎片`)
+    assert.equal(moved[i], piece !== 'climb' && taken ? 1 : 0, `${when}：${piece} 的位置`)
+  })
+}
+
+const playing = park(), rebuilt = park()
+
+const resumes = { carousel: '旋轉木馬', cups: '咖啡杯', octopus: '八爪章魚', climb: '月台', house: '失物招領', office: '辦公室' }
+const pointAfter = ({ pieces, posted }) => {
+  const name = posted ? '出口' : resumes[pieces.at(-1)] ?? '售票亭'
+  return checkpoints.find(point => point.name === name)
+}
+
+// As a new page would: read the file, then build everything from it.
+function reload(storage, progress, when) {
+  const found = new Save(() => storage, 'test').find()
+  assert.equal(found.kind, 'ok', when)
+  assert.deepEqual(found.progress, progress, when)
+  // Whatever was going on before must not show through.
+  rebuilt.gates.open()
+  rebuilt.player.load(found.progress)
+  const { x, z } = pointAfter(progress)
+  assert.deepEqual([rebuilt.camera.position.x, rebuilt.camera.position.z], [x, z], `${when}：續玩位置`)
+  check(rebuilt, progress, when + '，重載後')
+}
+
+function take(world, piece, halfway) {
+  world.at(piece)
+  if (world.player.action.startsWith('按住')) {
+    world.player.interact()
+    world.run(0.6)
+    const { ride } = world.player
+    assert.ok(ride.share > 0 && ride.share < 1, piece)
+    halfway()
+    for (let i = 0; i < 40 && world.player.action !== '拿碎片'; i++) world.run(0.5)
+    ride.release()
+  }
+  assert.equal(world.player.action, '拿碎片', piece)
+  world.player.interact()
+  // Longer than anything that goes on moving by itself afterwards.
+  world.run(40)
+}
+
+test('120 種順序：每一步的門、碎片與目標都對，重載後也一樣', () => {
+  const all = orders(rides)
+  assert.equal(all.length, 120)
+  all.forEach((order, turn) => {
+    const storage = disk(), save = new Save(() => storage, 'test'), { player } = playing
+    let saves = 0
+    player.saved = progress => { saves++; save.write(progress) }
+    player.load(newProgress())
+    save.write(player.progress, true)
+    const want = newProgress()
+    const settled = when => {
+      const label = `${order.join(' → ')}，${when}`
+      check(playing, want, label)
+      reload(storage, want, label)
+    }
+    settled('開始')
+    ;[...order, 'office', 'post'].forEach((event, step) => {
+      // The ticket is picked up at a different time in different orders, or never.
+      if (turn % 8 === step) {
+        playing.at('ticket')
+        player.interact()
+        want.ticket = true
+        settled('拿票')
+      }
+      if (event === 'post') {
+        playing.at('board')
+        player.interact()
+        want.posted = true
+        // Reloaded before the gate has even moved, it is already open.
+        reload(storage, want, order.join(' → ') + '，剛貼上')
+        assert.equal(doors(playing).exit, false)
+        playing.run(gateAfter + swingTime + 0.1)
+      } else {
+        take(playing, event, () => reload(storage, want, `${order.join(' → ')}，${event} 動到一半`))
+        want.pieces.push(event)
+      }
+      settled(event)
+    })
+    assert.equal(saves, want.pieces.length + 1 + Number(want.ticket))
+
+    // Out through the gate. That is not saved.
+    const before = storage.getItem('kadori.save')
+    player.place({ x: -4, z: 18, yaw: south, pitch: 0 })
+    player.setStick(0, 0.5)
+    for (let i = 0; i < 200 && !player.ended; i++) player.step(0.05)
+    assert.ok(player.ended, '走不出鐵門')
+    assert.equal(storage.getItem('kadori.save'), before)
+    reload(storage, want, '走出鐵門')
+  })
+})
+
+// Where someone could walk to from the booth, on a grid finer than any gate.
+const cell = 0.2, west = -70, north = -110, across = 1100, down = 800
+const index = (x, z) => Math.round((z - north) / cell) * across + Math.round((x - west) / cell)
+function reach({ walls }) {
+  const map = new Uint8Array(across * down), body = 0.24
+  for (const wall of walls) {
+    const w = (wall.radius ?? wall.width / 2) + body, d = (wall.radius ?? wall.depth / 2) + body
+    for (let j = Math.max(0, Math.ceil((wall.z - d - north) / cell)); j <= Math.min(down - 1, (wall.z + d - north) / cell); j++)
+      for (let i = Math.max(0, Math.ceil((wall.x - w - west) / cell)); i <= Math.min(across - 1, (wall.x + w - west) / cell); i++)
+        if (!wall.radius || Math.hypot(west + i * cell - wall.x, north + j * cell - wall.z) < w) map[j * across + i] = 1
+  }
+  const { x, z } = checkpoints.find(({ name }) => name === '售票亭'), queue = [index(x, z)]
+  assert.equal(map[queue[0]], 0)
+  map[queue[0]] = 2
+  while (queue.length) {
+    const at = queue.pop(), i = at % across
+    for (const next of [i && at - 1, i < across - 1 && at + 1, at - across, at + across])
+      if (next !== false && map[next] === 0) {
+        map[next] = 2
+        queue.push(next)
+      }
+  }
+  // Within a step of the place.
+  return ({ x, z }) => {
+    for (let dx = -0.4; dx <= 0.41; dx += cell) for (let dz = -0.4; dz <= 0.41; dz += cell)
+      if (map[index(x + dx, z + dz)] === 2) return true
+    return false
+  }
+}
+
+test('每個階段該去的地方都走得到，鎖著的地方走不到', () => {
+  const street = { x: -4, z: 23 }
+  const progress = newProgress()
+  const look = () => {
+    rebuilt.player.load(structuredClone(progress))
+    const reaches = reach(rebuilt)
+    for (const name of [...rides, 'board', 'ticket']) assert.ok(reaches(spots[name]), `走不到 ${name}`)
+    assert.equal(reaches(spots.office), worldOf(progress).officeOpen, '辦公室')
+    assert.equal(reaches(street), worldOf(progress).exitOpen, '門外')
+    return reaches
+  }
+  for (const piece of [...rides, 'office']) {
+    const reaches = look()
+    for (const ride of rides) assert.ok(reaches(pointAfter({ pieces: [ride] })), ride)
+    progress.pieces.push(piece)
+  }
+  look()
+  progress.posted = true
+  look()
+})
