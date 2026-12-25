@@ -22,6 +22,7 @@
     #enter {font-weight:bold;background:#ffda99;color:#19232b}
     #enter:hover,#enter:focus-visible {background:#fff1d6}
     #saveNote {margin-top:12px;max-width:30em;font-size:14px;line-height:1.6}
+    #content {margin-top:8px;max-width:30em;font-size:14px;line-height:1.6;color:#ffd99b}
     #confirm {max-width:min(360px,100% - 48px);box-sizing:border-box;padding:24px;color:inherit;background:#13232c;border:1px solid #bc9a68;line-height:1.7}
     #confirm::backdrop {background:#070f19cc}
     #confirm div + div {display:flex;gap:10px;margin-top:18px}
@@ -87,6 +88,7 @@
     #hint {top:5%;font-size:14px}
     #caption:empty,#hint:empty {display:none}
     @media (max-aspect-ratio: 1/1) {header {top:6%}}
+    @media (max-height:340px) {#saveNote {margin-top:6px} #content {margin-top:0} footer {padding:4px 8px}}
     @media (max-height:540px) {header {top:5%} h1 {font-size:36px} p {margin:6px 0}}
     body.touch > canvas, #take, #book, #pause {touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
     #hint,#caption {pointer-events:none}
@@ -146,6 +148,7 @@
   <header><small>KADORI</small><h1>卡哆里</h1><p>最後一位遊客</p>
     <div id="starts"><button id="enter" hidden>進入樂園</button><button id="fresh" hidden>新遊戲</button></div>
     <div id="saveNote" role="status"></div>
+    <div id="content">內容涉及失蹤、死亡、哀傷與高處。</div>
   </header>
   <div id="hud" hidden>
     <canvas id="inspect" aria-hidden="true" hidden></canvas>
