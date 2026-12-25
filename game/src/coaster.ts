@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { litByLamp } from './lantern'
 import { iron, type Greybox } from './greybox'
 
 // One shuttle line, west to east: high approach, station, an arch that is
@@ -110,7 +111,7 @@ function grating() {
   map.colorSpace = T.SRGBColorSpace
   map.wrapS = map.wrapT = T.RepeatWrapping
   map.anisotropy = 4
-  const material = new T.MeshLambertMaterial({ map, alphaTest: 0.5, side: T.DoubleSide })
+  const material = litByLamp(new T.MeshLambertMaterial({ map, alphaTest: 0.5, side: T.DoubleSide }))
 
   // The sheet follows the arch. Its last row is ripped and sags.
   const run = climbEnd - climbStart, columns = 60, rows = 16
@@ -146,7 +147,7 @@ export function buildCoaster({ group, walls, box }: Greybox) {
           at.getZ(first + i) + out.z * b)
       }
     }
-    if (!paint.has(color)) paint.set(color, new T.MeshLambertMaterial({ color, side: T.DoubleSide }))
+    if (!paint.has(color)) paint.set(color, litByLamp(new T.MeshLambertMaterial({ color, side: T.DoubleSide })))
     group.add(new T.Mesh(shape, paint.get(color)))
   }
   function beam(a: T.Vector3, b: T.Vector3, size: number, color = frame) {
@@ -212,6 +213,10 @@ export function buildCoaster({ group, walls, box }: Greybox) {
   for (const side of [-1, 1])
     walls.push({ x: middle, z: climbZ + side * (half + 0.15), width: run, depth: 0.3 })
   walls.push({ x: climbEnd + 0.05, z: climbZ, width: 0.3, depth: half * 2 + 0.6 })
+  // One low rail at the very end, where the piece is caught.
+  const end = climbHeight(climbEnd)
+  box(climbEnd + 0.05, end + 0.95, climbZ, 0.06, 0.06, half * 2, iron)
+  for (const side of [-1, 1]) box(climbEnd + 0.05, end + 0.47, climbZ + side * half, 0.06, 0.95, 0.06, iron)
   // The missing span lies on the ground below and gives the drop its scale.
   tube([[57.2, -66.8], [59, -66.4], [61, -65.4]].map(([x, z]) => new T.Vector3(x, 0.24, z)), railRadius, red, 'end')
   tube([[58.6, -65.4], [60.4, -64.4], [62, -62.8]].map(([x, z]) => new T.Vector3(x, 0.24, z)), railRadius, red, 'end')

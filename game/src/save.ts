@@ -1,16 +1,19 @@
-import { clues, hours, hoursOf, newProgress, reached, stages, type Progress } from './progress'
+import { newProgress, possible, type Progress } from './progress'
 
-// Raise only when a field is renamed, removed or changes meaning, and convert
-// older formats in `parse`. New fields just need a default there.
-const format = 1
+// Raise only when a field is renamed, removed or changes meaning. New fields
+// just need a default in `parse`. Format 1 is the first story, whose events do
+// not exist any more. It is kept aside, never converted.
+const format = 2
 const key = 'kadori.save'
 const backupKey = key + '.backup'
 const brokenKey = key + '.broken'
+const oldKey = key + '.v1'
 
-type Parsed = { kind: 'ok'; progress: Progress } | { kind: 'newer'; game: string } | { kind: 'damaged' }
+type Parsed = { kind: 'ok'; progress: Progress } | { kind: 'newer'; game: string } | { kind: 'old' } | { kind: 'damaged' }
 
 export type Found =
-  | { kind: 'none' | 'lost' }
+  // `old` is a save from before the story changed.
+  | { kind: 'none' | 'lost' | 'old' }
   | { kind: 'ok'; progress: Progress }
   // The main file cannot be used, but the previous save can.
   | { kind: 'damaged' | 'missing'; progress: Progress }
@@ -27,26 +30,10 @@ function parse(text: string): Parsed {
   if (!Number.isInteger(file?.format) || file.format < 1) return damaged
   if (file.format > format) return { kind: 'newer', game: typeof file.game === 'string' ? file.game : '' }
 
-  const saved = file.progress
-  // Leaving is never saved, so every ending resumes at the final choice.
-  if (!stages.includes(saved?.stage) || saved.stage === 'farewell') return damaged
-  if (typeof saved.at_exit !== 'boolean' || (saved.at_exit && saved.stage !== 'finale')) return damaged
-  // Added in D03, so older saves do not have it.
-  const { retry_seen = false } = saved
-  if (typeof retry_seen !== 'boolean' || (retry_seen && !reached(saved, 'loop'))) return damaged
-  if (clues.some(clue => typeof saved.clues?.[clue] !== 'boolean')) return damaged
-  const found = clues.filter(clue => saved.clues[clue]).length
-  const expected = reached(saved, 'truth') ? found === clues.length
-    : saved.stage === 'mirror' ? found < clues.length : !found
-  if (!expected) return damaged
-  // Added in D04. Older saves, and builds that did not know the hour, get the
-  // earliest one their stage allows.
-  const [earliest, latest] = hoursOf(saved)
-  const { hour = earliest } = saved
-  if (!hours.includes(hour) || hours.indexOf(hour) > hours.indexOf(latest)) return damaged
-  const kept = hours.indexOf(hour) < hours.indexOf(earliest) ? earliest : hour
+  if (file.format < format) return { kind: 'old' }
+  if (!possible(file.progress)) return damaged
   // Unknown fields stay, so a rollback does not drop what a later build added.
-  return { kind: 'ok', progress: { ...newProgress(), ...saved, hour: kept } }
+  return { kind: 'ok', progress: { ...newProgress(), ...file.progress } }
 }
 
 export class Save {
@@ -82,10 +69,11 @@ export class Save {
       return { kind: 'none' }
     }
     const main = this.seen === null ? undefined : parse(this.seen)
-    if (main && main.kind !== 'damaged') return main
+    if (main && main.kind !== 'damaged' && main.kind !== 'old') return main
     const previous = backup === null ? undefined : parse(backup)
     if (previous?.kind === 'newer') return previous
     if (previous?.kind === 'ok') return { kind: main ? 'damaged' : 'missing', progress: previous.progress }
+    if (main?.kind === 'old' || previous?.kind === 'old') return { kind: 'old' }
     return { kind: main || previous ? 'lost' : 'none' }
   }
 
@@ -111,6 +99,9 @@ export class Save {
     try {
       const storage = this.storage()
       const current = storage.getItem(key)
+      // The main file last, as it is the newer of the two.
+      for (const text of [storage.getItem(backupKey), current])
+        if (text !== null && parse(text).kind === 'old') storage.setItem(oldKey, text)
       if (current !== null) {
         if (parse(current).kind === 'damaged') storage.setItem(brokenKey, current)
         else if (!this.replace) storage.setItem(backupKey, current)

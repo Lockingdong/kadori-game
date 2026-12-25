@@ -67,12 +67,10 @@
     #caption,#hint {position:fixed;left:50%;transform:translateX(-50%);background:#121c26ee;padding:9px 16px;text-align:center;width:max-content;max-width:84%;letter-spacing:.08em}
     #caption {bottom:10%;font-size:clamp(16px,2vw,22px)}
     #hint {top:5%;font-size:14px}
-    #hour {position:fixed;left:50%;top:27%;transform:translateX(-50%);width:max-content;max-width:84%;font:clamp(18px,2.6vw,30px) serif;letter-spacing:.16em;text-align:center;text-shadow:0 0 3px #0b1424,0 1px 12px #0b1424;pointer-events:none}
-    #hour:empty {display:none}
     #caption:empty,#hint:empty {display:none}
     @media (max-aspect-ratio: 1/1) {header {top:6%}}
     @media (max-height:540px) {header {top:5%} h1 {font-size:36px} p {margin:6px 0}}
-    body.touch canvas, #take, #raise, #tip, #book, #pause {touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+    body.touch canvas, #take, #book, #pause {touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
     #hint,#caption {pointer-events:none}
     body:not(.touch) #hint {top:calc(var(--top) + 108px)}
     .touch #objective {font-size:13px;padding:8px 12px}
@@ -83,21 +81,6 @@
     #stick i {position:absolute;inset:30%;background:#fff1d699;border:1px solid #fff1d6;border-radius:50%}
     #stick.fast {border-color:#ffce69;background:#cc7d2944}
     #take {position:absolute;pointer-events:auto;right:max(9%,var(--right));bottom:max(15%,var(--bottom));border-radius:50%;width:76px;height:76px;padding:0;background:#ffe2a2;color:#222936;font-weight:bold;box-shadow:0 0 0 5px #10172266}
-    #veil {position:fixed;inset:0;background:#0d1925;opacity:0;pointer-events:none}
-    #truth {position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;text-align:center}
-    #truth[hidden] {display:none}
-    #truth p {position:absolute;margin:0;width:84%;font:clamp(20px,3.4vw,40px)/1.6 serif;letter-spacing:.14em;text-shadow:0 0 4px #060a10,0 1px 14px #060a10}
-    #truth p:nth-child(2) {top:24%}
-    #truth p:nth-child(3) {top:calc(24% + 1.9em)}
-    .watching > :not(#action,#take,#unsaved) {visibility:hidden}
-    .watching::before {display:none}
-    .watching #action {top:auto;left:auto;right:var(--right);bottom:max(6%,var(--bottom));transform:none}
-    #raise {position:absolute;pointer-events:auto;right:calc(max(9%,var(--right)) + 92px);bottom:calc(max(15%,var(--bottom)) + 44px);border-radius:50%;width:64px;height:64px;padding:0;letter-spacing:0}
-    #raise.new {border-color:#ffce69;box-shadow:0 0 0 5px #ffce6966}
-    #tip {position:absolute;top:calc(var(--top) + 58px);right:var(--right);padding:0 12px;font-size:14px;letter-spacing:.06em}
-    .touch #tip {pointer-events:auto}
-    #memory button,#radio button {font:16px sans-serif;background:#22343f;color:#fff1d6}
-    #memory button:hover,#memory button:focus-visible,#radio button:hover,#radio button:focus-visible {background:#874324}
     .touch #hint {white-space:pre-line;top:calc(var(--top) + 92px);left:var(--left);transform:none;font-size:12px;max-width:29%;letter-spacing:0;padding:6px 10px}
     .touch #hud:not([hidden]) ~ #caption {top:var(--top);max-width:calc(100% - 2 * max(var(--left),var(--right)) - 194px);font-size:14px;padding:7px 8px;letter-spacing:0}
     #reader {position:fixed;inset:var(--top) var(--right) var(--bottom) var(--left);padding:0;
@@ -118,14 +101,7 @@
     #page > div {overflow:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;background:#f1e3c5;color:#302d27;
       padding:20px clamp(20px,5vw,48px);font:20px/1.75 serif;overflow-wrap:anywhere}
     #page.large > div {font-size:28px}
-    #paper canvas {display:block;position:static;width:auto;height:auto;max-width:100%;margin:0 auto 12px;box-shadow:0 2px 10px #0006}
-    #paper canvas[aria-label^="孩"] {width:min(150px,40%)}
-    #paper .staff {font-size:.8em;padding:10px 14px;border-left:3px solid #97774799;color:#5a4a36}
-    #paper .faded {font-size:.8em;opacity:.65}
     #paper p {white-space:pre-line}
-    #finish {display:block;margin:20px auto 4px;font:16px sans-serif;background:#22343f;color:#fff1d6}
-    #finish[hidden] {display:none}
-    #finish:hover,#finish:focus-visible {background:#874324}
     #page h2 {font-size:1.35em;letter-spacing:.12em;margin:8px 0 16px;padding-bottom:8px;border-bottom:1px dashed #977747}
     #page small {color:#874324;font-weight:bold}
     #page p {font:inherit;letter-spacing:.05em;margin:12px 0}
@@ -150,8 +126,6 @@
     <div id="starts"><button id="enter" hidden>進入樂園</button><button id="fresh" hidden>新遊戲</button></div>
     <div id="saveNote" role="status"></div>
   </header>
-  <div id="veil"></div>
-  <div id="truth" aria-live="polite" hidden></div>
   <div id="hud" hidden>
     <button id="book" aria-haspopup="dialog">物品冊</button>
     <div id="objective" role="status"></div>
@@ -159,12 +133,9 @@
     <div id="prompt" role="status"></div>
     <div id="stick" hidden><i></i></div>
     <button id="take" hidden>拿票</button>
-    <button id="raise" hidden>舉票</button>
-    <button id="tip" hidden>提示</button>
     <div id="action" hidden>Ｅ　拿票</div>
   </div>
   <div id="hint"></div>
-  <div id="hour" role="status"></div>
   <div id="caption" aria-live="polite"></div>
   <button id="pause" hidden>暫停</button>
   <dialog id="reader" aria-labelledby="bookTitle">
@@ -178,25 +149,18 @@
     <div id="goal"><small>目前目標</small><strong></strong><span></span></div>
     <article id="page" aria-live="polite">
       <div id="list" hidden></div>
-      <div id="sheet" tabindex="0" hidden><small></small><h2></h2><div id="paper"></div><button id="finish" hidden></button></div>
-      <div id="radio" tabindex="0" hidden>
-        <small>最近一次</small>
-        <h2>園區廣播</h2>
-        <p id="announced"></p>
-        <button id="rebroadcast">再聽一次</button>
-      </div>
+      <div id="sheet" tabindex="0" hidden><small>撕碎的公告</small><h2>尋人</h2><div id="paper"></div></div>
       <div id="front" tabindex="0">
         <small>KADORI　／　正面</small>
         <h2>卡哆里樂園</h2>
         <p>兒童入園券　壹人</p>
-        <p>限當日使用，入園後請妥善保管。離園時，請將門票投入出口旁的票箱。</p>
+        <p>限當日使用，入園後請妥善保管。</p>
       </div>
       <div id="back" tabindex="0">
         <small>KADORI　／　背面</small>
         <h2>遊客須知</h2>
         <p>搭乘遊樂設施前，請先核對入口的身高標示。身高不足的小朋友，請勿搭乘。</p>
         <p>如與家人走散，請向園區工作人員求助，並留意園內廣播。</p>
-        <div id="memory" hidden><button id="again">再聽一次</button><p id="remembered"></p></div>
       </div>
     </article>
   </dialog>

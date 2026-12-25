@@ -1,7 +1,7 @@
 import type { Goal } from './progress'
 
-// Seconds of play without progress before a reminder, shared with the hints.
-export const stuckAfter = 60
+// Seconds of play without progress before a reminder.
+const stuckAfter = 60
 const shownFor = 6
 
 // The goal fades in when it changes and once more if the player seems stuck.

@@ -7,8 +7,6 @@ export function bindTouch(canvas: HTMLCanvasElement, player: Player, controls: {
   look: (dx: number, dy: number) => void
   take: () => void
   drop: () => void
-  raise: () => void
-  tip: () => void
   pause: () => void
 }) {
   const stick = document.querySelector<HTMLElement>('#stick')!
@@ -72,19 +70,16 @@ export function bindTouch(canvas: HTMLCanvasElement, player: Player, controls: {
     if (controls.playing()) event.preventDefault()
   })
   // Non-primary touches must work while another finger holds the stick.
-  for (const name of ['take', 'raise', 'tip'] as const) {
-    const button = document.querySelector<HTMLButtonElement>('#' + name)!
-    button.onpointerdown = event => {
-      if (!controls.playing() || button.hidden || event.button !== 0) return
-      event.preventDefault()
-      controls[name]()
-    }
-    button.onclick = event => {
-      if (event.detail === 0 && controls.playing()) controls[name]()
-    }
+  const take = document.querySelector<HTMLButtonElement>('#take')!
+  take.onpointerdown = event => {
+    if (!controls.playing() || take.hidden || event.button !== 0) return
+    event.preventDefault()
+    controls.take()
+  }
+  take.onclick = event => {
+    if (event.detail === 0 && controls.playing()) controls.take()
   }
   // Some actions last as long as the finger stays on them.
-  const take = document.querySelector<HTMLButtonElement>('#take')!
   take.addEventListener('pointerdown', event => {
     if (take.hasPointerCapture(event.pointerId)) take.releasePointerCapture(event.pointerId)
   })

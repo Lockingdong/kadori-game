@@ -5,10 +5,8 @@ export type Wall = { x: number; z: number } & (
   { width: number; depth: number } | { radius: number }
 )
 type Point = [number, number]
-// Named shapes are drawn as lines in a comparison. Batched ones can also be
-// recoloured later.
-export type Outline = { name: string; shape: T.BufferGeometry; matrix: T.Matrix4 }
-export type Mark = Outline & { color: number; mesh: T.InstancedMesh; index: number }
+// A named part of a batch that is moved later. `matrix` is where it was built.
+export type Mark = { name: string; matrix: T.Matrix4; mesh: T.InstancedMesh; index: number }
 
 export const iron = 0x293944, red = 0xa34436, ivory = 0xf3daac, gold = 0xe3aa59
 export const teal = 0x497778, stone = 0x82756e, paving = 0xa58e78
@@ -17,8 +15,8 @@ export const green = 0x4c8a55, blue = 0x2f5da8
 // Printed faces ignore the lights, so daylight.ts tints them all at once.
 export const paint = new T.Color()
 
-const paperMaterial = new T.MeshBasicMaterial({ color: 0xffdf92 })
-const stripeMaterial = new T.MeshLambertMaterial({ color: red })
+const paperMaterial = litByLamp(new T.MeshBasicMaterial({ color: 0xffdf92 }))
+const stripeMaterial = litByLamp(new T.MeshLambertMaterial({ color: red }))
 export function createTicket() {
   const geometry = new T.BoxGeometry()
   const paper = new T.Mesh(geometry, paperMaterial)
@@ -45,16 +43,11 @@ export function createGreybox() {
   const barrel = new T.CylinderGeometry(1, 1, 1, 16, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2)
   const batches = new Map<T.BufferGeometry, { part: T.Object3D; color: number; name: string }[]>()
   const marks: Mark[] = []
-  const outlines: Outline[] = []
   let marking = ''
   function mark(name: string, build: () => void) {
     marking = name
     build()
     marking = ''
-  }
-  // For a mesh of its own, already in world coordinates.
-  function outline(name: string, shape: T.BufferGeometry) {
-    outlines.push({ name, shape, matrix: new T.Matrix4() })
   }
   function piece(shape: T.BufferGeometry, x: number, y: number, z: number,
     w: number, h: number, d: number, color: number) {
@@ -73,12 +66,12 @@ export function createGreybox() {
         part.updateMatrix()
         mesh.setMatrixAt(i, part.matrix)
         mesh.setColorAt(i, new T.Color(color))
-        if (name) marks.push({ name, shape, matrix: part.matrix, color, mesh, index: i })
+        if (name) marks.push({ name, matrix: part.matrix, mesh, index: i })
       })
       group.add(mesh)
     }
     batches.clear()
-    return { group, walls, marks, outlines: [...marks, ...outlines] }
+    return { group, walls, marks }
   }
   function box(x: number, y: number, z: number, w: number, h: number, d: number, color: number) {
     return piece(cube, x, y, z, w, h, d, color)
@@ -155,7 +148,7 @@ export function createGreybox() {
     solid(x, z, 0.14, 0.14, 1.7, iron)
     label(text, x, 2, z, angle)
   }
-  return { group, walls, mark, outline, box, solid, cylinder, ball, awning, foliage, path, panel, label, sign, finish }
+  return { group, walls, mark, box, solid, cylinder, ball, awning, foliage, path, panel, label, sign, finish }
 }
 
 // The same red spray marks what comes down first, at the entrance and inside.

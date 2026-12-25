@@ -1,7 +1,7 @@
 {
   "name": "kadori-game",
   "private": true,
-  "version": "0.1.0-alpha.25",
+  "version": "0.1.0-alpha.28",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,7 @@
     "check:version": "node scripts/check.mjs version",
     "check:dist": "node scripts/check.mjs dist",
     "verify": "node scripts/verify.mjs",
-    "test": "node --test scripts/check.test.mjs scripts/progress.test.mjs scripts/save.test.mjs scripts/clock.test.mjs scripts/truth.test.mjs"
+    "test": "node --test scripts/check.test.mjs scripts/progress.test.mjs scripts/save.test.mjs scripts/carousel.test.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

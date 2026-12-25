@@ -1,5 +1,7 @@
-import { summitSpot } from './park'
-import { clues, hoursOf, newProgress, reached, type Progress, type Stage } from './progress'
+import { distances, lags, type Carousel } from './carousel'
+import { darkness } from './daylight'
+import { climbEnd, climbZ } from './coaster'
+import { newProgress, rideNames, rides, type Progress } from './progress'
 import { checkpoints } from './route'
 
 // Test-only travel for ?test. Remove this file and its uses before release.
@@ -7,20 +9,14 @@ export const testing = new URLSearchParams(location.search).has('test')
 export const testSpeed = 20
 
 type Place = { name: string; x: number; z: number; yaw: number; pitch: number }
-const places: Place[] = [...checkpoints, { ...summitSpot, name: '坡頂', yaw: -Math.PI / 2, pitch: 0 }]
+const places: Place[] = [...checkpoints, { name: '坡頂', x: climbEnd - 0.8, z: climbZ, yaw: -Math.PI / 2, pitch: 0 }]
 
-const stageNames: [Stage, string][] = [
-  ['awake', '剛醒來'], ['ticket', '已拿票'], ['entrance', '已對齊入口'], ['deposit', '已投票'],
-  ['loop', '已回到原點'], ['height', '已完成高處比對'], ['mirror', '已看到鏡中線索'],
-  ['truth', '已知真相'], ['finale', '最後選擇'],
+const stages: [string, () => Progress][] = [
+  ['剛開始', newProgress],
+  ['五片齊全', () => ({ ticket: true, pieces: [...rides], posted: false })],
+  ['啟事拼完', () => ({ ticket: true, pieces: [...rides, 'office'], posted: false })],
+  ['已貼啟事', () => ({ ticket: true, pieces: [...rides, 'office'], posted: true })],
 ]
-
-function progressAt(stage: Stage): Progress {
-  const progress = { ...newProgress(), stage, at_exit: stage === 'finale' }
-  for (const clue of clues) progress.clues[clue] = reached(progress, 'truth')
-  progress.hour = hoursOf(progress)[0]
-  return progress
-}
 
 export function bindTesting(actions: {
   open: () => void
@@ -28,7 +24,10 @@ export function bindTesting(actions: {
   pause: () => void
   go: (place: Place) => void
   load: (progress: Progress) => void
-}) {
+  darken: (searched: number) => void
+  trial: () => void
+  end: () => void
+}, carousel: Carousel) {
   const style = document.createElement('style')
   style.textContent = `
     #test {position:fixed;top:var(--top);right:calc(var(--right) + 84px);padding:0 12px;touch-action:none}
@@ -68,8 +67,38 @@ export function bindTesting(actions: {
   }
   const spots = section('跳到地點（進度不變）', places.map(place =>
     button(place.name, () => leave(() => actions.go(place)))))
-  const steps = section('跳到進度', stageNames.map(([stage, name]) =>
-    button(name, () => leave(() => actions.load(progressAt(stage))))))
+  section('跳到進度', stages.map(([name, make]) => button(name, () => leave(() => actions.load(make())))))
+  // Any order. Putting one back also takes back whatever came after all five.
+  let now = newProgress()
+  const pieceKeys = section('碎片（取得或放回）', rides.map(ride => button(rideNames[ride], () => {
+    const pieces = now.pieces.filter(piece => piece !== ride && piece !== 'office')
+    if (!now.pieces.includes(ride)) pieces.push(ride)
+    leave(() => actions.load({ ticket: now.ticket, pieces, posted: false }))
+  })))
+  // K02. What K07 will do as pieces are found.
+  let searched = 0
+  const darkKeys = section('園區暗度（找到幾片）', darkness.map((_, i) =>
+    button(`${i} 片`, () => {
+      searched = i
+      actions.darken(i)
+      mark()
+    })))
+  // K01. Starting it again puts everything back.
+  const trial = section('K01 木馬碎片（不影響進度）', [
+    button('開始試做', () => leave(actions.trial)), button('結束試做', () => leave(actions.end)),
+  ])
+  const lagKeys = section('身後腳步慢幾拍', lags.map(lag =>
+    button(`${lag} 拍`, () => { carousel.lag = lag; mark() })))
+  const backKeys = section('身後腳步的距離', distances.map(metres =>
+    button(`${metres} 公尺`, () => { carousel.distance = metres; mark() })))
+  function mark() {
+    const set = (key: HTMLButtonElement, on: boolean) => on ? key.setAttribute('aria-current', 'true') : key.removeAttribute('aria-current')
+    pieceKeys.forEach((key, i) => set(key, now.pieces.includes(rides[i])))
+    darkKeys.forEach((key, i) => set(key, i === searched))
+    lagKeys.forEach((key, i) => set(key, lags[i] === carousel.lag))
+    backKeys.forEach((key, i) => set(key, distances[i] === carousel.distance))
+    trial[1].disabled = !carousel.active
+  }
   const close = button('關閉', () => leave())
   close.className = 'close'
   dialog.append(close)
@@ -91,12 +120,10 @@ export function bindTesting(actions: {
     opener,
     leave,
     // Nothing is left to walk through once an ending has played.
-    show(stage: Stage, ended: boolean) {
-      for (const spot of spots) spot.disabled = ended
-      steps.forEach((step, i) => {
-        if (stageNames[i][0] === stage) step.setAttribute('aria-current', 'step')
-        else step.removeAttribute('aria-current')
-      })
+    show(progress: Progress, ended: boolean) {
+      now = progress
+      for (const spot of [...spots, trial[0]]) spot.disabled = ended
+      mark()
       dialog.showModal()
     },
   }

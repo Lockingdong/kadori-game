@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type { Place } from './progress'
+import { litByLamp } from './lantern'
 import { climbHeight, climbZ, deck, onClimb } from './coaster'
 import { blue, condemned, gold, green, iron, ivory, paving, red, stone, teal, type Greybox } from './greybox'
 
@@ -11,27 +11,18 @@ const east = -Math.PI / 2, west = Math.PI / 2, south = Math.PI
 // resumePoint() in progress.ts, which refers to these names.
 export const checkpoints = [
   { name: '售票亭', x: -15, z: 16, yaw: 0, pitch: -0.23, reach: 2.8 },
-  { name: '排隊線', x: -15, z: 10, yaw: 0, pitch: 0, reach: 2.35 },
   { name: '旋轉木馬', x: 19, z: -5, yaw: -0.4, pitch: 0.1, reach: 5.5 },
+  { name: '咖啡杯', x: 52, z: -9, yaw: 0, pitch: -0.1, reach: 4 },
+  { name: '八爪章魚', x: 77, z: 2, yaw: -Math.PI / 2, pitch: -0.1, reach: 4 },
   { name: '出口', x: -4, z: 14, yaw: Math.PI, pitch: -0.06, reach: 4.4 },
   { name: '月台', x: 28.5, z: -65, yaw: -1.05, pitch: 0, reach: 4 },
   { name: '鬼屋', x: 52, z: 34, yaw: 0, pitch: 0.16, reach: 6.5 },
-  { name: '布幕前', x: 63.4, z: 18, yaw: -0.9, pitch: 0.08, reach: 2 },
+  { name: '失物招領', x: 60, z: 18.3, yaw: 0, pitch: 0, reach: 2.2 },
   { name: '辦公室', x: 25.5, z: 20.5, yaw: 1.8, pitch: 0, reach: 2.8 },
-  { name: '回程入口', x: 12, z: 23.5, yaw: 1.9, pitch: 0, reach: 2.6 },
 ]
 
 // Playable elevation changes on the public ramp west of the platform, the
 // red-railed stairs on its south edge and the mesh climb to the east.
-// Where an hour passes on the first visit. The exit matches its safe point.
-export function placeAt(x: number, z: number): Place | undefined {
-  const exit = checkpoints[3]
-  if (Math.hypot(x - exit.x, z - exit.z) <= exit.reach) return 'exit'
-  if (x >= deckWest && x <= 34 && z >= -72 && z <= deckSouth) return 'platform'
-  if (x > 40 && x < 68 && z > 12 && z < 26.5) return 'house'
-  if (x > 20 && x < 29 && z > 17 && z < 25) return 'office'
-}
-
 const rampStart = -4, deckWest = 22, deckSouth = -62, foot = -42
 export function floorHeight(x: number, z: number) {
   if (x >= deckWest && x <= 34 && z >= -72 && z <= deckSouth) return deck
@@ -108,7 +99,7 @@ function octopus({ group, box, cylinder, ball, label }: Greybox, cx: number, cz:
     [1.5, 3.1], [3, 4.1], [4.7, 3.7], [5.7, 2.5], [6.7, 2.35], [7.1, 3.1], [6.5, 3.6], [6.1, 3.2],
   ].map(([r, y]) => new T.Vector3(0, y, r)))
   const arms = new T.InstancedMesh(new T.TubeGeometry(arm, 36, 0.17, 6),
-    new T.MeshLambertMaterial({ color: ivory }), 8)
+    litByLamp(new T.MeshLambertMaterial({ color: ivory })), 8)
   const pose = new T.Object3D()
   for (let i = 0; i < 8; i++) {
     const angle = (i + 0.5) * Math.PI / 4
@@ -127,7 +118,7 @@ function octopus({ group, box, cylinder, ball, label }: Greybox, cx: number, cz:
 }
 
 function clearing(layout: Greybox) {
-  const { walls, cylinder, box, label } = layout
+  const { walls, cylinder, box, label, mark } = layout
   // A shared paved clearing, with round collision following the turntables.
   for (const [cx, cz, radius] of [[25, -18, 7.4], [52, -19, 6.9], [88, 2, 7.8]]) {
     walls.push({ x: cx, z: cz, radius })
@@ -142,11 +133,13 @@ function clearing(layout: Greybox) {
     const angle = i * Math.PI / 6
     const sin = Math.sin(angle), cos = Math.cos(angle)
     const x = 25 + 5.4 * sin, z = -18 + 5.4 * cos
-    box(x, 2.35, z, 0.08, 3.75, 0.08, gold)
-    box(x, 1.4, z, 1.5, 0.55, 0.48, ivory).rotation.y = angle
-    box(x + 0.65 * cos, 1.83, z - 0.65 * sin, 0.42, 0.78, 0.4, ivory)
-    for (const offset of [-0.44, 0.44])
-      box(x + offset * cos, 1, z - offset * sin, 0.16, 0.67, 0.3, ivory)
+    mark('carousel', () => {
+      box(x, 2.35, z, 0.08, 3.75, 0.08, gold)
+      box(x, 1.4, z, 1.5, 0.55, 0.48, ivory).rotation.y = angle
+      box(x + 0.65 * cos, 1.83, z - 0.65 * sin, 0.42, 0.78, 0.4, ivory)
+      for (const offset of [-0.44, 0.44])
+        box(x + offset * cos, 1, z - offset * sin, 0.16, 0.67, 0.3, ivory)
+    })
     const r = i % 2 ? 3.3 : 5.5
     const cupX = 52 + r * sin, cupZ = -19 + r * cos
     cylinder(cupX, 1, cupZ, 1.04, 1, [teal, ivory, red][i % 3])
@@ -194,7 +187,6 @@ function hauntedHouse({ box, solid, label, panel, cylinder, ball, walls }: Greyb
   solid(59, 19.45, 3.2, 1.1, 0.85, teal)
   label('失物招領 →', 52, 1.72, 16.25)
   label('失物招領', 58.6, 2.5, 19.92, south, 2.2)
-  // The box for the lost cap goes on the clear end of the counter, x 60.
   box(58.6, 1.5, 19.96, 1.9, 1.08, 0.06, 0x5d4636)
   panel(58.6, 1.5, 19.92, 1.8, 0.98, south, 400, (ctx, w, h) => {
     ctx.fillStyle = '#e9dcbb'
@@ -223,9 +215,7 @@ function hauntedHouse({ box, solid, label, panel, cylinder, ball, walls }: Greyb
   box(60, 1.95, 16.9, 0.05, 0.07, 0.16, 0xb0a78f)
   box(60, 2.85, 16.9, 0.03, 0.65, 0.03, iron)
   cylinder(60, 2.46, 16.9, 0.2, 0.2, 0x8f8a78)
-  // The lamp waits on a crate beside the way ahead.
-  solid(53.45, 16.7, 0.6, 0.55, 0.6, 0x6b5138)
-  // A loose flat across the hall. Its far side carries the arrow.
+  // A loose flat across the hall.
   solid(62.3, 19.3, 0.08, 1.45, 2.5, 0x3e342c)
   // Keeps faces off the glass.
   walls.push({ x: 67.7, z: 18.15, width: 0.7, depth: 1.9 })
@@ -235,7 +225,6 @@ function hauntedHouse({ box, solid, label, panel, cylinder, ball, walls }: Greyb
     solid(x, 16, 0.95, 0.24, 3, red)
     for (const fold of [-0.34, 0, 0.34]) box(x + fold, 1.48, 16.15, 0.14, 2.85, 0.09, 0xb23a36)
   }
-  // Only past the curtain, so the arrow is what gives the way away.
   label('員工通道', 65.6, 2.4, 12.22, 0, 1.4)
   label('← 辦公室', 65.6, 1.9, 12.22, 0, 1.4)
   // The board that used to close this off, taken down this afternoon.
@@ -253,7 +242,7 @@ function hauntedHouse({ box, solid, label, panel, cylinder, ball, walls }: Greyb
   label('← 辦公室', 23.7, 1.8, 14, west)
 }
 
-function office({ box, solid, label, panel }: Greybox) {
+function office({ box, solid, label }: Greybox) {
   box(24.5, -0.03, 21, 9, 0.1, 8, 0x98775b)
   solid(22.25, 17, 4.5, 0.2, 3.5, stone)
   solid(28.25, 17, 1.5, 0.2, 3.5, stone)
@@ -267,31 +256,6 @@ function office({ box, solid, label, panel }: Greybox) {
   box(24.5, 3.55, 21, 9.6, 0.2, 8.6, iron)
   solid(22.7, 18.4, 2.4, 1.1, 0.8, gold)
   box(27.75, 1.5, 24.83, 1.4, 1.8, 0.05, 0x8a6540)
-  panel(27.75, 1.5, 24.78, 0.72, 1.02, Math.PI, 400, (ctx, w, h) => {
-    ctx.fillStyle = '#e9dcbb'
-    ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#2b2620'
-    ctx.textAlign = 'center'
-    ctx.font = 'bold 58px serif'
-    ctx.fillText('尋人啟事', w / 2, 70, w * 0.9)
-    ctx.fillStyle = '#8d877b'
-    ctx.fillRect(w * 0.28, 96, w * 0.44, 150)
-    ctx.fillStyle = '#6d6453'
-    for (let i = 0; i < 5; i++) ctx.fillRect(w * 0.14, 272 + i * 22, w * (i % 2 ? 0.6 : 0.72), 7)
-  })
-  // The letter and the folder it was kept in.
-  box(22.95, 0.815, 18.55, 0.46, 0.03, 0.34, 0x9a7b46)
-  panel(22.62, 0.834, 18.68, 0.3, 0.2, 0, 200, (ctx, w, h) => {
-    ctx.fillStyle = '#efe6d0'
-    ctx.fillRect(0, 0, w, h)
-    ctx.strokeStyle = '#b09f80'
-    ctx.lineWidth = 5
-    ctx.beginPath()
-    ctx.moveTo(0, 0)
-    ctx.lineTo(w / 2, h * 0.55)
-    ctx.lineTo(w, 0)
-    ctx.stroke()
-  }).rotation.x = -Math.PI / 2
   label('員工辦公室', 25.5, 2.62, 16.85, south)
   label('回入口', 20.2, 2.87, 23.5, west)
 }
