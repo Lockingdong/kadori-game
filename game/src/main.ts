@@ -9,13 +9,16 @@ import { onClimb } from './coaster'
 import { Cues } from './cues'
 import { Cups } from './cups'
 import { Daylight } from './daylight'
+import { Drawer } from './drawer'
 import { Dummy } from './dummy'
 import { Flashlight } from './flashlight'
 import { House } from './house'
 import { Inspect } from './inspect'
+import { glass } from './lantern'
+import { Mirror } from './mirror'
 import { Octopus } from './octopus'
 import { Opening } from './opening'
-import { createPieces } from './pieces'
+import { heardFrom } from './ride'
 import { newProgress, resumePoint, searched, worldOf } from './progress'
 import { Save } from './save'
 import { Steps, Straggler } from './steps'
@@ -78,17 +81,18 @@ function start() {
   scene.add(entrance.group)
   const touch = matchMedia('(pointer: coarse)').matches
   const house = new House(entrance.group)
-  house.watch(camera)
+  const mirror = new Mirror(entrance.group)
+  mirror.watch(camera)
   const flashlight = new Flashlight()
   const gates = createGates(entrance.group, entrance.walls)
-  const pieces = createPieces(entrance.group)
   const carousel = new Carousel(entrance.group, entrance.walls, entrance.marks.filter(mark => mark.name === 'carousel'), camera)
   const cups = new Cups(entrance.group, camera)
   const octopus = new Octopus(entrance.group, camera)
   const climb = new Climb(entrance.group, camera)
   const dummy = new Dummy(entrance.group, camera)
-  const rides = [carousel, cups, octopus, climb, dummy]
-  const player = new Player(camera, entrance.walls, entrance.tickets, entrance.notice, pieces, rides, gates)
+  const drawer = new Drawer(entrance.group, camera)
+  const rides = [carousel, cups, octopus, climb, dummy, drawer]
+  const player = new Player(camera, entrance.walls, entrance.tickets, entrance.notice, rides, gates)
   const steps = new Steps()
   const straggler = new Straggler()
   const inspect = new Inspect()
@@ -109,6 +113,8 @@ function start() {
   const measure = bindFps()
 
   inspect.rustle = () => sound?.paper()
+  // With his name on it everything falls silent, there and then.
+  inspect.joined = piece => { if (piece === 'office') thin(0.4) }
   opening.done = () => inspect.first(() => showHint())
   // Already saved. The park waits until the paper is put away.
   player.took = () => {
@@ -123,7 +129,15 @@ function start() {
         if (searched(player.progress) === 5) straggler.arm()
         return
       }
-      effects.start([{ at: 1.2, text: '［側門打開的聲音］', run: () => sound?.sideGate() }], 4)
+      effects.start([
+        { at: 1.4, text: '［布滑落的聲音］', run() {
+          mirror.reveal()
+          sound?.slide(heardFrom(camera, glass.x, glass.z))
+        } },
+        { at: 4.5, text: '' },
+        // Long enough to look before there is somewhere to go.
+        { at: 9, text: '［側門打開的聲音］', run: () => sound?.sideGate() },
+      ], 12)
       sky.go('dawn', dawnTime)
     })
   }
@@ -137,9 +151,15 @@ function start() {
   // Darker and quieter with every piece, wherever it was found.
   const thinning = 7
   function thin(seconds: number) {
-    const found = searched(player.progress)
-    sky.darken(found, seconds)
+    const found = player.progress.pieces.length
+    sky.darken(searched(player.progress), seconds)
     sound?.thin(found, seconds)
+  }
+
+  // Straight to what progress says.
+  function restore() {
+    thin(0)
+    mirror.set(worldOf(player.progress).sideOpen)
   }
 
   let note = { text: '', left: 0 }
@@ -219,13 +239,17 @@ function start() {
     turn(seconds)
     pull(seconds)
     if (climb.step(seconds)) dirty = true
+    const { moved, rattled, gave } = drawer.step(seconds)
+    if (moved) dirty = true
+    if (rattled || gave) sound?.rattle(gave)
     if (note.left > 0 && (note.left -= seconds) <= 0) dirty = true
     if (gates.opening) {
       gates.step(seconds)
       dirty = true
     }
     flashlight.step(camera)
-    if (house.step(seconds, worldOf(player.progress).sideOpen, camera)) dirty = true
+    if (house.step(seconds, worldOf(player.progress).sideOpen)) dirty = true
+    if (mirror.step(seconds, !player.progress.posted, camera)) dirty = true
     effects.step(seconds)
     if (sky.changing) {
       sky.step(seconds)
@@ -279,7 +303,7 @@ function start() {
     camera.updateProjectionMatrix()
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
     renderer.setSize(innerWidth, innerHeight, false)
-    house.size(canvas.width, canvas.height)
+    mirror.size(canvas.width, canvas.height)
     paint()
   }
 
@@ -446,7 +470,7 @@ function start() {
     opening.stop()
     inspect.close()
     straggler.disarm()
-    thin(0)
+    restore()
     note.left = 0
     // The deck never stays half way through turning by itself.
     if (carousel.table.state === 'alone') carousel.load(true)
@@ -474,7 +498,7 @@ function start() {
     load(progress) {
       settle()
       player.load(progress)
-      thin(0)
+      restore()
       sky.set(worldOf(progress).look)
       store()
     },
@@ -503,7 +527,7 @@ function start() {
       camera.fov = viewFov
       camera.updateProjectionMatrix()
       player.load(next.progress)
-      thin(0)
+      restore()
       sky.set(worldOf(next.progress).look)
       // Continuing an intact save has nothing to write yet.
       last.set(camera.position.x, camera.position.z)
@@ -533,7 +557,7 @@ function start() {
     try {
       sound ??= new ParkSound(() => pause('音訊已中斷，請點「繼續」恢復。'))
       sound.volume(volume.valueAsNumber)
-      if (entering) sound.thin(searched(player.progress), 0)
+      if (entering) sound.thin(player.progress.pieces.length, 0)
       void sound.play().then(() => {
         if (state === 'playing' && timer === session) updateCaption()
       }).catch(silent)
@@ -613,7 +637,7 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
-  status.textContent = (testing ? '測試模式 / ' : '') + 'K07 / v' + version + ' · WebGL 2'
+  status.textContent = (testing ? '測試模式 / ' : '') + 'K08 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>

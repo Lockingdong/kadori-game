@@ -4,7 +4,8 @@ import * as T from 'three'
 // scene light, so carrying it never recompiles them. The same patch darkens the
 // park and the inside of the haunted house, and lets the mirror throw the beam
 // back into the room. Anything in the park without it stays bright in the dark.
-export const glass = { x: 67.72, y: 1.3, z: 18.15, width: 1.7, height: 2.2 }
+// The mirror in the office, facing north.
+export const glass = { x: 22.25, y: 1.1, z: 24.86, width: 1.24, height: 1.94 }
 
 export const lantern = {
   lampAt: { value: new T.Vector3() },
@@ -46,14 +47,14 @@ const parts = /* glsl */`
     if (lampLevel <= 0.0) return vec3(0.0);
     float light = beam(lampAt, lampTo, p, facing, 30.0);
     // Seen from the lamp's own image behind the glass, through its frame.
-    if (mirrored > 0.0 && lampAt.x > 54.0 && lampAt.x < ${n(glass.x)} && lampAt.z > 16.0 && lampAt.z < 20.0 && p.x < ${n(glass.x - 0.1)}
-      && p.z > 16.05 && p.z < 20.05) {
-      vec3 image = vec3(${n(glass.x * 2)} - lampAt.x, lampAt.yz);
-      vec3 cross = mix(image, p, (image.x - ${n(glass.x)}) / (image.x - p.x));
-      vec2 off = abs(cross.zy - vec2(${n(glass.z)}, ${n(glass.y)}));
+    if (mirrored > 0.0 && lampAt.x > 20.0 && lampAt.x < 29.0 && lampAt.z > 17.0 && lampAt.z < ${n(glass.z)} && p.z < ${n(glass.z - 0.02)}
+      && p.z > 16.9 && p.x > 19.9 && p.x < 29.0 && p.y < 3.6) {
+      vec3 image = vec3(lampAt.xy, ${n(glass.z * 2)} - lampAt.z);
+      vec3 cross = mix(image, p, (image.z - ${n(glass.z)}) / (image.z - p.z));
+      vec2 off = abs(cross.xy - vec2(${n(glass.x)}, ${n(glass.y)}));
       float open = smoothstep(${n(glass.width / 2)}, ${n(glass.width / 2 - 0.12)}, off.x)
         * smoothstep(${n(glass.height / 2)}, ${n(glass.height / 2 - 0.12)}, off.y);
-      light += open * beam(image, vec3(-lampTo.x, lampTo.yz), p, facing, 24.0);
+      light += open * beam(image, vec3(lampTo.xy, -lampTo.z), p, facing, 24.0);
     }
     return lampLevel * light * vec3(1.0, 0.88, 0.68);
   }

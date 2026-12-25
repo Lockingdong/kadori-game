@@ -1,4 +1,4 @@
-import { drawLoop, heardAfter, layers, loopSeconds, windAfter, type Layer } from './ambience'
+import { allGone, drawLoop, heardAfter, layers, loopSeconds, windAfter, type Layer } from './ambience'
 import { swingTime } from './gates'
 import type { Heard } from './ride'
 
@@ -36,7 +36,7 @@ export class ParkSound {
     tone.stop(t + length)
   }
 
-  private scrape(hz: number, t: number, level: number, length: number) {
+  private scrape(hz: number, t: number, level: number, length: number, to: AudioNode = this.output) {
     if (!this.hiss) return
     const noise = this.context.createBufferSource()
     noise.buffer = this.hiss
@@ -47,7 +47,7 @@ export class ParkSound {
     envelope.gain.setValueAtTime(0, t)
     envelope.gain.linearRampToValueAtTime(level, t + length * 0.15)
     envelope.gain.linearRampToValueAtTime(0, t + length)
-    noise.connect(band).connect(envelope).connect(this.output)
+    noise.connect(band).connect(envelope).connect(to)
     noise.start(t)
     noise.stop(t + length)
   }
@@ -231,6 +231,25 @@ export class ParkSound {
   // It comes to rest against its stop.
   halt() { this.clack(this.context.currentTime, 0.4) }
 
+  // Rusted runners that will not give, then give.
+  rattle(gave: boolean) {
+    const now = this.context.currentTime
+    this.scrape(gave ? 1300 : 2100, now, gave ? 0.26 : 0.12, gave ? 0.4 : 0.09)
+    this.ring(this.output, 320, now, 0.05, 0.1, 'square')
+    if (gave) this.ring(this.output, 130, now + 0.34, 0.16, 0.3, 'triangle')
+  }
+
+  // A heavy sheet running down off the frame. The only thing to be heard.
+  slide({ right, ahead }: Heard) {
+    const now = this.context.currentTime, panner = this.place()
+    panner.positionX.value = right
+    panner.positionZ.value = -ahead
+    this.scrape(1500, now, 0.05, 0.5, panner)
+    this.scrape(900, now + 0.35, 0.16, 1.2, panner)
+    this.scrape(260, now + 1.15, 0.24, 0.55, panner)
+    setTimeout(() => panner.disconnect(), 6000)
+  }
+
   // A light, hollow hand against a hollow body, close by.
   knock() {
     const now = this.context.currentTime
@@ -320,7 +339,7 @@ export class ParkSound {
     this.found = found
     if (!this.night) return
     const now = this.context.currentTime, left = heardAfter(found)
-    this.lost = { text: seconds && fewer ? layers[found - 1].gone : '', from: now + seconds * 0.5 }
+    this.lost = { text: seconds && fewer ? layers[found - 1]?.gone ?? allGone : '', from: now + seconds * 0.5 }
     const fade = ({ gain }: GainNode, to: number) => {
       const from = gain.value
       gain.cancelScheduledValues(now)
@@ -344,6 +363,6 @@ export class ParkSound {
     if (this.startTime === undefined) return ''
     const now = this.context.currentTime, { text, from } = this.lost
     if (text && now >= from && now < from + 4) return text
-    return now - this.startTime < 4 ? '［風聲掠過摩天輪］' : ''
+    return windAfter(this.found) && now - this.startTime < 4 ? '［風聲掠過摩天輪］' : ''
   }
 }

@@ -7,7 +7,7 @@ import { lantern } from './lantern'
 const level = 1
 
 // A plain torch pointing along -z.
-function model() {
+export function model() {
   const torch = new T.Group()
   const add = (shape: T.BufferGeometry, material: T.Material, z: number, turn = Math.PI / 2) => {
     const part = new T.Mesh(shape, material)

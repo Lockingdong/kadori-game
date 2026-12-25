@@ -18,6 +18,8 @@ export class Inspect {
   private done?: () => void
   // Called when paper touches paper.
   rustle: () => void = () => {}
+  // The part has found its place, before anything is put away.
+  joined: (piece: Piece) => void = () => {}
 
   get active() { return !!this.show }
 
@@ -72,6 +74,7 @@ export class Inspect {
     } else if (this.show.add && this.joining && passed(joinTime)) {
       this.rustle()
       this.words.textContent = wordsOn(this.show.add)
+      this.joined(this.show.add)
     }
     this.draw()
   }

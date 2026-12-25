@@ -19,6 +19,7 @@ test('每片剛好少一層環境聲，五片後只剩變弱的風', () => {
   }
   assert.equal(heardAfter(5).length, 0)
   assert.ok(windAfter(5) > 0.4)
+  assert.equal(heardAfter(6).length + windAfter(6), 0)
   assert.equal(openAt(55.6, -69, 16.2).life, 0)
   assert.equal(openAt(-15, 16, 1.18).life, 1)
 })

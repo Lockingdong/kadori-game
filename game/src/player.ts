@@ -1,5 +1,4 @@
 import type { Gates } from './gates'
-import type { Pieces } from './pieces'
 import { onClimb } from './coaster'
 import { boardAt } from './entrance'
 import { checkpoints, floorHeight } from './route'
@@ -15,7 +14,7 @@ const eye = 1.18
 const center = new T.Vector2()
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'])
 
-type Action = Ride['action'] | '拿票' | '拿碎片' | '貼啟事'
+type Action = Ride['action'] | '拿票' | '貼啟事'
 
 export class Player {
   private stick = new T.Vector2()
@@ -45,7 +44,6 @@ export class Player {
     private walls: Wall[],
     private tickets: T.Mesh[],
     private notice: T.Object3D,
-    private pieces: Pieces,
     private rides: Ride[],
     private gates: Gates,
   ) {
@@ -59,7 +57,6 @@ export class Player {
     this.gates.office(!world.officeOpen)
     this.gates.side(!world.sideOpen)
     this.gates.exit(world.exitOpen)
-    this.pieces.show(this.progress)
     this.notice.visible = this.progress.posted
     for (const ticket of this.tickets) ticket.visible = world.ticketOnGround
   }
@@ -89,18 +86,14 @@ export class Player {
     return onClimb(p.x, p.z)
   }
 
-  private get aimed(): Piece | undefined {
-    return this.pieces.all.find(({ name, mesh }) => canTake(this.progress, name) && this.aims(mesh.position))?.name
-  }
   private get facingBoard() { return this.near(boardAt.x, boardAt.z, 2.1) && Math.cos(this.yaw - Math.PI) > 0.5 }
 
   // The ride within reach, if it still has something to do.
-  get ride() { return this.rides.find(({ action }) => action) }
+  get ride() { return this.rides.find(({ piece, action }) => action && canTake(this.progress, piece)) }
 
   get action(): Action {
     if (this.ended) return ''
     if (this.ride) return this.ride.action
-    if (this.aimed) return '拿碎片'
     if (canPost(this.progress) && this.facingBoard) return '貼啟事'
     return !this.progress.ticket && this.tickets.some(({ position: p }) => (p.y < 0.5 || this.camera.position.z < p.z) && this.aims(p)) ? '拿票' : ''
   }
@@ -120,10 +113,10 @@ export class Player {
 
   interact() {
     const { action, progress, ride } = this
-    const aimed = ride ? ride.press() ? ride.piece : undefined : this.aimed
-    if (action === '拿碎片' && aimed && takePiece(progress, aimed)) {
+    if (ride) {
+      if (!ride.press() || !takePiece(progress, ride.piece)) return
       this.keep()
-      this.found(aimed)
+      this.found(ride.piece)
     } else if (action === '拿票' && takeTicket(progress)) {
       this.keep(false)
       this.took()

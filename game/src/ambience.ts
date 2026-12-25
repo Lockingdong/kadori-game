@@ -1,6 +1,7 @@
 // What a summer night in the park sounds like, and what is left of it. Each
 // piece takes one layer away, whichever ride it came from: first what is alive,
-// then what is far away, then what only the wind moves. The wind stays.
+// then what is far away, then what only the wind moves. The wind stays until
+// the sixth and last piece stops everything.
 // No audio here, so tests can check the order.
 export const layers = [
   { name: 'frogs', gone: '［蛙鳴停了］' },
@@ -11,9 +12,10 @@ export const layers = [
 ] as const
 export type Layer = typeof layers[number]['name']
 
+export const allGone = '［所有聲音都停了］'
 export const heardAfter = (found: number): Layer[] => layers.slice(found).map(({ name }) => name)
 // Weaker each time, but never gone while the notice is still torn.
-export const windAfter = (found: number) => 1 - 0.09 * found
+export const windAfter = (found: number) => found > layers.length ? 0 : 1 - 0.09 * found
 
 // How much gets through where the listener stands. The top of the climb is
 // above everything but the wind. Walls dull both.

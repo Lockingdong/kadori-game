@@ -1,6 +1,7 @@
 import * as T from 'three'
+import { cabinet } from './drawer'
 import { armShape, loose } from './octopus'
-import { litByLamp } from './lantern'
+import { glass, litByLamp } from './lantern'
 import { climbHeight, climbZ, deck, onClimb } from './coaster'
 import { blue, condemned, gold, green, iron, ivory, paving, red, stone, teal, type Greybox } from './greybox'
 
@@ -232,10 +233,6 @@ function hauntedHouse({ box, solid, label, panel, cylinder, ball, walls }: Greyb
   cylinder(60, 2.46, 16.9, 0.2, 0.2, 0x8f8a78)
   // A loose flat across the hall.
   solid(62.3, 19.3, 0.08, 1.45, 2.5, 0x3e342c)
-  // Keeps faces off the glass.
-  walls.push({ x: 67.7, z: 18.15, width: 0.7, depth: 1.9 })
-  for (const dz of [-1, 1]) box(67.78, 1.3, 18.15 + dz * 0.91, 0.14, 2.44, 0.12, gold)
-  for (const dy of [-1, 1]) box(67.78, 1.3 + dy * 1.16, 18.15, 0.14, 0.12, 1.94, gold)
   for (const x of [64.45, 67.55]) {
     solid(x, 16, 0.95, 0.24, 3, red)
     for (const fold of [-0.34, 0, 0.34]) box(x + fold, 1.48, 16.15, 0.14, 2.85, 0.09, 0xb23a36)
@@ -257,7 +254,7 @@ function hauntedHouse({ box, solid, label, panel, cylinder, ball, walls }: Greyb
   label('← 辦公室', 23.7, 1.8, 14, west)
 }
 
-function office({ box, solid, label }: Greybox) {
+function office({ box, solid, label, walls }: Greybox) {
   box(24.5, -0.03, 21, 9, 0.1, 8, 0x98775b)
   solid(22.25, 17, 4.5, 0.2, 3.5, stone)
   solid(28.25, 17, 1.5, 0.2, 3.5, stone)
@@ -271,6 +268,20 @@ function office({ box, solid, label }: Greybox) {
   box(24.5, 3.55, 21, 9.6, 0.2, 8.6, iron)
   solid(22.7, 18.4, 2.4, 1.1, 0.8, gold)
   box(27.75, 1.5, 24.83, 1.4, 1.8, 0.05, 0x8a6540)
+  // The frame of the mirror. Keeps faces off the glass and feet off the sheet.
+  walls.push({ x: glass.x, z: 24.6, width: glass.width + 0.2, depth: 0.6 })
+  for (const dx of [-1, 1]) box(glass.x + dx * (glass.width / 2 + 0.04), glass.y, glass.z, 0.09, glass.height + 0.17, 0.1, gold)
+  for (const dy of [-1, 1]) box(glass.x, glass.y + dy * (glass.height / 2 + 0.04), glass.z, glass.width + 0.17, 0.09, 0.1, gold)
+  // Filing cabinet with room left in front for the drawer. drawer.ts builds that.
+  const { x, z, width, height, depth } = cabinet, steel = 0x5d6862
+  walls.push({ x, z: z - 0.17, width, depth: depth + 0.34 })
+  box(x, 0.31, z, width, 0.62, depth, steel)
+  box(x, height - 0.02, z, width, 0.05, depth, steel)
+  box(x, 0.78, z + depth / 2 - 0.02, width, 0.36, 0.04, steel)
+  for (const side of [-1, 1]) box(x + side * (width / 2 - 0.012), 0.78, z, 0.024, 0.36, depth, steel)
+  box(x, 0.46, z - depth / 2 - 0.01, 0.5, 0.27, 0.02, 0x6f7a74)
+  box(x, 0.17, z - depth / 2 - 0.01, 0.5, 0.27, 0.02, 0x6f7a74)
+  for (const y of [0.49, 0.2]) box(x, y, z - depth / 2 - 0.035, 0.16, 0.025, 0.035, iron)
   label('員工辦公室', 25.5, 2.62, 16.85, south)
   label('回入口', 20.2, 2.87, 23.5, west)
 }
