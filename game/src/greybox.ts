@@ -3,7 +3,6 @@ import { disc, slab, strip, type Area, type Paving } from './ground'
 import { clad, type Surface } from './cladding'
 import { litByLamp } from './lantern'
 import { paintTicket } from './paper'
-import { print } from './fonts'
 import { board } from './signwork'
 
 export type Wall = { x: number; z: number } & (
@@ -179,29 +178,6 @@ function lumpy() {
     at.setXYZ(i, p.x, p.y, p.z)
   }
   return shape
-}
-
-// The same red spray marks what comes down first, at the entrance and inside.
-export function condemned(ctx: CanvasRenderingContext2D, w: number, h: number, ground: string) {
-  ctx.fillStyle = ground
-  ctx.fillRect(0, 0, w, h)
-  ctx.strokeStyle = ctx.fillStyle = '#c2281d'
-  ctx.lineWidth = w * 0.045
-  ctx.lineCap = 'round'
-  ctx.beginPath()
-  ctx.ellipse(w / 2, h * 0.44, w * 0.38, w * 0.36, -0.2, 0.3, 6.35)
-  ctx.stroke()
-  ctx.font = `bold ${w * 0.46}px ${print}`
-  ctx.textAlign = 'center'
-  ctx.fillText('拆', w / 2, h * 0.44 + w * 0.17)
-  // Runs where the can was held too long.
-  for (const [x, length] of [[0.27, 0.2], [0.44, 0.13], [0.7, 0.24]]) {
-    ctx.lineWidth = w * 0.014
-    ctx.beginPath()
-    ctx.moveTo(w * x, h * 0.44 + w * 0.3)
-    ctx.lineTo(w * x, h * (0.44 + length) + w * 0.3)
-    ctx.stroke()
-  }
 }
 
 export type Greybox = ReturnType<typeof createGreybox>

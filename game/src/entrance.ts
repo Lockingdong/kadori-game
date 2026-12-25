@@ -2,7 +2,7 @@ import * as T from 'three'
 import { drawParts } from './paper'
 import { rides } from './progress'
 import { sheet, sheetSize } from './sheet'
-import { condemned, createGreybox, createTicket, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
+import { createGreybox, createTicket, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
 import { buildLeftovers } from './leftovers'
 import { buildRoute } from './route'
 import { tile, welcome } from './signwork'
@@ -99,10 +99,6 @@ function ticketPlaza(layout: Greybox) {
   surface('concrete', () => box(-15, -0.01, 17, 4, 0.04, 14, 0x8a7970))
   for (let z = 11; z < 24; z += 2) box(-15, 0.012, z, 4, 0.004, 0.025, iron)
   for (const x of [-16.84, -13.16]) box(x, 0.014, 17, 0.055, 0.008, 14, gold)
-
-  // Put up today: tomorrow it all comes down.
-  box(-19.96, 1.7, 13, 0.06, 1.9, 1.5, iron)
-  layout.panel(-19.92, 1.7, 13, 1.4, 1.8, Math.PI / 2, 360, (ctx, w, h) => condemned(ctx, w, h, '#d9ceb4'))
 
   // Low window on the left of the queue.
   mark('entrance', () => {

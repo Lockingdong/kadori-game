@@ -6,7 +6,7 @@ import { glass, litByLamp } from './lantern'
 import { print } from './fonts'
 import { weather } from './signwork'
 import { climbHeight, climbZ, deck, onClimb } from './coaster'
-import { blue, condemned, gold, green, iron, ivory, paving, red, stone, teal, type Greybox } from './greybox'
+import { blue, gold, green, iron, ivory, paving, red, stone, teal, type Greybox } from './greybox'
 
 // park-overview.png viewed from the south. +x is right, -z runs uphill.
 // Entry, the two middle rides, the front right octopus and the haunted
@@ -290,7 +290,8 @@ function hauntedHouse({ box, solid, name, panel, cylinder, ball, walls, surface,
   walls.push({ x: 67.05, z: 12.4, width: 1.4, depth: 0.5 })
   box(67.05, 1.08, 12.4, 1.4, 2.15, 0.06, 0x7a5f45).rotation.x = -0.12
   panel(67.05, 1.08, 12.436, 1.34, 2.1, 0, 420, (ctx, w, h) => {
-    condemned(ctx, w, h, '#74593f')
+    ctx.fillStyle = '#74593f'
+    ctx.fillRect(0, 0, w, h)
     weather(ctx, w, h, 72, 0.6)
   }).rotation.x = -0.12
 
