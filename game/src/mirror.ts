@@ -146,8 +146,8 @@ export class Mirror {
   }
 
   // Half the screen is enough behind old glass.
-  size(width: number, height: number) {
-    const scale = Math.min(0.6, 720 / width)
+  size(width: number, height: number, low: boolean) {
+    const scale = Math.min(0.6, (low ? 480 : 720) / width)
     this.mirror.getRenderTarget().setSize(Math.round(width * scale), Math.round(height * scale))
   }
 

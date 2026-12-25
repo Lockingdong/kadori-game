@@ -62,17 +62,34 @@
     #end {position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#05080c;animation:rise 2.4s}
     #end[hidden] {display:none}
     #end h2 {font:bold clamp(34px,5vw,64px) serif;letter-spacing:.2em;text-indent:.2em;margin:0}
-    #end p {margin:0 0 18px;font-size:16px;text-indent:.55em}
-    @keyframes rise {from {opacity:0}}
+    #end p {margin:0;font-size:16px;letter-spacing:.14em}
+    /* One after another, and the button only once there has been time to read. */
+    #end > * {animation:rise 1.8s both}
+    #end p {animation-delay:2.6s}
+    #end p + p {animation-delay:4.2s}
+    #end button {margin-top:22px;animation:rise 1.2s 7.5s both}
+    @keyframes rise {from {opacity:0;visibility:hidden}}
+    .more {display:flex;gap:10px;margin-top:12px}
+    .more button {padding:0 16px}
+    .panel {position:fixed;inset:0;margin:auto;width:min(440px,100% - 24px);max-height:calc(100% - var(--top) - var(--bottom));box-sizing:border-box;padding:18px 22px;color:inherit;background:#13232cf2;border:1px solid #bc9a68;overflow:auto;overscroll-behavior:contain}
+    .panel::backdrop {background:#070f1933}
+    .panel h2 {font:bold 22px serif;letter-spacing:.2em;margin:0 0 8px;text-align:center}
+    .panel .more button,#menu .more button {flex:1}
+    .panel dl {margin:0;line-height:1.6}
+    .panel dt {font-size:14px;color:#ffda99;margin-top:8px}
+    .panel dd {margin:0}
+    .panel p {font-size:15px;letter-spacing:.04em;line-height:1.7;margin:12px 0 0}
+    .panel a {color:#ffda99}
     #menu {position:fixed;inset:0;z-index:2;padding:var(--top) var(--right) var(--bottom) var(--left);background:#0d1925bd;text-align:center;overflow:auto}
     #menu:not([hidden]) {display:flex;overscroll-behavior:contain}
     #menu section {width:min(100%,400px);margin:auto;padding:26px;box-sizing:border-box;background:#13232cf7;border:1px solid #bc9a68;box-shadow:0 12px 48px #060d1599}
     #menu h2 {font: bold 24px serif;letter-spacing:.2em;margin:0 0 14px}
-    #menu label {display:grid;grid-template-columns:5em 1fr 3em;align-items:center;text-align:left;min-height:48px;gap:6px;border-top:1px solid #ffe4ba24;accent-color:#ffcb89;cursor:pointer}
-    #menu input {margin:0;cursor:pointer}
-    #menu input[type=range] {min-width:0;width:100%;height:48px}
-    #subtitles {justify-self:end;width:22px;height:22px}
-    #menu output {color:#ffda99;font-variant-numeric:tabular-nums;text-align:right}
+    .panel label {display:grid;grid-template-columns:6em 1fr 3.4em;align-items:center;text-align:left;min-height:48px;gap:6px;border-top:1px solid #ffe4ba24;accent-color:#ffcb89;cursor:pointer}
+    .panel input {margin:0;cursor:pointer}
+    .panel select {grid-column:2 / 4;min-height:40px;padding:0 10px;font:inherit;color:inherit;background:#0d1a22;border:1px solid #bc9a68}
+    .panel input[type=range] {min-width:0;width:100%;height:48px}
+    .panel input[type=checkbox] {justify-self:end;width:22px;height:22px}
+    .panel output {color:#ffda99;font-variant-numeric:tabular-nums;text-align:right}
     #notice,#storage,#saveState,#scenery {font-size:14px;line-height:1.5;color:#ffd99b}
     #actions {display:flex;gap:10px;margin-top:14px}
     #actions button {flex:1;padding:0 6px}
@@ -88,6 +105,15 @@
     #caption {bottom:10%;font-size:clamp(16px,2vw,22px)}
     #hint {top:5%;font-size:14px}
     #caption:empty,#hint:empty {display:none}
+    /* Reading: larger letters, and black and white. */
+    [data-letters=large] {--letters:1.3}
+    [data-letters=huge] {--letters:1.65}
+    #hud #prompt,#hud #objective,body #caption,body #hint {zoom:var(--letters,1)}
+    #words,#found {zoom:min(1.25,var(--letters,1))}
+    .contrast :is(#caption,#prompt,#objective,#hint,#action,#unsaved) {background:#000;color:#fff;border-color:#fff}
+    .contrast #page > div {background:#fff;color:#000;font-family:sans-serif}
+    .contrast :is(#reader,.panel,#menu section,#confirm) {background:#000;color:#fff;border-color:#fff}
+    .contrast #page #list {background:#000}
     @media (max-aspect-ratio: 1/1) {header {top:6%}}
     @media (max-height:340px) {#saveNote {margin-top:6px} #content {margin-top:0} footer {padding:4px 8px}}
     @media (max-height:540px) {header {top:5%} h1 {font-size:36px} p {margin:6px 0}}
@@ -148,8 +174,9 @@
 </head>
 <body>
   <canvas aria-label="月夜中的摩天輪"></canvas>
-  <header><small>KADORI</small><h1>卡哆里</h1><p>最後一位遊客</p>
+  <header><small>KADORI</small><h1>卡哆里</h1>
     <div id="starts"><button id="enter" hidden>進入樂園</button><button id="fresh" hidden>新遊戲</button></div>
+    <div class="more"><button data-open="options">設定</button><button data-open="credits">製作名單</button></div>
     <div id="saveNote" role="status"></div>
     <div id="content">內容涉及失蹤、死亡、哀傷與高處。</div>
   </header>
@@ -167,7 +194,12 @@
   </div>
   <div id="opening" hidden><p>有人不見了。</p><p>我要找到他。</p></div>
   <div id="ending" hidden></div>
-  <div id="end" hidden><h2>卡哆里</h2><p>最後一位遊客</p><button id="again">回到標題</button></div>
+  <div id="end" hidden>
+    <h2>卡哆里</h2>
+    <p>製作　卡哆里製作組</p>
+    <p>本故事純屬虛構，人物與事件皆非真實。</p>
+    <button id="again">回到標題</button>
+  </div>
   <div id="hint"></div>
   <div id="caption" aria-live="polite"></div>
   <button id="pause" hidden>暫停</button>
@@ -195,19 +227,40 @@
     <section role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
       <h2 id="pauseTitle">遊戲暫停</h2>
       <div id="notice" role="status"></div>
-      <label>音量<input id="volume" type="range" min="0" max="100" value="65"><output for="volume"></output></label>
-      <label>靈敏度<input id="speed" type="range" min="1" max="10" value="5"><output for="speed"></output></label>
-      <label>聲音字幕<input id="subtitles" type="checkbox" checked><output for="subtitles"></output></label>
-      <div id="storage" role="status"></div>
       <div id="saveState" role="status"></div>
       <div id="scenery" role="status"></div>
       <button id="refetch" hidden>重新載入場景</button>
+      <div class="more"><button data-open="options">設定</button><button data-open="credits">製作名單</button></div>
       <div id="actions">
         <button id="reset">回安全點</button>
         <button id="resume">繼續</button>
       </div>
     </section>
   </div>
+  <dialog id="options" class="panel" aria-labelledby="optionsTitle">
+    <h2 id="optionsTitle">設定</h2>
+    <label>音量<input id="volume" type="range" min="0" max="100" value="65"><output for="volume"></output></label>
+    <label>靈敏度<input id="speed" type="range" min="1" max="10" value="5"><output for="speed"></output></label>
+    <label>視野<input id="fov" type="range" min="55" max="90" step="5" value="70"><output for="fov"></output></label>
+    <label>亮度<input id="light" type="range" min="60" max="220" step="10" value="100"><output for="light"></output></label>
+    <label>畫質<select id="quality"><option value="high">高</option><option value="low">低（較順暢）</option></select></label>
+    <label>聲音字幕<input id="subtitles" type="checkbox" checked><output for="subtitles"></output></label>
+    <label>文字大小<select id="letters"><option value="small">一般</option><option value="large">大</option><option value="huge">特大</option></select></label>
+    <label>高對比閱讀<input id="contrast" type="checkbox"><output for="contrast"></output></label>
+    <div id="storage" role="status"></div>
+    <div class="more"><button id="defaults">恢復預設</button><button class="close" autofocus>關閉</button></div>
+  </dialog>
+  <dialog id="credits" class="panel" aria-labelledby="creditsTitle">
+    <h2 id="creditsTitle">製作名單</h2>
+    <dl>
+      <dt>製作</dt><dd>卡哆里製作組</dd>
+      <dt>繪圖程式庫</dt><dd>three.js（MIT 授權）</dd>
+      <dt>製作工具</dt><dd>Blender、Vite、TypeScript。程式與模型在 AI 協作下完成。</dd>
+    </dl>
+    <p>本故事純屬虛構，人物與事件皆非真實。啟事上的照片是電腦繪製，不是真人。</p>
+    <p><a href="/licenses.txt" target="_blank" rel="noopener">授權全文</a></p>
+    <div class="more"><button class="close" autofocus>關閉</button></div>
+  </dialog>
   <footer><span role="status">載入中…</span> <button id="retry" onclick="location.reload()" hidden>重試</button></footer>
   <script type="module" src="/src/main.ts"></script>
 </body>

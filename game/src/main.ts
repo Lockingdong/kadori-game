@@ -27,7 +27,7 @@ import { Steps, Straggler } from './steps'
 import { bindSettings } from './settings'
 import { bindTesting, testing, testSpeed } from './testing'
 import { bindTouch } from './touch'
-import { Ending, streetFov } from './ending'
+import { Ending, streetFov, streetTime } from './ending'
 import { createEntrance } from './entrance'
 import { gateAfter, Player, sideAfter } from './player'
 import { ParkSound } from './sound'
@@ -50,8 +50,6 @@ const footer = document.querySelector('footer')!
 const notice = document.querySelector('#notice')!
 const caption = document.querySelector('#caption')!
 const hint = document.querySelector('#hint')!
-// The outdoor view, in degrees from top to bottom.
-const viewFov = 70
 const dawnTime = 20
 const takenOver = '另一個分頁已更新進度，請重新整理後再繼續。'
 const notSaved = '進度無法儲存，關閉頁面會遺失。'
@@ -62,13 +60,17 @@ function fail(message: string) {
 }
 
 function start() {
-  const { volume, speed, subtitles } = bindSettings()
+  const touch = matchMedia('(pointer: coarse)').matches
+  const settings = bindSettings(touch)
+  const { volume, speed, fov, light, quality, subtitles } = settings
   const context = canvas.getContext('webgl2', { antialias: true })
   if (!context) {
     fail('無法啟用 WebGL 2，請檢查硬體加速或改用其他裝置。')
     return
   }
   const renderer = new THREE.WebGLRenderer({ canvas, context })
+  // Only so that the brightness setting reaches every material.
+  renderer.toneMapping = THREE.LinearToneMapping
   const sky = new Daylight()
   const { scene, enterPark } = createPark(sky.uniforms, sky.fog)
   const save = new Save(() => testing ? sessionStorage : localStorage, version)
@@ -82,7 +84,6 @@ function start() {
   entrance.group.visible = false
   sky.bind(entrance)
   scene.add(entrance.group)
-  const touch = matchMedia('(pointer: coarse)').matches
   const house = new House(entrance.group)
   const mirror = new Mirror(entrance.group)
   mirror.watch(camera)
@@ -191,7 +192,7 @@ function start() {
     lantern.lampLevel.value = 0
     camera.fov = streetFov
     camera.updateProjectionMatrix()
-    sound?.approach(19)
+    sound?.approach(streetTime)
     sound?.surround({ life: 1, wind: 0 })
     effects.start([{ at: 3, text: '［工程車的聲音，越來越近］' }], 9)
   }
@@ -202,9 +203,32 @@ function start() {
   ending.done = () => {
     suspend('over')
     document.querySelector<HTMLElement>('#end')!.hidden = false
-    document.querySelector<HTMLElement>('#again')!.focus()
   }
-  document.querySelector<HTMLElement>('#again')!.onclick = () => location.reload()
+  // Last of all, after what there is to read.
+  const again = document.querySelector<HTMLElement>('#again')!
+  again.onclick = () => location.reload()
+  again.onanimationend = () => again.focus()
+
+  settings.changed = () => {
+    sound?.volume(volume.valueAsNumber)
+    if (entrance.group.visible && !ending.outside) camera.fov = fov.valueAsNumber
+    draw()
+  }
+  // From the title or the pause menu, and back to it. The menu makes way so
+  // that the park shows what a change does.
+  for (const name of ['options', 'credits']) {
+    const dialog = document.querySelector<HTMLDialogElement>('#' + name)!
+    for (const opener of document.querySelectorAll<HTMLButtonElement>(`[data-open=${name}]`)) opener.onclick = () => {
+      dialog.showModal()
+      dialog.scrollTop = 0
+      menu.hidden = true
+      dialog.onclose = () => {
+        menu.hidden = state !== 'paused'
+        opener.focus()
+      }
+    }
+    dialog.querySelector<HTMLButtonElement>('.close')!.onclick = () => dialog.close()
+  }
 
   // Darker and quieter with every piece, wherever it was found.
   const thinning = 7
@@ -361,7 +385,7 @@ function start() {
     tick(Math.min(seconds, 0.1))
     if (state !== 'playing') return
     if (dirty || measure) renderView()
-    if (!held()) showGoal(gates.opening ? { title: '', detail: '' } : player.goal, seconds)
+    if (!held()) showGoal(gates.opening ? { title: '', detail: '' } : player.goal, seconds, () => player.nudge)
     measure?.(now - previous, drawn)
     previous = now
     animation = requestAnimationFrame(frame)
@@ -374,9 +398,12 @@ function start() {
     const x = portrait ? 0 : -distance * camera.aspect * 0.15
     if (!entrance.group.visible) camera.position.set(x, portrait ? 11 : 7, distance)
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+    const low = quality.value === 'low'
+    renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1.35 : 2))
+    renderer.toneMappingExposure = light.valueAsNumber / 100
+    models.sparse(low)
     renderer.setSize(innerWidth, innerHeight, false)
-    mirror.size(canvas.width, canvas.height)
+    mirror.size(canvas.width, canvas.height, low)
     paint()
   }
 
@@ -545,7 +572,7 @@ function start() {
     showFound('')
     ending.stop()
     sound?.leave(0)
-    camera.fov = viewFov
+    camera.fov = fov.valueAsNumber
     camera.updateProjectionMatrix()
     straggler.disarm()
     restore()
@@ -590,7 +617,7 @@ function start() {
 
   let hinted = 0
   function showHint() {
-    hint.textContent = touch ? '左側移動，外圈快走\n右側滑動環視' : 'WASD 移動　Shift 快走　滑鼠環視　Esc 暫停' + (testing ? '　T 測試' : '')
+    hint.textContent = touch ? '左側移動，外圈快走\n右側滑動環視' : 'WASD 或方向鍵移動　Shift 快走　滑鼠環視　Esc 暫停' + (testing ? '　T 測試' : '')
     hinted = performance.now()
   }
 
@@ -603,7 +630,7 @@ function start() {
       entrance.group.visible = true
       enterPark()
       camera.far = 320
-      camera.fov = viewFov
+      camera.fov = fov.valueAsNumber
       camera.updateProjectionMatrix()
       player.load(next.progress)
       restore()
@@ -691,6 +718,7 @@ function start() {
       if (!event.repeat) openBook()
       return
     }
+    if (event.code.startsWith('Arrow')) event.preventDefault()
     if (event.repeat) return
     player.key(event.code, true)
     if (event.code === 'KeyE') interact()

@@ -302,10 +302,18 @@ export class Models {
   }
 
   // False brings the plain blocks back, to compare the two.
+  // Grass tufts are the first thing to go on a slow machine.
+  private few = false
+  sparse(few: boolean) {
+    if (few === this.few) return
+    this.few = few
+    this.show(this.wanted)
+  }
+
   show(on: boolean) {
     this.wanted = on
     for (const { plain, blocks, finished } of this.sets) {
-      for (const mesh of finished) mesh.visible = on
+      for (const mesh of finished) mesh.visible = on && !(this.few && mesh.name === 'tuft')
       for (const block of blocks) block.visible = !on
       for (const mark of plain) {
         mark.hidden = on

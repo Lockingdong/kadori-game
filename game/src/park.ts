@@ -59,6 +59,7 @@ function createSky(uniforms: SkyUniforms) {
         sky = mix(sky, vec3(0.76, 0.82, 0.88), moon * (1.0 - smoothstep(0.0002, 0.0004, fromMoon)));
         sky = mix(0.2 * horizon, sky, smoothstep(-0.22, 0.0, ray.y));
         gl_FragColor = vec4(sky * dusk, 1.0);
+        #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
     `,

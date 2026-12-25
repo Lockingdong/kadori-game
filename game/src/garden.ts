@@ -36,6 +36,7 @@ export function plant(shape: (name: Name) => T.BufferGeometry, map: T.Texture, o
       mesh.setMatrixAt(i, spot.matrix)
       if (!plain) mesh.setColorAt(i, tint)
     })
+    mesh.name = name
     all.push(mesh)
   }
   // The same garden every time.

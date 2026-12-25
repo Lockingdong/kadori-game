@@ -6,7 +6,8 @@ import type { Ride } from './ride'
 import * as T from 'three'
 import type { Wall } from './greybox'
 import {
-  canPost, canTake, goalOf, itemsOf, newProgress, post, resumePoint, takePiece, takeTicket, worldOf, type Piece, type Progress,
+  canPost, canTake, goalOf, itemsOf, newProgress, post, resumeAt, resumePoint, rideNames, rides, takePiece, takeTicket, worldOf,
+  type Piece, type Progress, type Ride as SearchedRide,
 } from './progress'
 
 const radius = 0.24
@@ -17,7 +18,7 @@ export const gateAfter = 5.2
 // enough to look before there is somewhere to go.
 export const sideAfter = 9
 const center = new T.Vector2()
-const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'])
+const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight'])
 
 type Action = Ride['action'] | '拿票' | '貼啟事'
 
@@ -43,6 +44,17 @@ export class Player {
 
   get goal() { return this.ended ? { title: '', detail: '' } : goalOf(this.progress) }
   get items() { return itemsOf(this.progress) }
+  // For someone who has been lost for a while: the nearest ride not searched
+  // yet, or where to go when none is left.
+  get nudge() {
+    const away = (ride: SearchedRide) => {
+      // To the front door, not to where the house is left.
+      const { x, z } = checkpoints.find(({ name }) => name === (ride === 'house' ? '鬼屋' : resumeAt[ride]))!
+      return Math.hypot(x - this.camera.position.x, z - this.camera.position.z)
+    }
+    const left = rides.filter(ride => !this.progress.pieces.includes(ride)).sort((a, b) => away(a) - away(b))
+    return left.length ? `還沒找過${rideNames[left[0]]}。` : this.goal.detail
+  }
 
   constructor(
     private camera: T.PerspectiveCamera,
@@ -184,9 +196,9 @@ export class Player {
 
   // Returns whether the player is trying to move.
   step(dt: number) {
-    const down = (code: string) => Number(this.held.has(code))
-    const forward = down('KeyW') - down('KeyS') + this.stick.y
-    const right = down('KeyD') - down('KeyA') + this.stick.x
+    const down = (...codes: string[]) => Number(codes.some(code => this.held.has(code)))
+    const forward = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown') + this.stick.y
+    const right = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') + this.stick.x
     const length = Math.hypot(forward, right)
     if (!length) return false
     const speed = this.running ? this.testSpeed || 2.7 : 1.6

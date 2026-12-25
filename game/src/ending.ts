@@ -4,10 +4,12 @@ import { boardAt } from './entrance'
 // Out through the gate the light turns white. Then the gate from the street:
 // the notice beside it, nobody in the park, and something heavy coming closer.
 // On the clock of play, so a pause holds it.
-const whiteBy = 2.6, cutAt = 3.2, clearFrom = 3.6, clearBy = 6.4, darkFrom = 21, darkBy = 24, end = 25
+const whiteBy = 2.6, cutAt = 3.2, clearFrom = 3.6, clearBy = 6.4, darkFrom = 27, darkBy = 32, end = 33
 const ramp = (t: number, from: number, to: number) => Math.min(1, Math.max(0, (t - from) / (to - from)))
 const from = { x: -2.7, y: 1.55, z: 22 }, back = 0.7
 export const streetFov = 46
+// How long the machines take to come close.
+export const streetTime = darkFrom - cutAt - 1
 
 export class Ending {
   private cover = document.querySelector<HTMLElement>('#ending')!

@@ -66,7 +66,7 @@ export function worldOf(progress: Progress) {
   } as const
 }
 
-const resumeAt = {
+export const resumeAt = {
   // Never in mid-air: the climb resumes at its foot.
   carousel: '旋轉木馬', cups: '咖啡杯', octopus: '八爪章魚', climb: '月台', house: '失物招領', office: '辦公室',
 } as const

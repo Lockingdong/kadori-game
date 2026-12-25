@@ -273,3 +273,29 @@ test('每個階段該去的地方都走得到，鎖著的地方走不到', () =>
   progress.posted = true
   look()
 })
+
+test('方向鍵與 WASD 走得一樣，同時按不會更快', () => {
+  const walked = (...codes) => {
+    const { player, camera } = park()
+    player.place({ x: 19, z: -5, yaw: 0, pitch: 0 })
+    for (const code of codes) player.key(code, true)
+    for (let i = 0; i < 20; i++) player.step(0.05)
+    return [camera.position.x, camera.position.z].map(v => v.toFixed(4)).join()
+  }
+  const still = walked()
+  for (const [arrow, letter] of [['ArrowUp', 'KeyW'], ['ArrowDown', 'KeyS'], ['ArrowLeft', 'KeyA'], ['ArrowRight', 'KeyD']]) {
+    assert.notEqual(walked(arrow), still)
+    assert.equal(walked(arrow), walked(letter))
+    assert.equal(walked(arrow, letter), walked(letter))
+  }
+})
+
+test('卡關提示：指出最近一座還沒找過的設施，找完後說明去處', () => {
+  const { player } = park()
+  player.place({ x: 77, z: 2, yaw: 0, pitch: 0 })
+  assert.equal(player.nudge, '還沒找過八爪章魚。')
+  player.progress.pieces.push('octopus')
+  assert.equal(player.nudge, '還沒找過咖啡杯。')
+  player.progress.pieces.push('carousel', 'cups', 'climb', 'house')
+  assert.match(player.nudge, /員工通道/)
+})
