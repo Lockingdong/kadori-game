@@ -9,7 +9,7 @@
 **正式版目標**　[桌機與手機瀏覽器正式版規格與驗收](docs/browser-prototype.md)
 
 1. [遊戲設計與首發範圍](docs/game-design.md)
-2. [關卡動線](docs/level-design.md) · [故事與結局](docs/story.md) · [節奏圖](docs/game-pacing.svg)（含劇透）
+2. [關卡動線](docs/level-design.md) · [故事大綱](docs/story-outline.md) · [節奏圖](docs/game-pacing.svg)（含劇透）
 3. [Three.js 白模、Blender 建模與網頁發布流程](docs/production.md)
 4. [美術與素材優先順序](docs/art-direction.md) · [來源紀錄](references/sources.csv)
 
