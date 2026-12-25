@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { armShape, loose } from './octopus'
 import { litByLamp } from './lantern'
 import { climbHeight, climbZ, deck, onClimb } from './coaster'
 import { blue, condemned, gold, green, iron, ivory, paving, red, stone, teal, type Greybox } from './greybox'
@@ -95,10 +96,7 @@ function octopus({ group, box, cylinder, ball, label }: Greybox, cx: number, cz:
   cylinder(cx, 2, cz, 1.15, 3, red)
   cylinder(cx, 3.8, cz, 2.06, 0.9, blue)
   ball(cx, 4.2, cz, 1.96, 1.8, ivory)
-  const arm = new T.CatmullRomCurve3([
-    [1.5, 3.1], [3, 4.1], [4.7, 3.7], [5.7, 2.5], [6.7, 2.35], [7.1, 3.1], [6.5, 3.6], [6.1, 3.2],
-  ].map(([r, y]) => new T.Vector3(0, y, r)))
-  const arms = new T.InstancedMesh(new T.TubeGeometry(arm, 36, 0.17, 6),
+  const arms = new T.InstancedMesh(armShape(),
     litByLamp(new T.MeshLambertMaterial({ color: ivory })), 8)
   const pose = new T.Object3D()
   for (let i = 0; i < 8; i++) {
@@ -106,8 +104,11 @@ function octopus({ group, box, cylinder, ball, label }: Greybox, cx: number, cz:
     const sin = Math.sin(angle), cos = Math.cos(angle)
     pose.position.set(cx, 0, cz)
     pose.rotation.y = angle
+    // octopus.ts builds the one that moves.
+    pose.scale.setScalar(i === loose ? 0 : 1)
     pose.updateMatrix()
     arms.setMatrixAt(i, pose.matrix)
+    if (i === loose) continue
     const color = [blue, gold, ivory, green][i % 4]
     box(cx + 5.9 * sin, 1.8, cz + 5.9 * cos, 0.12, 1.2, 0.12, iron)
     ball(cx + 5.9 * sin, 1.05, cz + 5.9 * cos, 1.05, 0.62, color)
@@ -140,11 +141,15 @@ function clearing(layout: Greybox) {
       for (const offset of [-0.44, 0.44])
         box(x + offset * cos, 1, z - offset * sin, 0.16, 0.67, 0.3, ivory)
     })
+    // cups.ts builds the one that moves.
+    if (!i) continue
     const r = i % 2 ? 3.3 : 5.5
     const cupX = 52 + r * sin, cupZ = -19 + r * cos
     cylinder(cupX, 1, cupZ, 1.04, 1, [teal, ivory, red][i % 3])
     cylinder(cupX, 1.53, cupZ, 1.1, 0.12, gold)
     cylinder(cupX, 1.6, cupZ, 0.86, 0.05, iron)
+    const turned = i * 2.4
+    box(cupX + 1.14 * Math.sin(turned), 1.05, cupZ + 1.14 * Math.cos(turned), 0.1, 0.4, 0.26, gold).rotation.y = turned
   }
   cylinder(25, 4.1, -18, 6.6, 0.6, red)
   for (let i = 0; i < 24; i++) {

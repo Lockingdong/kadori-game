@@ -1,9 +1,9 @@
-import type { Carousel } from './carousel'
 import type { Gates } from './gates'
 import type { Pieces } from './pieces'
 import { onClimb } from './coaster'
 import { boardAt } from './entrance'
 import { checkpoints, floorHeight } from './route'
+import type { Ride } from './ride'
 import * as T from 'three'
 import type { Wall } from './greybox'
 import {
@@ -15,7 +15,7 @@ const eye = 1.18
 const center = new T.Vector2()
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'])
 
-type Action = '按住推轉台' | '拿票' | '拿碎片' | '貼啟事'
+type Action = Ride['action'] | '拿票' | '拿碎片' | '貼啟事'
 
 export class Player {
   private stick = new T.Vector2()
@@ -46,7 +46,7 @@ export class Player {
     private tickets: T.Mesh[],
     private notice: T.Object3D,
     private pieces: Pieces,
-    private carousel: Carousel,
+    private rides: Ride[],
     private gates: Gates,
   ) {
     this.ray.far = 2.15
@@ -68,7 +68,7 @@ export class Player {
     this.progress = progress
     this.ended = false
     this.gates.finish()
-    this.carousel.load(progress.pieces.includes('carousel'))
+    for (const ride of this.rides) ride.load(progress.pieces.includes(ride.piece))
     this.resume()
     this.sync()
     this.reset()
@@ -94,9 +94,12 @@ export class Player {
   }
   private get facingBoard() { return this.near(boardAt.x, boardAt.z, 2.1) && Math.cos(this.yaw - Math.PI) > 0.5 }
 
-  get action(): Action | '' {
+  // The ride within reach, if it still has something to do.
+  get ride() { return this.rides.find(({ action }) => action) }
+
+  get action(): Action {
     if (this.ended) return ''
-    if (this.carousel.action) return this.carousel.action
+    if (this.ride) return this.ride.action
     if (this.aimed) return '拿碎片'
     if (canPost(this.progress) && this.facingBoard) return '貼啟事'
     return !this.progress.ticket && this.tickets.some(({ position: p }) => (p.y < 0.5 || this.camera.position.z < p.z) && this.aims(p)) ? '拿票' : ''
@@ -105,7 +108,8 @@ export class Player {
   // Only what matters right here. The goal itself is shown separately.
   get message() {
     if (this.ended) return '已離開卡哆里樂園'
-    if (this.carousel.message) return this.carousel.message
+    const said = this.rides.find(({ message }) => message)
+    if (said) return said.message
     if (this.near(-14.2, 19, 2.5)) return '單向入口，請從出口離園。'
     const world = worldOf(this.progress)
     if (!world.officeOpen && this.near(26, 16, 2)) return '辦公室鎖著。'
@@ -115,8 +119,8 @@ export class Player {
   }
 
   interact() {
-    const { action, progress } = this
-    const aimed = this.carousel.action ? this.carousel.press() ? 'carousel' : undefined : this.aimed
+    const { action, progress, ride } = this
+    const aimed = ride ? ride.press() ? ride.piece : undefined : this.aimed
     if (action === '拿碎片' && aimed && takePiece(progress, aimed)) {
       this.keep()
       this.found(aimed)

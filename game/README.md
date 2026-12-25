@@ -81,11 +81,11 @@ A01 前的本機備份包含截至 `b62cd22` 的主線歷史。若要還原到�
 五座設施順序自由，第五片取得後辦公室開門，最後一片取得後側門打開，貼上啟事後鐵門打開。規則見[遊戲狀態規格](../docs/game-state.md)。
 
 - `src/progress.ts` 是進度與推導規則，由 `scripts/progress.test.mjs` 測試。
-- `src/pieces.ts` 是碎片位置，木馬以外都直接撿起。
+- `src/pieces.ts` 是碎片位置，坡頂、鬼屋與辦公室仍直接撿起。
 - `src/sheet.ts` 是啟事版面與撕邊，`src/paper.ts` 畫啟事與門票，`src/inspect.ts` 是拼圖與翻票畫面，`src/opening.ts` 是開場。
 - `src/gates.ts` 管辦公室、側門與鐵門。
 - `src/daylight.ts` 是四種天色與園區暗度。新增的園內材質都要包 `litByLamp()`。
-- `src/flashlight.ts` 是手電筒，`src/carousel.ts` 是木馬轉台。
+- `src/flashlight.ts` 是手電筒，`src/carousel.ts`、`src/cups.ts` 與 `src/octopus.ts` 是要先動手的設施，共用 `src/ride.ts` 的介面。
 
 ## 測試模式
 

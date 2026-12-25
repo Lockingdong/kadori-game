@@ -2,6 +2,7 @@ import * as T from 'three'
 import { gold, iron, type Mark, type Wall } from './greybox'
 import { litByLamp } from './lantern'
 import { torn } from './pieces'
+import { heardFrom, standing, type Ride } from './ride'
 import { half, Turntable } from './turntable'
 
 // The piece lies under a weight on the far side of the deck. A railing keeps
@@ -14,14 +15,15 @@ const at = (angle: number, r: number) => ({ x: centre.x + r * Math.sin(angle), z
 
 export const lags = [0.5, 0.65, 0.8], distances = [1.5, 2.5, 4]
 
-export class Carousel {
+export class Carousel implements Ride {
+  readonly piece = 'carousel'
   table = new Turntable()
   // How far behind the second pair of feet is, in steps and in metres.
   lag = lags[0]
   distance = distances[1]
   private group = new T.Group()
   private turning = new T.Group()
-  private piece: T.Mesh
+  private paper = torn('carousel')
 
   constructor(scene: T.Object3D, walls: Wall[], private rides: Mark[], private camera: T.Camera) {
     const cube = new T.BoxGeometry()
@@ -69,10 +71,9 @@ export class Carousel {
       spare.scale.set(0.05, 0.02, 6.2)
     })
     const far = gate + half
-    this.piece = torn('carousel')
-    this.turning.add(this.piece)
-    this.piece.position.set(6.7 * Math.sin(far), 0.6, 6.7 * Math.cos(far))
-    this.piece.rotation.set(-Math.PI / 2 + 0.08, 0, far)
+    this.turning.add(this.paper)
+    this.paper.position.set(6.7 * Math.sin(far), 0.6, 6.7 * Math.cos(far))
+    this.paper.rotation.set(-Math.PI / 2 + 0.08, 0, far)
     // What holds it down.
     const weight = add(this.turning, cube, metal)
     weight.position.set(6.52 * Math.sin(far), 0.62, 6.47 * Math.cos(far))
@@ -86,7 +87,7 @@ export class Carousel {
   load(taken: boolean) {
     this.table = new Turntable()
     if (taken) this.table.rest()
-    this.piece.visible = !taken
+    this.paper.visible = !taken
     this.show()
   }
 
@@ -95,11 +96,11 @@ export class Carousel {
     return Math.hypot(p.x - x, p.z - z)
   }
   private get atGate() {
-    // Looking at the deck, not away from it.
-    const yaw = this.camera.rotation.y - gate
-    return this.away(gate, 7.9) < 1.1 && Math.cos(yaw) > 0.4
+    const { x, z } = at(gate, 7.9)
+    return standing(this.camera, x, z, gate, 1.1)
   }
-  get action(): '按住推轉台' | '拿碎片' | '' {
+  get share() { return this.table.share }
+  get action() {
     if (!this.atGate) return ''
     const { state } = this.table
     return state === 'pushing' ? '按住推轉台' : state === 'ready' ? '拿碎片' : ''
@@ -115,7 +116,7 @@ export class Carousel {
   press() {
     if (this.action === '按住推轉台') this.table.pressed = true
     else if (this.action === '拿碎片' && this.table.take()) {
-      this.piece.visible = false
+      this.paper.visible = false
       return true
     }
     return false
@@ -144,13 +145,5 @@ export class Carousel {
     }
   }
 
-  // Where the carousel is from the listener: right, ahead and how far.
-  get heard() {
-    const p = this.camera.position, yaw = this.camera.rotation.y
-    const dx = centre.x - p.x, dz = centre.z - p.z
-    return {
-      right: dx * Math.cos(yaw) - dz * Math.sin(yaw), ahead: -dx * Math.sin(yaw) - dz * Math.cos(yaw),
-      away: Math.hypot(dx, dz),
-    }
-  }
+  get heard() { return heardFrom(this.camera, centre.x, centre.z) }
 }

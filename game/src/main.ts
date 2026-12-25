@@ -5,10 +5,12 @@ import { bindObjective } from './objective'
 import { Carousel } from './carousel'
 import { onClimb } from './coaster'
 import { Cues } from './cues'
+import { Cups } from './cups'
 import { Daylight } from './daylight'
 import { Flashlight } from './flashlight'
 import { House } from './house'
 import { Inspect } from './inspect'
+import { Octopus } from './octopus'
 import { Opening } from './opening'
 import { createPieces } from './pieces'
 import { newProgress, resumePoint, searched, worldOf } from './progress'
@@ -78,7 +80,10 @@ function start() {
   const gates = createGates(entrance.group, entrance.walls)
   const pieces = createPieces(entrance.group)
   const carousel = new Carousel(entrance.group, entrance.walls, entrance.marks.filter(mark => mark.name === 'carousel'), camera)
-  const player = new Player(camera, entrance.walls, entrance.tickets, entrance.notice, pieces, carousel, gates)
+  const cups = new Cups(entrance.group, camera)
+  const octopus = new Octopus(entrance.group, camera)
+  const rides = [carousel, cups, octopus]
+  const player = new Player(camera, entrance.walls, entrance.tickets, entrance.notice, pieces, rides, gates)
   const steps = new Steps()
   const inspect = new Inspect()
   const opening = new Opening()
@@ -137,17 +142,36 @@ function start() {
     const followed = searched(player.progress) > 0 && carousel.table.state !== 'alone'
     sound?.step(onClimb(x, z), followed ? { delay: beat * carousel.lag, back: carousel.distance } : undefined)
   }
+  // Heard from a little way off, before the cabin itself is noticed.
+  const earshot = 16
+  let noticed = false
+  function swing(seconds: number) {
+    const { moved, creaked } = octopus.step(seconds)
+    if (creaked && octopus.heard.away < earshot) {
+      sound?.creak(octopus.heard)
+      if (!noticed && !effects.active) effects.start([{ at: 0, text: '［座艙晃動的吱嘎聲］' }], 3)
+      noticed = true
+    }
+    return moved
+  }
   function turn(seconds: number) {
     const { table } = carousel
     const { state, haunted } = table
     if (carousel.step(seconds)) dirty = true
-    sound?.turntable(table.speed, carousel.heard)
+    sound?.bearing('carousel', table.speed, carousel.heard)
     if (table.state !== state) {
       dirty = true
       if (table.state === 'ready') sound?.halt()
       if (table.state === 'still') effects.start([{ at: 0, text: '［轉台停了］', run: () => sound?.halt() }], 3)
     }
     if (table.haunted && !haunted) effects.start([{ at: 0.6, text: '［轉台自己轉了起來］' }], 4)
+    for (const [ride, pitch] of [[cups, 1.5], [octopus, 1.2]] as const) {
+      const { done } = ride.work
+      const moved = ride === cups ? cups.step(seconds) : swing(seconds)
+      if (moved) dirty = true
+      sound?.bearing(ride.piece, ride.work.speed, ride.heard, pitch)
+      if (!done && ride.work.done) sound?.halt()
+    }
   }
 
   // Everything that moves by itself while playing.
@@ -185,8 +209,8 @@ function start() {
     action.hidden = !verb
     const text = touch ? verb : 'E　' + verb
     if (action.textContent !== text) action.textContent = text
-    action.classList.toggle('hold', verb === '按住推轉台')
-    action.style.setProperty('--held', Math.round(carousel.table.share * 100) + '%')
+    action.classList.toggle('hold', verb.startsWith('按住'))
+    action.style.setProperty('--held', Math.round((player.ride?.share ?? 0) * 100) + '%')
     const message = note.left > 0 ? note.text : player.message
     if (prompt.textContent !== message) prompt.textContent = message
     book.hidden = player.ended || inspect.active || opening.active
@@ -286,7 +310,7 @@ function start() {
   }
 
   let state: 'title' | 'locking' | 'playing' | 'paused' | 'reading' | 'failed' = 'title'
-  const drop = () => carousel.release()
+  const drop = () => rides.forEach(ride => ride.release())
   function interact() {
     if (opening.active) opening.skip()
     else if (inspect.active) inspect.press()
@@ -319,7 +343,7 @@ function start() {
     state = next
     clearTouch?.()
     player.stop()
-    carousel.release()
+    drop()
     cancelAnimationFrame(animation)
     hud.hidden = true
     pauseButton.hidden = true
@@ -547,7 +571,7 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
-  status.textContent = (testing ? '測試模式 / ' : '') + 'K04 / v' + version + ' · WebGL 2'
+  status.textContent = (testing ? '測試模式 / ' : '') + 'K05 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>

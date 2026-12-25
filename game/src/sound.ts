@@ -1,4 +1,5 @@
 import { swingTime } from './gates'
+import type { Heard } from './ride'
 
 const windLevel = 0.22
 
@@ -89,7 +90,7 @@ export class ParkSound {
   }
 
   private behind?: { panner: PannerNode; dull: BiquadFilterNode }
-  private ride?: { level: GainNode; panner: PannerNode; creak: OscillatorNode; beat: OscillatorNode }
+  private rides = new Map<string, { level: GainNode; panner: PannerNode; creak: OscillatorNode; beat: OscillatorNode }>()
 
   private place() {
     const panner = this.context.createPanner()
@@ -153,11 +154,13 @@ export class ParkSound {
     this.foot(dull, t, metal, 0.42 / follower.back ** 0.6)
   }
 
-  // The old bearing of the carousel, louder and quicker the faster it turns.
-  turntable(speed: number, { right, ahead, away }: { right: number; ahead: number; away: number }) {
-    if (!this.hiss || (!speed && !this.ride)) return
+  // An old bearing, louder and quicker the faster it turns. Speed is about 0.5
+  // at most. Lighter things sound higher.
+  bearing(name: string, speed: number, { right, ahead, away }: Heard, pitch = 1) {
+    let ride = this.rides.get(name)
+    if (!this.hiss || (!speed && !ride)) return
     const ctx = this.context
-    if (!this.ride) {
+    if (!ride) {
       const panner = this.place()
       const level = ctx.createGain()
       level.gain.value = 0
@@ -182,15 +185,38 @@ export class ParkSound {
       creak.connect(wood).connect(groan).connect(level)
       creak.start()
       beat.start()
-      this.ride = { level, panner, creak, beat }
+      this.rides.set(name, ride = { level, panner, creak, beat })
     }
-    const now = ctx.currentTime, { level, panner, creak, beat } = this.ride
+    const now = ctx.currentTime, { level, panner, creak, beat } = ride
     const share = Math.min(1, speed / 0.5)
     level.gain.setTargetAtTime(0.7 * share ** 0.6 * Math.min(1, 9 / away), now, 0.08)
-    creak.frequency.setTargetAtTime(58 + 40 * share, now, 0.1)
+    creak.frequency.setTargetAtTime((58 + 40 * share) * pitch, now, 0.1)
     beat.frequency.setTargetAtTime(0.35 + 1.5 * share, now, 0.1)
     for (const [param, value] of [[panner.positionX, right], [panner.positionZ, -ahead]] as const)
       param.setTargetAtTime(value, now, 0.03)
+  }
+
+  // A dry joint, once at either end of a swing.
+  creak({ right, ahead, away }: Heard) {
+    const ctx = this.context, now = ctx.currentTime
+    const panner = this.place(), groan = ctx.createOscillator(), dry = ctx.createBiquadFilter(), level = ctx.createGain()
+    panner.positionX.value = right
+    panner.positionY.value = 1
+    panner.positionZ.value = -ahead
+    groan.type = 'sawtooth'
+    groan.frequency.setValueAtTime(150 + Math.random() * 20, now)
+    groan.frequency.linearRampToValueAtTime(205, now + 0.25)
+    groan.frequency.linearRampToValueAtTime(135, now + 0.6)
+    dry.type = 'bandpass'
+    dry.frequency.value = 1150
+    dry.Q.value = 7
+    level.gain.setValueAtTime(0, now)
+    level.gain.linearRampToValueAtTime(0.3 * Math.min(1, 5 / away) ** 1.3, now + 0.12)
+    level.gain.linearRampToValueAtTime(0, now + 0.62)
+    groan.connect(dry).connect(level).connect(panner)
+    groan.start(now)
+    groan.stop(now + 0.65)
+    groan.onended = () => panner.disconnect()
   }
 
   // It comes to rest against its stop.

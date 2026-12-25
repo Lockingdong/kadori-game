@@ -7,13 +7,11 @@ import { canTake, type Piece, type Progress } from './progress'
 import { sheet, sheetSize } from './sheet'
 
 // Where the pieces of the notice lie. Greybox places: each is simply picked up
-// until K05, K06 and K08 give it its own way of getting at it. The carousel
-// keeps its own.
-type Lying = Exclude<Piece, 'carousel'>
+// until K06 and K08 give it its own way of getting at it. The rides that have
+// to be moved keep their own.
+type Lying = Exclude<Piece, 'carousel' | 'cups' | 'octopus'>
 const flat = -Math.PI / 2
 const spots: Record<Lying, { x: number; y: number; z: number; turn: [number, number] }> = {
-  cups: { x: 52, y: 0.57, z: -12.35, turn: [flat, Math.PI / 2] },
-  octopus: { x: 80.75, y: 0.57, z: 2, turn: [flat, -Math.PI / 2] },
   climb: { x: climbEnd - 0.03, y: climbHeight(climbEnd) + 0.8, z: climbZ, turn: [0, -Math.PI / 2] },
   house: { x: 60, y: 1.2, z: 17.03, turn: [0, 0] },
   // Far enough in that it cannot be reached through the north wall.
