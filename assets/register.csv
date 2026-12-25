@@ -1,0 +1,41 @@
+項目,類別,用途,隨遊戲發布,作者與來源,取得或建立日,AI 使用,授權與署名,可否發布,依據與待辦
+three 0.187.0（含 Reflector）,程式庫,場景、渲染與鏡面,是,three.js authors，npm,2026-12-16 後，見 package-lock.json,否,MIT，須附著作權與授權全文,可,建置時產生 licenses.txt 隨包附上 MIT 全文，check.mjs 缺檔即失敗
+vite 8.4.4、typescript 7.1.2、@types/three 0.187.0,開發工具,建置與型別檢查,否,npm,見 package-lock.json,否,MIT、Apache-2.0、MIT,不適用,工具本身不放進發布包
+game/src、game/index.html,程式,遊戲程式與介面,是,專案自製,見 git 紀錄,是，Claude 協作,專案所有，無需署名,可,提交紀錄有 Claude 共同作者標記，較早的提交未逐筆標記
+設施、地形與建築灰盒,模型,全部場景,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有，無需署名,可,執行時由程式建模。H02 換成正式模型時逐件新增
+paper.ts 啟事、門票與孩子插畫,貼圖,尋人啟事、門票、物品冊,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有，無需署名,可,執行時用 Canvas 繪製，不含照片。照片是否改用其他圖待製作人確認，換圖時新增一列
+entrance.ts、route.ts、greybox.ts、coaster.ts 招牌與車頭,貼圖,招牌、路標、車頭字樣,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有,禁止發布,圖樣為自製，但園名、KADORI WORLD 字樣與歡迎牆參照真實樂園，名稱與商標未查。由製作人確認（R01）
+sound.ts、ambience.ts 全部音效,音效,環境聲、腳步、設施、門、鳥鳴與工程車,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有，無需署名,可,執行時由 Web Audio 合成，無錄音檔與語音。屬臨時音效，替換時逐件新增
+系統字型（Songti TC、Noto Serif TC、PMingLiU 與 serif、sans-serif、monospace）,字體,介面、招牌、啟事與門票,否，只引用名稱,玩家裝置內建,不適用,否,不散布字型檔,可,各裝置字形不同。若改為內嵌字型、輸出成圖片或製作商店圖，須另查該字型授權
+concept-art/archive/bench-storyboard-v1.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-18（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），提示詞與參考圖未記錄
+concept-art/archive/coaster-v1.png,概念圖,開發參考,否,未記錄,2026-12-16（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，參考照片見 sources.csv，照片權利未確認
+concept-art/coaster-uphill.png,概念圖,開發參考,否,AI 生成，工具未記錄,2026-12-16（首次提交）,是,未確認,禁止發布,sources.csv 記為 AI 生成，檔內無標記，參考照片見 sources.csv，照片權利未確認
+concept-art/coaster.png,概念圖,開發參考,否,未記錄,2026-12-16（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，參考照片見 sources.csv，照片權利未確認
+concept-art/entrance-memory.png,概念圖,開發參考,否,未記錄,2026-12-16（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，參考照片見 sources.csv，照片權利未確認
+concept-art/entrance.png,概念圖,開發參考,否,未記錄,2026-12-16（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，參考照片見 sources.csv，照片權利未確認
+concept-art/exit.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-16（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），參考照片見 sources.csv，照片權利未確認
+concept-art/family.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-18（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），提示詞與參考圖未記錄
+concept-art/first-person.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-18（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），提示詞與參考圖未記錄
+concept-art/gate-storyboard.png,概念圖,開發參考,否,AI 生成，工具未記錄,2026-12-19（首次提交）,是,未確認,禁止發布,概念圖說明記為 AI 生成，檔內無標記，提示詞與參考圖未記錄
+concept-art/haunted-house.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-16（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），參考照片見 sources.csv，照片權利未確認
+concept-art/haunted-interior.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-16（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），參考照片見 sources.csv，照片權利未確認
+concept-art/office.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-16（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），參考照片見 sources.csv，照片權利未確認
+concept-art/park-overview.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-16（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），參考照片見 sources.csv，照片權利未確認
+concept-art/scares/booth-far.png,概念圖,開發參考,否,未記錄,2026-12-18（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，提示詞與參考圖未記錄
+concept-art/scares/booth-near.png,概念圖,開發參考,否,未記錄,2026-12-18（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，提示詞與參考圖未記錄
+concept-art/scares/coaster-far.png,概念圖,開發參考,否,未記錄,2026-12-18（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，提示詞與參考圖未記錄
+concept-art/scares/coaster-near.png,概念圖,開發參考,否,未記錄,2026-12-18（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，提示詞與參考圖未記錄
+concept-art/scares/curtain-far.png,概念圖,開發參考,否,未記錄,2026-12-18（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，提示詞與參考圖未記錄
+concept-art/scares/curtain-near.png,概念圖,開發參考,否,未記錄,2026-12-18（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，提示詞與參考圖未記錄
+concept-art/scares/mirror-far.png,概念圖,開發參考,否,未記錄,2026-12-18（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，提示詞與參考圖未記錄
+concept-art/scares/mirror-near.png,概念圖,開發參考,否,未記錄,2026-12-18（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，提示詞與參考圖未記錄
+concept-art/scares/red-cloth-b2-far.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-18（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），提示詞與參考圖未記錄
+concept-art/scares/red-cloth-b2-mid.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-18（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），提示詞與參考圖未記錄
+concept-art/scares/red-cloth-b2-near.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-18（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），提示詞與參考圖未記錄
+concept-art/ticket.png,概念圖,開發參考,否,未記錄,2026-12-16（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，參考照片見 sources.csv，照片權利未確認
+concept-art/track-ascent.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-16（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），參考照片見 sources.csv，照片權利未確認
+concept-art/track-overlook.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-16（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），參考照片見 sources.csv，照片權利未確認
+concept-art/trail.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-16（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），參考照片見 sources.csv，照片權利未確認
+docs/game-pacing.png,文件圖,舊故事節奏圖,否,未記錄,2026-12-17,未記錄,未確認,禁止發布,僅供開發文件使用
+docs/game-pacing.svg,文件圖,舊故事節奏圖,否,未記錄,2026-12-17,未記錄,未確認,禁止發布,僅供開發文件使用
+references/sources.csv 所列照片與網頁,參考照片,概念圖與造型參考,否,各網站，作者未知,未保存原檔,否,未確認,禁止發布,只留連結。鬼屋巨臉出處待查

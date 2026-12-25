@@ -5,7 +5,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-test('發布檢查接受正確版本並拒絕混版、缺檔及未核准內容', t => {
+test('發布檢查接受正確版本並拒絕混版、缺檔、缺授權及未核准內容', t => {
   const root = mkdtempSync(join(tmpdir(), 'kadori-test-'))
   t.after(() => rmSync(root, { recursive: true, force: true }))
   mkdirSync(join(root, 'scripts'))
@@ -24,6 +24,10 @@ test('發布檢查接受正確版本並拒絕混版、缺檔及未核准內容',
   lock('1.0.1')
   check(/鎖定檔/)
   lock(pkg.version)
+  check(/授權聲明/)
+  write('dist/licenses.txt', 'three - 1.0.0 (MIT)')
+  check(/授權聲明/)
+  write('dist/licenses.txt', 'Copyright three.js authors. Permission is hereby granted')
   write('dist/index.html', '<script src="/assets/index-test.js"></script>')
   check(/入口腳本/)
   const script = 'dist/assets/index-test.js'

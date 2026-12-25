@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const work = mkdtempSync(join(tmpdir(), 'kadori-build-'))
 try {
   // Include uncommitted build inputs, but never reuse local dependencies or dist.
-  for (const name of ['package.json', 'package-lock.json', 'tsconfig.json', 'index.html', 'src', 'scripts', 'public']) {
+  for (const name of ['package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.mjs', 'index.html', 'src', 'scripts', 'public']) {
     const source = join(root, name)
     if (name === 'public' && !existsSync(source)) continue
     cpSync(source, join(work, name), {

@@ -25,7 +25,7 @@
 | `npm run check:dist` | 核對版本，檢查現有發布檔案及入口腳本中的版本字串 |
 | `npm test` | 用暫存測試檔驗證發布檢查，並驗證主線進度規則 |
 
-目前只允許 `index.html` 和它引用的單一 `assets/index-*.js`。檢查會拒絕額外檔案、內嵌圖片、原始碼對應檔及參考素材路徑。加入正式素材、獨立 CSS 或分割腳本時，同步更新 `scripts/check.mjs` 與測試。若增加 Vite 設定等建置輸入，請同步更新 `scripts/verify.mjs` 的複製清單。
+目前只允許 `index.html`、它引用的單一 `assets/index-*.js`，以及授權聲明 `licenses.txt`。聲明由 `vite.config.mjs` 在建置時依實際打包的套件產生，缺少 three.js 的聲明就會失敗。檢查會拒絕額外檔案、內嵌圖片、原始碼對應檔及參考素材路徑。加入正式素材、獨立 CSS 或分割腳本時，同步更新 `scripts/check.mjs` 與測試。若增加 Vite 設定等建置輸入，請同步更新 `scripts/verify.mjs` 的複製清單。
 
 ## 重建與驗證
 

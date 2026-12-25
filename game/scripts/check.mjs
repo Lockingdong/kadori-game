@@ -27,7 +27,7 @@ function checkDist(version) {
     if (entry.isDirectory() && file === join(dist, 'assets')) continue
     const path = file.slice(dist.length + 1).replaceAll('\\', '/')
     // The current procedural scene ships no standalone media or source maps.
-    if (!entry.isFile() || !(path === 'index.html' || /^assets\/index-[\w-]+\.js$/.test(path))) {
+    if (!entry.isFile() || !(path === 'index.html' || path === 'licenses.txt' || /^assets\/index-[\w-]+\.js$/.test(path))) {
       throw new Error(`未核准的發布項目 ${path}`)
     }
     const text = readFileSync(file, 'utf8')
@@ -36,11 +36,15 @@ function checkDist(version) {
     }
     files.set(path, text)
   }
+  const licenses = files.get('licenses.txt') ?? ''
+  if (!/three\.js authors/.test(licenses) || !/Permission is hereby granted/.test(licenses)) {
+    throw new Error('licenses.txt 缺少 three.js 的 MIT 授權聲明，請重新建置')
+  }
   const html = files.get('index.html')
   const script = html?.match(/<script\b[^>]*\bsrc="\/([^"]+)"/)?.[1]
   const code = files.get(script)
-  if (files.size !== 2 || !code || script === 'index.html') {
-    throw new Error('發布包須包含 index.html 與其引用的唯一入口腳本')
+  if (files.size !== 3 || !code || script === 'index.html') {
+    throw new Error('發布包須包含 licenses.txt、index.html 與其引用的唯一入口腳本')
   }
   if (!['"', "'", '`'].some(q => code.includes(q + version + q))) {
     throw new Error(`入口腳本缺少版本 ${version}，請重新建置`)
