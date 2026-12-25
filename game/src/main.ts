@@ -16,6 +16,7 @@ import { House } from './house'
 import { Inspect } from './inspect'
 import { glass, lantern } from './lantern'
 import { Mirror } from './mirror'
+import { Models } from './models'
 import { Octopus } from './octopus'
 import { Opening } from './opening'
 import { heardFrom } from './ride'
@@ -89,6 +90,9 @@ function start() {
   const carousel = new Carousel(entrance.group, entrance.walls, entrance.marks.filter(mark => mark.name === 'carousel'), camera)
   const cups = new Cups(entrance.group, camera)
   const octopus = new Octopus(entrance.group, camera)
+  const models = new Models(entrance.group, entrance.marks, { carousel, cups, octopus })
+  // The park is whole without them, so nothing waits for them.
+  const loaded = models.load(version, () => { dirty = true })
   const climb = new Climb(entrance.group, camera)
   const dummy = new Dummy(entrance.group, camera)
   const drawer = new Drawer(entrance.group, camera)
@@ -542,6 +546,7 @@ function start() {
       begin()
     },
     pause: () => pause(),
+    models,
     go(place) {
       settle()
       player.place(place)
@@ -696,9 +701,10 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
-  status.textContent = (testing ? '測試模式 / ' : '') + 'K09 / v' + version + ' · WebGL 2'
+  status.textContent = (testing ? '測試模式 / ' : '') + 'H02 / v' + version + ' · WebGL 2'
   const ready = performance.now()
-  window.addEventListener('load', () => {
+  window.addEventListener('load', async () => {
+    await loaded
     const entries = ['navigation', 'resource'].flatMap(type =>
       performance.getEntriesByType(type) as PerformanceResourceTiming[])
     const bytes = entries.reduce((total, entry) => total + entry.transferSize, 0)

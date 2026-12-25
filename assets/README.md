@@ -2,6 +2,17 @@
 
 放入已取得適當授權的模型、材質與音效。
 
+## 模型
+
+`models/` 放產生模型的 Blender 腳本，輸出到 `game/public/assets/`，共用的磚面、舊漆與匯出寫在 `common.py`，花紋、掉漆與鏽痕貼圖的工具寫在 `wear.py`。在專案根目錄重建，相同種子會得到完全相同的檔案：
+
+```sh
+blender --background --factory-startup --python assets/models/entrance.py
+blender --background --factory-startup --python assets/models/carousel.py
+blender --background --factory-startup --python assets/models/cups.py
+blender --background --factory-startup --python assets/models/octopus.py
+```
+
 ## 權利清冊
 
 [register.csv](register.csv) 是素材、字體、音效與 AI 使用的唯一清冊（S01）。概念圖對應的參考照片連結另見 [sources.csv](../references/sources.csv)。

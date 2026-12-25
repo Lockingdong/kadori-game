@@ -8,11 +8,13 @@ import { buildHillside } from './park'
 
 // Six white tiles over the six awnings. Both faces read from right to left,
 // so each tile carries a different character on its street and park sides.
-function nameTiles({ box, panel }: Greybox, centres: number[]) {
+function nameTiles({ box, panel, mark }: Greybox, centres: number[]) {
   const name = [...'卡哆里遊樂園']
   for (const [i, x] of centres.entries()) {
-    for (const dx of [-0.4, 0.4]) box(x + dx, 4.7, 19, 0.07, 1.1, 0.07, iron)
-    box(x, 5.75, 19, 1.44, 1.44, 0.12, iron)
+    mark('entrance', () => {
+      for (const dx of [-0.4, 0.4]) box(x + dx, 4.7, 19, 0.07, 1.1, 0.07, iron)
+      box(x, 5.75, 19, 1.44, 1.44, 0.12, iron)
+    })
     for (const side of [1, -1]) {
       const char = name[side > 0 ? name.length - 1 - i : i]
       panel(x, 5.75, 19 + side * 0.07, 1.36, 1.36, side > 0 ? 0 : Math.PI, 192, (ctx, w, h) => {
@@ -61,11 +63,13 @@ function welcomeWall({ solid, box, panel }: Greybox) {
 }
 
 // One low wall runs through the east gate post, on both sides of the gate.
-function exitWall({ box, solid }: Greybox) {
+function exitWall({ box, solid, mark }: Greybox) {
   const x = -1.65, inside = 16.2, outside = 22.15
   for (const [z, length] of [[inside, 2.4], [outside, 3.2]]) {
-    solid(x, z, 0.6, length, 0.42, red)
-    box(x, 0.46, z, 0.68, 0.08, length + 0.06, stone)
+    mark('entrance', () => {
+      solid(x, z, 0.6, length, 0.42, red)
+      box(x, 0.46, z, 0.68, 0.08, length + 0.06, stone)
+    })
   }
   // Tall bars behind the street side, so the wall is no way around the gate.
   for (let z = 20.6; z < 23.8; z += 0.23) box(-1.25, 1.4, z, 0.05, 1.5, 0.05, iron)
@@ -97,17 +101,27 @@ function exitWall({ box, solid }: Greybox) {
 // Red, green and yellow stay recognisable after years of sun.
 const awningColors = [0x985a4d, 0x58806a, 0xb39a5c]
 
+// Two plain awnings span each bay, in the order seen from the street.
+export const awnings = Array.from({ length: 6 }, (_, i) => ({ x: -16.375 + i * 2.75, color: awningColors[i % 3] }))
+export const pillars = [-20, -12.25, -6.75, -1.25]
+// The top of the paving here.
+export const ground = -0.02
+
 // The empty place on the notice board. It hangs on the side of the gate post,
 // so it can be seen from the park and, once the gate is open, from the street.
 export const boardAt = { x: -6.14, y: 1.65, z: 18.05 }
 
 function ticketPlaza(layout: Greybox) {
-  const { box, solid, label, awning, panel } = layout
+  const { box, solid, label, awning, panel, mark } = layout
+  // Everything marked is drawn as in assets/models once models.ts has it. The
+  // walls are always these.
   // The tall west wing and three covered bays share the front of the park.
-  solid(-25, 15, 10, 8, 15, red)
-  solid(-35, 14, 10, 7, 6, red)
-  box(-24.5, 9.5, 19, 7, 8.8, 0.15, ivory)
-  box(-35, 3.7, 17.5, 8, 2, 0.12, iron)
+  mark('entrance', () => {
+    solid(-25, 15, 10, 8, 15, red)
+    solid(-35, 14, 10, 7, 6, red)
+    box(-24.5, 9.5, 19, 7, 8.8, 0.15, ivory)
+    box(-35, 3.7, 17.5, 8, 2, 0.12, iron)
+  })
   box(-10, -0.07, 21, 29, 0.1, 18, stone)
   box(-15, -0.01, 17, 4, 0.04, 14, 0x8a7970)
   for (let z = 11; z < 24; z += 2) box(-15, 0.012, z, 4, 0.004, 0.025, iron)
@@ -118,28 +132,32 @@ function ticketPlaza(layout: Greybox) {
   layout.panel(-19.92, 1.7, 13, 1.4, 1.8, Math.PI / 2, 360, (ctx, w, h) => condemned(ctx, w, h, '#d9ceb4'))
 
   // Low window on the left of the queue.
-  solid(-17.8, 19, 3.6, 2, 2.65, red)
-  solid(-17.8, 17.88, 3.45, 0.4, 0.88, red)
-  box(-17.8, 1.48, 18, 3.25, 1.15, 0.05, iron)
-  box(-17.8, 0.88, 17.88, 3.45, 0.09, 0.4, ivory)
-  for (const x of [-19.4, -18.8, -16.8, -16.2]) box(x, 1.48, 17.95, 0.06, 1.16, 0.08, ivory)
-  box(-17.8, 2.44, 17.62, 3.65, 0.11, 1, iron).rotation.x = -0.34
+  mark('entrance', () => {
+    solid(-17.8, 19, 3.6, 2, 2.65, red)
+    solid(-17.8, 17.88, 3.45, 0.4, 0.88, red)
+    box(-17.8, 1.48, 18, 3.25, 1.15, 0.05, iron)
+    box(-17.8, 0.88, 17.88, 3.45, 0.09, 0.4, ivory)
+    for (const x of [-19.4, -18.8, -16.8, -16.2]) box(x, 1.48, 17.95, 0.06, 1.16, 0.08, ivory)
+    box(-17.8, 2.44, 17.62, 3.65, 0.11, 1, iron).rotation.x = -0.34
+  })
   label('售 票 亭', -17.8, 2.98, 17.9, Math.PI)
-  for (const x of [-20, -12.25, -6.75, -1.25]) solid(x, 19, 0.64, 3, 3.5, red)
-  // Two plain awnings span each bay, in the order seen from the street.
-  const centres = Array.from({ length: 6 }, (_, i) => -16.375 + i * 2.75)
-  for (const [i, x] of centres.entries()) {
-    const color = awningColors[i % 3]
-    box(x, 3.42, 19, 2.72, 0.16, 3.4, ivory)
-    awning(x, 3.5, 19, 1.36, 0.98, 3.4, color)
-    box(x, 3.36, 17.28, 2.72, 0.34, 0.06, color)
-    box(x, 3.36, 20.72, 2.72, 0.34, 0.06, color)
-  }
-  nameTiles(layout, centres)
+  mark('entrance', () => {
+    for (const x of pillars) solid(x, 19, 0.64, 3, 3.5, red)
+    for (const { x, color } of awnings) {
+      box(x, 3.42, 19, 2.72, 0.16, 3.4, ivory)
+      awning(x, 3.5, 19, 1.36, 0.98, 3.4, color)
+      box(x, 3.36, 17.28, 2.72, 0.34, 0.06, color)
+      box(x, 3.36, 20.72, 2.72, 0.34, 0.06, color)
+    }
+  })
+  nameTiles(layout, awnings.map(({ x }) => x))
   welcomeWall(layout)
   // The street ends at the canopy. The centre bay is a closed shutter.
-  solid(-9.5, 19, 5.5, 0.35, 3.4, teal)
-  for (let y = 0.2; y < 3.4; y += 0.3) box(-9.5, y, 19.2, 5.1, 0.05, 0.06, iron)
+  mark('entrance', () => {
+    solid(-9.5, 19, 5.5, 0.35, 3.4, teal)
+    for (let y = 0.2; y < 3.4; y += 0.3) box(-9.5, y, 19.2, 5.1, 0.05, 0.06, iron)
+    for (const x of [-6.3, -1.7]) solid(x, 18.8, 0.24, 3.5, 1.05, teal)
+  })
   label('入口 ↑', -14.2, 2.8, 21.2)
   label('禁止逆行', -14.2, 2.65, 17.2, Math.PI)
   // Both are also seen from behind: on the way out, and in the last view.
@@ -148,7 +166,6 @@ function ticketPlaza(layout: Greybox) {
     label('出 口', -4, 3.1, 21.16, angle)
   }
   label('出 口', -0.91, 2.1, 19, Math.PI / 2, 2.2)
-  for (const x of [-6.3, -1.7]) solid(x, 18.8, 0.24, 3.5, 1.05, teal)
   // The notice board. Four corners of old tape are all that is left of what
   // hung in the middle.
   const { x: bx, y: by, z: bz } = boardAt

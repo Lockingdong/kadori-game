@@ -22,7 +22,8 @@ export class Carousel implements Ride {
   lag = lags[0]
   distance = distances[1]
   private group = new T.Group()
-  private turning = new T.Group()
+  // The finished deck and horses are hung in here by models.ts.
+  readonly turning = new T.Group()
   private paper = torn('carousel')
 
   constructor(scene: T.Object3D, walls: Wall[], private rides: Mark[], private camera: T.Camera) {
@@ -132,14 +133,15 @@ export class Carousel implements Ride {
 
   // The horses are drawn in one batch with everything else, so each is moved
   // from where it was built.
-  private show() {
+  show() {
     const { angle } = this.table
     this.turning.rotation.y = angle
     const move = new T.Matrix4().makeTranslation(centre.x, 0, centre.z)
       .multiply(new T.Matrix4().makeRotationY(angle))
       .multiply(new T.Matrix4().makeTranslation(-centre.x, 0, -centre.z))
     const now = new T.Matrix4()
-    for (const { mesh, index, matrix } of this.rides) {
+    for (const { mesh, index, matrix, hidden } of this.rides) {
+      if (hidden) continue
       mesh.setMatrixAt(index, now.multiplyMatrices(move, matrix))
       mesh.instanceMatrix.needsUpdate = true
     }

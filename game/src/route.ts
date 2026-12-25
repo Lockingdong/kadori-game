@@ -93,12 +93,15 @@ function station({ box, solid, label, sign, walls }: Greybox) {
 }
 
 // Domed octopus on the east turntable. Eight curled arms each hold a car.
-function octopus({ group, box, cylinder, ball, label }: Greybox, cx: number, cz: number) {
-  cylinder(cx, 2, cz, 1.15, 3, red)
-  cylinder(cx, 3.8, cz, 2.06, 0.9, blue)
-  ball(cx, 4.2, cz, 1.96, 1.8, ivory)
+function octopus({ group, box, cylinder, ball, label, mark }: Greybox, cx: number, cz: number) {
+  mark('octopus', () => {
+    cylinder(cx, 2, cz, 1.15, 3, red)
+    cylinder(cx, 3.8, cz, 2.06, 0.9, blue)
+    ball(cx, 4.2, cz, 1.96, 1.8, ivory)
+  })
   const arms = new T.InstancedMesh(armShape(),
     litByLamp(new T.MeshLambertMaterial({ color: ivory })), 8)
+  arms.name = 'octopus'
   const pose = new T.Object3D()
   for (let i = 0; i < 8; i++) {
     const angle = (i + 0.5) * Math.PI / 4
@@ -111,9 +114,11 @@ function octopus({ group, box, cylinder, ball, label }: Greybox, cx: number, cz:
     arms.setMatrixAt(i, pose.matrix)
     if (i === loose) continue
     const color = [blue, gold, ivory, green][i % 4]
-    box(cx + 5.9 * sin, 1.8, cz + 5.9 * cos, 0.12, 1.2, 0.12, iron)
-    ball(cx + 5.9 * sin, 1.05, cz + 5.9 * cos, 1.05, 0.62, color)
-    box(cx + 6.5 * sin, 1.6, cz + 6.5 * cos, 1.35, 0.75, 0.2, color).rotation.y = angle
+    mark('octopus', () => {
+      box(cx + 5.9 * sin, 1.8, cz + 5.9 * cos, 0.12, 1.2, 0.12, iron)
+      ball(cx + 5.9 * sin, 1.05, cz + 5.9 * cos, 1.05, 0.62, color)
+      box(cx + 6.5 * sin, 1.6, cz + 6.5 * cos, 1.35, 0.75, 0.2, color).rotation.y = angle
+    })
   }
   group.add(arms)
   label('八爪章魚', cx - 1.3, 2.35, cz, east)
@@ -125,9 +130,12 @@ function clearing(layout: Greybox) {
   for (const [cx, cz, radius] of [[25, -18, 7.4], [52, -19, 6.9], [88, 2, 7.8]]) {
     walls.push({ x: cx, z: cz, radius })
     cylinder(cx, -0.05, cz, radius + 4.4, 0.1, paving)
-    cylinder(cx, 0.22, cz, radius, 0.44, iron)
-    cylinder(cx, 0.48, cz, radius - 0.15, 0.12, stone)
-    cylinder(cx, 1.6, cz, 0.85, 2.2, teal)
+    const deck = () => {
+      cylinder(cx, 0.22, cz, radius, 0.44, iron)
+      cylinder(cx, 0.48, cz, radius - 0.15, 0.12, stone)
+      cylinder(cx, 1.6, cz, 0.85, 2.2, teal)
+    }
+    mark(cx === 25 ? 'carousel' : cx === 52 ? 'cups' : 'octopus', deck)
   }
   octopus(layout, 88, 2)
   // Carousel and teacups.
@@ -146,20 +154,25 @@ function clearing(layout: Greybox) {
     if (!i) continue
     const r = i % 2 ? 3.3 : 5.5
     const cupX = 52 + r * sin, cupZ = -19 + r * cos
-    cylinder(cupX, 1, cupZ, 1.04, 1, [teal, ivory, red][i % 3])
-    cylinder(cupX, 1.53, cupZ, 1.1, 0.12, gold)
-    cylinder(cupX, 1.6, cupZ, 0.86, 0.05, iron)
-    const turned = i * 2.4
-    box(cupX + 1.14 * Math.sin(turned), 1.05, cupZ + 1.14 * Math.cos(turned), 0.1, 0.4, 0.26, gold).rotation.y = turned
+    mark('cups', () => {
+      cylinder(cupX, 1, cupZ, 1.04, 1, [teal, ivory, red][i % 3])
+      cylinder(cupX, 1.53, cupZ, 1.1, 0.12, gold)
+      cylinder(cupX, 1.6, cupZ, 0.86, 0.05, iron)
+      const turned = i * 2.4
+      box(cupX + 1.14 * Math.sin(turned), 1.05, cupZ + 1.14 * Math.cos(turned), 0.1, 0.4, 0.26, gold).rotation.y = turned
+    })
   }
-  cylinder(25, 4.1, -18, 6.6, 0.6, red)
-  for (let i = 0; i < 24; i++) {
-    const a = i * Math.PI / 12
-    box(25 + 6.5 * Math.sin(a), 4.1, -18 + 6.5 * Math.cos(a), 1.72, 0.65, 0.25,
-      i % 2 ? red : ivory).rotation.y = a
-  }
-  for (let i = 0; i < 6; i++) cylinder(25, 4.55 + i * 0.4, -18, 6.55 - i, 0.42, i % 2 ? red : ivory)
-  cylinder(25, 7, -18, 0.35, 0.8, gold)
+  // The roof goes round with the poles that hold it.
+  mark('carousel', () => {
+    cylinder(25, 4.1, -18, 6.6, 0.6, red)
+    for (let i = 0; i < 24; i++) {
+      const a = i * Math.PI / 12
+      box(25 + 6.5 * Math.sin(a), 4.1, -18 + 6.5 * Math.cos(a), 1.72, 0.65, 0.25,
+        i % 2 ? red : ivory).rotation.y = a
+    }
+    for (let i = 0; i < 6; i++) cylinder(25, 4.55 + i * 0.4, -18, 6.55 - i, 0.42, i % 2 ? red : ivory)
+    cylinder(25, 7, -18, 0.35, 0.8, gold)
+  })
   label('旋轉木馬', 25, 4.1, -11.2)
   label('咖啡杯', 52, 2.45, -18)
 }

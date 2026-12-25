@@ -12,7 +12,7 @@ export const loose = 5
 const angle = (loose + 0.5) * Math.PI / 4
 const at = (r: number) => ({ x: centre.x + r * Math.sin(angle), z: centre.z + r * Math.cos(angle) })
 const spot = at(8.3), cabin = at(5.9)
-const hub = { y: 3.1, z: 1.5 }, hang = { y: 2.5, z: 5.9 }
+export const hub = { y: 3.1, z: 1.5 }, hang = { y: 2.5, z: 5.9 }
 const raised = 0.62
 // Too far away to be seen or heard.
 const unseen = 45
@@ -25,8 +25,9 @@ export class Octopus implements Ride {
   readonly piece = 'octopus'
   readonly work = new Effort(2.4)
   swing = new Swing()
-  private arm = new T.Group()
-  private cabin = new T.Group()
+  // The finished arm and cabin are hung in here by models.ts.
+  readonly arm = new T.Group()
+  readonly cabin = new T.Group()
   private paper = torn('octopus')
 
   constructor(scene: T.Object3D, private camera: T.Camera) {
@@ -35,6 +36,7 @@ export class Octopus implements Ride {
       const mesh = new T.Mesh(shape, litByLamp(new T.MeshLambertMaterial({ color })))
       mesh.position.set(0, y, z)
       mesh.scale.set(...size)
+      mesh.name = 'octopus'
       to.add(mesh)
     }
     const whole = new T.Group()

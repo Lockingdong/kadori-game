@@ -4,7 +4,7 @@
 
 ## A01 起採用的建置流程
 
-實測環境為 Node.js 20.19.0、npm 10.8.2、Blender 5.3.1。測試場景由程式生成，重建時不需要 Blender。以下指令於 `game/` 執行。Node.js 與 npm 用於開發及建置，正式站提供靜態檔案。
+實測環境為 Node.js 20.19.0、npm 10.8.2、Blender 5.3.1。入口、木馬、咖啡杯與八爪章魚的模型放在 `public/assets/`，其餘場景由程式生成，重建遊戲不需要 Blender。只有修改模型才需要，做法見[素材說明](../assets/README.md#模型)。以下指令於 `game/` 執行。Node.js 與 npm 用於開發及建置，正式站提供靜態檔案。
 
 | 指令 | 用途 |
 | --- | --- |
@@ -25,7 +25,7 @@
 | `npm run check:dist` | 核對版本，檢查現有發布檔案及入口腳本中的版本字串 |
 | `npm test` | 用暫存測試檔驗證發布檢查，並驗證主線進度規則 |
 
-目前只允許 `index.html`、它引用的單一 `assets/index-*.js`，以及授權聲明 `licenses.txt`。聲明由 `vite.config.mjs` 在建置時依實際打包的套件產生，缺少 three.js 的聲明就會失敗。檢查會拒絕額外檔案、內嵌圖片、原始碼對應檔及參考素材路徑。加入正式素材、獨立 CSS 或分割腳本時，同步更新 `scripts/check.mjs` 與測試。若增加 Vite 設定等建置輸入，請同步更新 `scripts/verify.mjs` 的複製清單。
+目前只允許 `index.html`、它引用的單一 `assets/index-*.js`、授權聲明 `licenses.txt`，以及 `check.mjs` 的 `models` 列出的模型，缺一就失敗。聲明由 `vite.config.mjs` 在建置時依實際打包的套件產生，缺少 three.js 的聲明就會失敗。檢查會拒絕額外檔案、內嵌圖片、原始碼對應檔及參考素材路徑。加入正式素材、獨立 CSS 或分割腳本時，同步更新 `scripts/check.mjs` 與測試。若增加 Vite 設定等建置輸入，請同步更新 `scripts/verify.mjs` 的複製清單。
 
 ## 重建與驗證
 
@@ -85,6 +85,7 @@ A01 前的本機備份包含截至 `b62cd22` 的主線歷史。若要還原到�
 - `src/sheet.ts` 是啟事版面與撕邊，`src/paper.ts` 畫啟事與門票，`src/inspect.ts` 是拼圖與翻票畫面，`src/opening.ts` 是開場。
 - `src/gates.ts` 管辦公室、側門與鐵門。
 - `src/daylight.ts` 是四種天色與園區暗度。新增的園內材質都要包 `litByLamp()`。
+- `src/models.ts` 載入入口、木馬、咖啡杯與八爪章魚的模型並換掉白模，碰撞仍在 `src/entrance.ts` 與 `src/route.ts`。載入失敗時保留白模，遊戲照常。
 - `src/flashlight.ts` 是手電筒，`src/carousel.ts`、`src/cups.ts` 與 `src/octopus.ts` 是要先動手的設施，共用 `src/ride.ts` 的介面。
 
 ## 測試模式
@@ -95,6 +96,7 @@ A01 前的本機備份包含截至 `b62cd22` 的主線歷史。若要還原到�
 - **跳到進度：** 剛開始、五片齊全、啟事拼完、已貼啟事。
 - **碎片：** 單獨取得或放回任一座設施的碎片，可排出任意順序。
 - **園區暗度與腳步：** 預覽 0～5 片的暗度，調整身後腳步的拍數與距離。
+- **白模與第一版模型：** 在同一位置切換，比較畫面與幀率。
 - **加速：** 快走改為每秒 20 公尺，軌道上也適用，碰撞照舊。
 
 測試存檔只留在該分頁（sessionStorage），不影響正式存檔。程式在 `src/testing.ts`，正式發布前移除，見任務 J07。

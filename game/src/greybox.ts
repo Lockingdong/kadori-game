@@ -6,8 +6,9 @@ export type Wall = { x: number; z: number } & (
   { width: number; depth: number } | { radius: number }
 )
 type Point = [number, number]
-// A named part of a batch that is moved later. `matrix` is where it was built.
-export type Mark = { name: string; matrix: T.Matrix4; mesh: T.InstancedMesh; index: number }
+// A named part of a batch that is moved later, or gives way to its model in
+// models.ts and is then hidden. `matrix` is where it was built.
+export type Mark = { name: string; matrix: T.Matrix4; mesh: T.InstancedMesh; index: number; hidden?: boolean }
 
 export const iron = 0x293944, red = 0xa34436, ivory = 0xf3daac, gold = 0xe3aa59
 export const teal = 0x497778, stone = 0x82756e, paving = 0xa58e78
@@ -21,8 +22,14 @@ export function createTicket() {
   map.colorSpace = T.SRGBColorSpace
   const material = litByLamp(new T.MeshBasicMaterial({ map }))
   material.color = paint
-  const paper = new T.Mesh(new T.PlaneGeometry(0.34, 0.17).rotateX(-Math.PI / 2), material)
-  return paper
+  // Creased across the middle, with the short ends curling up from the damp.
+  const shape = new T.PlaneGeometry(0.34, 0.17, 12, 2).rotateX(-Math.PI / 2)
+  const at = shape.getAttribute('position')
+  for (let i = 0; i < at.count; i++) {
+    const x = Math.abs(at.getX(i)) / 0.17
+    at.setY(i, 0.016 * x ** 3 + 0.007 * Math.max(0, 1 - 5 * x) + 0.004 * x * at.getZ(i) / 0.085)
+  }
+  return new T.Mesh(shape, material)
 }
 
 // All dimensions are metres. Keep static pieces batched by shape, including

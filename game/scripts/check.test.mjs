@@ -24,6 +24,10 @@ test('發布檢查接受正確版本並拒絕混版、缺檔、缺授權及未�
   lock('1.0.1')
   check(/鎖定檔/)
   lock(pkg.version)
+  check(/缺少模型/)
+  write('dist/assets/entrance.glb', 'glTF')
+  check(/缺少模型 assets\/carousel/)
+  for (const name of ['carousel', 'cups', 'octopus']) write(`dist/assets/${name}.glb`, 'glTF')
   check(/授權聲明/)
   write('dist/licenses.txt', 'three - 1.0.0 (MIT)')
   check(/授權聲明/)
@@ -37,7 +41,7 @@ test('發布檢查接受正確版本並拒絕混版、缺檔、缺授權及未�
   check(/內嵌圖片/)
   write(script, 'const v="1.0.0"')
   check()
-  for (const file of ['photo.jpg', 'park.blend', 'main.ts', 'index.js.map']) {
+  for (const file of ['photo.jpg', 'park.blend', 'main.ts', 'index.js.map', 'other.glb']) {
     const path = 'dist/assets/' + file
     write(path, 'test')
     check(/未核准/)

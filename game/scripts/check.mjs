@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
+// Every model shipped with the game. Each has a row in assets/register.csv.
+const models = ['entrance', 'carousel', 'cups', 'octopus'].map(name => `assets/${name}.glb`)
 const json = name => JSON.parse(readFileSync(join(root, name), 'utf8'))
 
 function checkVersion() {
@@ -26,16 +28,17 @@ function checkDist(version) {
     const file = join(entry.parentPath, entry.name)
     if (entry.isDirectory() && file === join(dist, 'assets')) continue
     const path = file.slice(dist.length + 1).replaceAll('\\', '/')
-    // The current procedural scene ships no standalone media or source maps.
-    if (!entry.isFile() || !(path === 'index.html' || path === 'licenses.txt' || /^assets\/index-[\w-]+\.js$/.test(path))) {
+    // Nothing else is standalone media, and there are no source maps.
+    if (!entry.isFile() || !(models.includes(path) || path === 'index.html' || path === 'licenses.txt' || /^assets\/index-[\w-]+\.js$/.test(path))) {
       throw new Error(`未核准的發布項目 ${path}`)
     }
     const text = readFileSync(file, 'utf8')
-    if (/data:image\/|sourceMappingURL=|(?:references|concept-art)\//i.test(text)) {
+    if (/data:image\/[\w.+-]+[;,]|sourceMappingURL=|(?:references|concept-art)\//i.test(text)) {
       throw new Error(`${path} 含內嵌圖片、開發檔或參考素材路徑`)
     }
     files.set(path, text)
   }
+  for (const model of models) if (!files.delete(model)) throw new Error(`發布包缺少模型 ${model}`)
   const licenses = files.get('licenses.txt') ?? ''
   if (!/three\.js authors/.test(licenses) || !/Permission is hereby granted/.test(licenses)) {
     throw new Error('licenses.txt 缺少 three.js 的 MIT 授權聲明，請重新建置')
@@ -49,7 +52,7 @@ function checkDist(version) {
   if (!['"', "'", '`'].some(q => code.includes(q + version + q))) {
     throw new Error(`入口腳本缺少版本 ${version}，請重新建置`)
   }
-  console.log('發布內容通過', ...files.keys())
+  console.log('發布內容通過', ...files.keys(), ...models)
 }
 
 try {

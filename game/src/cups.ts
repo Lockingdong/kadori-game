@@ -14,7 +14,8 @@ const spot = { x: 52, z: -11.6 }
 export class Cups implements Ride {
   readonly piece = 'cups'
   readonly work = new Effort(3)
-  private cup = new T.Group()
+  // The finished cup is hung in here by models.ts.
+  readonly cup = new T.Group()
   private paper = torn('cups')
 
   constructor(scene: T.Object3D, private camera: T.Camera) {
@@ -23,6 +24,7 @@ export class Cups implements Ride {
       const mesh = new T.Mesh(shape, litByLamp(new T.MeshLambertMaterial({ color })))
       mesh.position.set(...at)
       mesh.scale.set(...size)
+      mesh.name = 'cups'
       this.cup.add(mesh)
     }
     add(drum, teal, [0, 1, 0], [1.04, 1, 1.04])

@@ -2,6 +2,7 @@ import { distances, lags, type Carousel } from './carousel'
 import { darkness } from './daylight'
 import { climbEnd, climbZ } from './coaster'
 import { newProgress, rideNames, rides, searched as countSearched, type Progress } from './progress'
+import type { Models } from './models'
 import { checkpoints } from './route'
 
 // Test-only travel for ?test. Remove this file and its uses before release.
@@ -25,6 +26,7 @@ export function bindTesting(actions: {
   go: (place: Place) => void
   load: (progress: Progress) => void
   darken: (searched: number) => void
+  models: Models
 }, carousel: Carousel) {
   const style = document.createElement('style')
   style.textContent = `
@@ -86,11 +88,15 @@ export function bindTesting(actions: {
     button(`${lag} 拍`, () => { carousel.lag = lag; mark() })))
   const backKeys = section('身後腳步的距離', distances.map(metres =>
     button(`${metres} 公尺`, () => { carousel.distance = metres; mark() })))
+  // The same spot with and without the models, to compare the frame rate.
+  const modelKeys = section('白模與第一版模型', ['白模', '第一版模型'].map((name, i) =>
+    button(name, () => leave(() => actions.models.show(!!i)))))
   function mark() {
     const set = (key: HTMLButtonElement, on: boolean) => on ? key.setAttribute('aria-current', 'true') : key.removeAttribute('aria-current')
     pieceKeys.forEach((key, i) => set(key, now.pieces.includes(rides[i])))
     darkKeys.forEach((key, i) => set(key, i === searched))
     lagKeys.forEach((key, i) => set(key, lags[i] === carousel.lag))
+    modelKeys.forEach((key, i) => set(key, actions.models.shown === !!i))
     backKeys.forEach((key, i) => set(key, distances[i] === carousel.distance))
   }
   const close = button('關閉', () => leave())

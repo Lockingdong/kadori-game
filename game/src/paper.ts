@@ -199,6 +199,26 @@ const handwriting: [number, number][][] = [
   [[146, 44], [188, 41]], [[132, 63], [168, 60], [206, 61]], [[167, 43], [170, 70], [168, 95], [153, 85]],
 ]
 export const ticketSize = { width: 680, height: 340 }
+// Fifteen years in the rain: rust spots, a crease and dark edges. Faint, so
+// that every word stays as easy to read.
+function age(ctx: Ctx) {
+  const { width, height } = ticketSize
+  let seed = 79812
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647
+  for (let i = 0; i < 46; i++) {
+    const x = width * random(), y = height * random(), r = 2 + 9 * random() ** 3
+    shape(ctx, `rgba(134,84,32,${(0.1 + 0.16 * random()).toFixed(2)})`, () => ctx.ellipse(x, y, r, r * (0.7 + 0.3 * random()), 0, 0, 7))
+  }
+  for (const [x, tone] of [[width / 2 - 1, 'rgba(255,248,220,.5)'], [width / 2 + 2, 'rgba(90,62,30,.3)']] as const) {
+    ctx.fillStyle = tone
+    ctx.fillRect(x, 0, 2, height)
+  }
+  for (let i = 0; i < 6; i++) {
+    ctx.strokeStyle = 'rgba(110,74,34,.07)'
+    ctx.lineWidth = 6 + i * 7
+    ctx.strokeRect(0, 0, width, height)
+  }
+}
 export function paintTicket(back: boolean) {
   const { width, height } = ticketSize
   const { canvas, ctx } = blank(width, height)
@@ -206,6 +226,7 @@ export function paintTicket(back: boolean) {
   ctx.fillRect(0, 0, width, height)
   ctx.fillStyle = 'rgba(120,90,40,.16)'
   ctx.fillRect(width * 0.62, 0, 3, height)
+  age(ctx)
   if (back) {
     ctx.strokeStyle = '#3b4668'
     ctx.lineWidth = 8
