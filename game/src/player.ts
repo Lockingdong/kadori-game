@@ -1,3 +1,4 @@
+import type { Carousel } from './carousel'
 import type { Gates } from './gates'
 import type { Pieces } from './pieces'
 import { onClimb } from './coaster'
@@ -14,7 +15,7 @@ const eye = 1.18
 const center = new T.Vector2()
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'])
 
-type Action = '拿票' | '拿碎片' | '貼啟事'
+type Action = '按住推轉台' | '拿票' | '拿碎片' | '貼啟事'
 
 export class Player {
   private stick = new T.Vector2()
@@ -31,8 +32,6 @@ export class Player {
   found: (piece: Piece) => void = () => {}
   posted: () => void = () => {}
   left: () => void = () => {}
-  // Set during a trial from the test menu. Walking works, the story does not.
-  detached = false
   // Set only in test mode, where running also works on the climb.
   testSpeed = 0
   // Out on the street. Loading always comes back inside.
@@ -47,6 +46,7 @@ export class Player {
     private tickets: T.Mesh[],
     private notice: T.Object3D,
     private pieces: Pieces,
+    private carousel: Carousel,
     private gates: Gates,
   ) {
     this.ray.far = 2.15
@@ -59,7 +59,7 @@ export class Player {
     this.gates.office(!world.officeOpen)
     this.gates.side(!world.sideOpen)
     this.gates.exit(world.exitOpen)
-    this.pieces.show(this.progress, this.detached)
+    this.pieces.show(this.progress)
     this.notice.visible = this.progress.posted
     for (const ticket of this.tickets) ticket.visible = world.ticketOnGround
   }
@@ -68,6 +68,7 @@ export class Player {
     this.progress = progress
     this.ended = false
     this.gates.finish()
+    this.carousel.load(progress.pieces.includes('carousel'))
     this.resume()
     this.sync()
     this.reset()
@@ -91,10 +92,11 @@ export class Player {
   private get aimed(): Piece | undefined {
     return this.pieces.all.find(({ name, mesh }) => canTake(this.progress, name) && this.aims(mesh.position))?.name
   }
-  private get facingBoard() { return this.near(boardAt.x, boardAt.z, 1.7) && Math.cos(this.yaw - Math.PI) > 0.5 }
+  private get facingBoard() { return this.near(boardAt.x, boardAt.z, 2.1) && Math.cos(this.yaw - Math.PI) > 0.5 }
 
   get action(): Action | '' {
-    if (this.ended || this.detached) return ''
+    if (this.ended) return ''
+    if (this.carousel.action) return this.carousel.action
     if (this.aimed) return '拿碎片'
     if (canPost(this.progress) && this.facingBoard) return '貼啟事'
     return !this.progress.ticket && this.tickets.some(({ position: p }) => (p.y < 0.5 || this.camera.position.z < p.z) && this.aims(p)) ? '拿票' : ''
@@ -103,7 +105,7 @@ export class Player {
   // Only what matters right here. The goal itself is shown separately.
   get message() {
     if (this.ended) return '已離開卡哆里樂園'
-    if (this.detached) return ''
+    if (this.carousel.message) return this.carousel.message
     if (this.near(-14.2, 19, 2.5)) return '單向入口，請從出口離園。'
     const world = worldOf(this.progress)
     if (!world.officeOpen && this.near(26, 16, 2)) return '辦公室鎖著。'
@@ -113,7 +115,8 @@ export class Player {
   }
 
   interact() {
-    const { action, aimed, progress } = this
+    const { action, progress } = this
+    const aimed = this.carousel.action ? this.carousel.press() ? 'carousel' : undefined : this.aimed
     if (action === '拿碎片' && aimed && takePiece(progress, aimed)) {
       this.keep()
       this.found(aimed)
@@ -206,7 +209,7 @@ export class Player {
     if (!blocked(pos.x + dx, pos.z)) pos.x += dx
     if (!blocked(pos.x, pos.z + dz)) pos.z += dz
     pos.y = eye + floorHeight(pos.x, pos.z)
-    if (this.ended || this.detached) return
+    if (this.ended) return
     if (this.progress.posted && pos.x > -6.3 && pos.x < -1.7 && pos.z > 19.4 && pos.z < 20.5) {
       this.ended = true
       this.left()

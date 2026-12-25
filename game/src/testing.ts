@@ -25,8 +25,6 @@ export function bindTesting(actions: {
   go: (place: Place) => void
   load: (progress: Progress) => void
   darken: (searched: number) => void
-  trial: () => void
-  end: () => void
 }, carousel: Carousel) {
   const style = document.createElement('style')
   style.textContent = `
@@ -83,10 +81,7 @@ export function bindTesting(actions: {
       actions.darken(i)
       mark()
     })))
-  // K01. Starting it again puts everything back.
-  const trial = section('K01 木馬碎片（不影響進度）', [
-    button('開始試做', () => leave(actions.trial)), button('結束試做', () => leave(actions.end)),
-  ])
+  // Until the feel of it is settled.
   const lagKeys = section('身後腳步慢幾拍', lags.map(lag =>
     button(`${lag} 拍`, () => { carousel.lag = lag; mark() })))
   const backKeys = section('身後腳步的距離', distances.map(metres =>
@@ -97,7 +92,6 @@ export function bindTesting(actions: {
     darkKeys.forEach((key, i) => set(key, i === searched))
     lagKeys.forEach((key, i) => set(key, lags[i] === carousel.lag))
     backKeys.forEach((key, i) => set(key, distances[i] === carousel.distance))
-    trial[1].disabled = !carousel.active
   }
   const close = button('關閉', () => leave())
   close.className = 'close'
@@ -122,7 +116,7 @@ export function bindTesting(actions: {
     // Nothing is left to walk through once an ending has played.
     show(progress: Progress, ended: boolean) {
       now = progress
-      for (const spot of [...spots, trial[0]]) spot.disabled = ended
+      for (const spot of spots) spot.disabled = ended
       mark()
       dialog.showModal()
     },

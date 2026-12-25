@@ -98,14 +98,14 @@ export function goalOf(progress: Progress): Goal {
 
 // In the order of the notice, not the order they were found.
 const words: [Piece, string][] = [
-  ['office', '姓名：小宇'], ['carousel', '8 歲'], ['cups', '身高約 120 公分'],
+  ['office', '姓名：小宇'], ['carousel', '年齡：8 歲'], ['cups', '身高：約 120 公分'],
   ['climb', '走失日期：民國 79 年 8 月 12 日'], ['octopus', '走失時獨自一人'], ['house', '最後出現在出口附近'],
 ]
 export const wordsOn = (piece: Piece) => words.find(([name]) => name === piece)![1]
 
 // What can be read so far. The torn last line only makes sense with all five.
 export function noticeOf(progress: Progress) {
-  const lines = ['在本園遊玩時走失', ...words.filter(([piece]) => progress.pieces.includes(piece)).map(([, text]) => text)]
+  const lines = ['尋人', '在本園遊玩時走失', ...words.filter(([piece]) => progress.pieces.includes(piece)).map(([, text]) => text)]
   if (searched(progress) === rides.length) lines.push('如有消息，請洽員工辦公室。')
   return lines
 }

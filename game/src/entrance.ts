@@ -1,4 +1,7 @@
 import * as T from 'three'
+import { drawParts } from './paper'
+import { rides } from './progress'
+import { sheet, sheetSize } from './sheet'
 import { condemned, createGreybox, createTicket, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
 import { buildRoute } from './route'
 import { buildHillside } from './park'
@@ -160,19 +163,9 @@ function ticketPlaza(layout: Greybox) {
       ctx.restore()
     }
   })
-  const notice = panel(bx, by, bz - 0.012, 0.68, 0.95, Math.PI, 420, (ctx, w, h) => {
-    ctx.fillStyle = '#d8cba8'
-    ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#2b2620'
-    ctx.textAlign = 'center'
-    ctx.font = 'bold 54px serif'
-    ctx.fillText('尋 人', w / 2, 66)
-    ctx.fillStyle = '#6d6453'
-    ctx.fillRect(w * 0.34, 86, w * 0.32, 120)
-    ctx.fillStyle = '#2b2620'
-    ctx.font = 'bold 30px serif'
-    ctx.fillText('姓名：小宇', w / 2, 246)
-    for (let i = 0; i < 6; i++) ctx.fillRect(w * 0.14, 270 + i * 22, w * (i % 2 ? 0.6 : 0.72), 5)
+  const notice = panel(bx, by, bz - 0.012, sheetSize.width, sheetSize.height, Math.PI, 1024, (ctx, w) => {
+    ctx.scale(w / sheet.width, w / sheet.width)
+    drawParts(ctx, ['first', ...rides, 'office'])
   })
   notice.visible = false
   exitWall(layout)

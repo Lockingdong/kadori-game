@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { litByLamp } from './lantern'
+import { paintTicket } from './paper'
 
 export type Wall = { x: number; z: number } & (
   { width: number; depth: number } | { radius: number }
@@ -15,18 +16,12 @@ export const green = 0x4c8a55, blue = 0x2f5da8
 // Printed faces ignore the lights, so daylight.ts tints them all at once.
 export const paint = new T.Color()
 
-const paperMaterial = litByLamp(new T.MeshBasicMaterial({ color: 0xffdf92 }))
-const stripeMaterial = litByLamp(new T.MeshLambertMaterial({ color: red }))
 export function createTicket() {
-  const geometry = new T.BoxGeometry()
-  const paper = new T.Mesh(geometry, paperMaterial)
-  paper.scale.set(0.34, 0.015, 0.17)
-  for (const offset of [-0.39, 0.24]) {
-    const stripe = new T.Mesh(geometry, stripeMaterial)
-    stripe.position.set(offset, 0.52, 0)
-    stripe.scale.set(0.07, 0.1, 1)
-    paper.add(stripe)
-  }
+  const map = new T.CanvasTexture(paintTicket(false))
+  map.colorSpace = T.SRGBColorSpace
+  const material = litByLamp(new T.MeshBasicMaterial({ map }))
+  material.color = paint
+  const paper = new T.Mesh(new T.PlaneGeometry(0.34, 0.17).rotateX(-Math.PI / 2), material)
   return paper
 }
 

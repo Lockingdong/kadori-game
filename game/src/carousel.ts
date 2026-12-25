@@ -2,34 +2,28 @@ import * as T from 'three'
 import { gold, iron, type Mark, type Wall } from './greybox'
 import { litByLamp } from './lantern'
 import { torn } from './pieces'
-import { wordsOn } from './progress'
-import { Steps } from './steps'
 import { half, Turntable } from './turntable'
 
-// K01 trial, only started from the test menu. Nothing of it exists in the
-// park until then, and it never touches progress.
+// The piece lies under a weight on the far side of the deck. A railing keeps
+// everyone out, so the deck has to be pushed half way round.
 const centre = { x: 25, z: -18 }
 // The one gap in the railing, towards the path. Angles run from south.
 const gate = Math.atan2(-6, 13), gap = 0.17
 const rail = 7.9
 const at = (angle: number, r: number) => ({ x: centre.x + r * Math.sin(angle), z: centre.z + r * Math.cos(angle) })
-export const trialSpot = { ...at(gate, 13), yaw: gate, pitch: 0 }
 
 export const lags = [0.5, 0.65, 0.8], distances = [1.5, 2.5, 4]
 
 export class Carousel {
-  active = false
   table = new Turntable()
-  readonly steps = new Steps()
   // How far behind the second pair of feet is, in steps and in metres.
   lag = lags[0]
   distance = distances[1]
   private group = new T.Group()
   private turning = new T.Group()
   private piece: T.Mesh
-  private fence: Wall[] = []
 
-  constructor(scene: T.Object3D, private walls: Wall[], private rides: Mark[], private camera: T.Camera) {
+  constructor(scene: T.Object3D, walls: Wall[], private rides: Mark[], private camera: T.Camera) {
     const cube = new T.BoxGeometry()
     const metal = litByLamp(new T.MeshLambertMaterial({ color: iron }))
     const brass = litByLamp(new T.MeshLambertMaterial({ color: gold }))
@@ -43,54 +37,56 @@ export class Carousel {
       add(this.group, bar.rotateZ(Math.PI / 2 - gate + gap).rotateX(Math.PI / 2), metal)
         .position.set(centre.x, y, centre.z)
     }
-    const posts = 40
-    for (let i = 0; i <= posts; i++) {
-      const { x, z } = at(gate + gap + i / posts * 2 * (Math.PI - gap), rail)
-      const post = add(this.group, cube, i % posts ? metal : brass)
-      const h = i % posts ? 1.05 : 1.3
-      post.position.set(x, h / 2, z)
-      post.scale.set(0.06, h, 0.06)
+    const spare = new T.Object3D()
+    const many = (to: T.Group, material: T.Material, count: number, put: (i: number) => void) => {
+      const mesh = new T.InstancedMesh(cube, material, count)
+      for (let i = 0; i < count; i++) {
+        put(i)
+        spare.updateMatrix()
+        mesh.setMatrixAt(i, spare.matrix)
+      }
+      to.add(mesh)
     }
+    const posts = 40
+    const post = (i: number, h: number) => {
+      const { x, z } = at(gate + gap + i / posts * 2 * (Math.PI - gap), rail)
+      spare.position.set(x, h / 2, z)
+      spare.scale.set(0.06, h, 0.06)
+    }
+    many(this.group, metal, posts - 1, i => post(i + 1, 1.05))
+    many(this.group, brass, 2, i => post(i * posts, 1.3))
     // Too close to the deck to get in between.
     const count = 100
     for (let i = 0; i <= count; i++)
-      this.fence.push({ ...at(gate + gap + i / count * 2 * (Math.PI - gap), rail), radius: 0.3 })
+      walls.push({ ...at(gate + gap + i / count * 2 * (Math.PI - gap), rail), radius: 0.3 })
 
     // Boards make the turning visible on a round deck.
     this.turning.position.set(centre.x, 0, centre.z)
-    for (let i = 0; i < 12; i++) {
+    many(this.turning, metal, 12, i => {
       const a = (i + 0.5) * Math.PI / 6
-      const board = add(this.turning, cube, metal)
-      board.position.set(4 * Math.sin(a), 0.545, 4 * Math.cos(a))
-      board.rotation.y = a
-      board.scale.set(0.05, 0.02, 6.2)
-    }
+      spare.position.set(4 * Math.sin(a), 0.545, 4 * Math.cos(a))
+      spare.rotation.y = a
+      spare.scale.set(0.05, 0.02, 6.2)
+    })
     const far = gate + half
-    this.piece = torn(wordsOn('carousel'))
+    this.piece = torn('carousel')
     this.turning.add(this.piece)
-    this.piece.position.set(6.7 * Math.sin(far), 0.57, 6.7 * Math.cos(far))
+    this.piece.position.set(6.7 * Math.sin(far), 0.6, 6.7 * Math.cos(far))
     this.piece.rotation.set(-Math.PI / 2 + 0.08, 0, far)
     // What holds it down.
     const weight = add(this.turning, cube, metal)
-    weight.position.set(6.52 * Math.sin(far), 0.59, 6.52 * Math.cos(far))
+    weight.position.set(6.52 * Math.sin(far), 0.62, 6.47 * Math.cos(far))
     weight.rotation.y = far
     weight.scale.set(0.42, 0.07, 0.07)
     this.group.add(this.turning)
-    this.group.visible = false
     scene.add(this.group)
   }
 
-  start() {
-    this.stop()
-    this.active = this.group.visible = this.piece.visible = true
-    this.walls.push(...this.fence)
-  }
-
-  stop() {
-    if (this.active) this.walls.splice(0, this.walls.length, ...this.walls.filter(wall => !this.fence.includes(wall)))
-    this.active = this.group.visible = false
+  // Half a push is not saved. After the piece is taken the deck lies still.
+  load(taken: boolean) {
     this.table = new Turntable()
-    this.steps.reset()
+    if (taken) this.table.rest()
+    this.piece.visible = !taken
     this.show()
   }
 
@@ -103,9 +99,6 @@ export class Carousel {
     const yaw = this.camera.rotation.y - gate
     return this.away(gate, 7.9) < 1.1 && Math.cos(yaw) > 0.4
   }
-  // The steps behind only begin once the carousel is still again.
-  get followed() { return this.table.state === 'still' }
-
   get action(): '按住推轉台' | '拿碎片' | '' {
     if (!this.atGate) return ''
     const { state } = this.table
@@ -116,12 +109,6 @@ export class Carousel {
     if (this.table.state === 'pushing' && this.away(gate + half + this.table.angle, 7.9) < 2.2 && !this.atGate)
       return '紙壓在轉台上，隔著欄杆搆不到。'
     return ''
-  }
-
-  get goal() {
-    if (this.table.state === 'pushing') return { title: '轉台另一側壓著一張紙。', detail: '從欄杆的缺口，按住推轉台。' }
-    if (this.table.state === 'ready') return { title: '紙轉過來了。', detail: '伸手拿起來。' }
-    return this.followed ? { title: '在園裡走走。', detail: '走一段，停一下，再走。' } : { title: '', detail: '' }
   }
 
   // Returns whether the piece was taken.

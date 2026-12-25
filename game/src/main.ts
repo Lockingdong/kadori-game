@@ -2,15 +2,18 @@ import { createGates, swingTime } from './gates'
 import { bindBook } from './book'
 import { bindFps } from './fps'
 import { bindObjective } from './objective'
-import { Carousel, trialSpot } from './carousel'
+import { Carousel } from './carousel'
 import { onClimb } from './coaster'
 import { Cues } from './cues'
 import { Daylight } from './daylight'
 import { Flashlight } from './flashlight'
 import { House } from './house'
+import { Inspect } from './inspect'
+import { Opening } from './opening'
 import { createPieces } from './pieces'
-import { newProgress, resumePoint, wordsOn, worldOf } from './progress'
+import { newProgress, resumePoint, searched, worldOf } from './progress'
 import { Save } from './save'
+import { Steps } from './steps'
 import { bindSettings } from './settings'
 import { bindTesting, testing, testSpeed } from './testing'
 import { bindTouch } from './touch'
@@ -20,7 +23,6 @@ import { ParkSound } from './sound'
 import * as THREE from 'three'
 import { version } from '../package.json'
 import { createPark } from './park'
-import { checkpoints } from './route'
 
 const canvas = document.querySelector('canvas')!
 const status = document.querySelector('footer span')!
@@ -75,11 +77,13 @@ function start() {
   const flashlight = new Flashlight()
   const gates = createGates(entrance.group, entrance.walls)
   const pieces = createPieces(entrance.group)
-  const player = new Player(camera, entrance.walls, entrance.tickets, entrance.notice, pieces, gates)
+  const carousel = new Carousel(entrance.group, entrance.walls, entrance.marks.filter(mark => mark.name === 'carousel'), camera)
+  const player = new Player(camera, entrance.walls, entrance.tickets, entrance.notice, pieces, carousel, gates)
+  const steps = new Steps()
+  const inspect = new Inspect()
+  const opening = new Opening()
   const effects = new Cues()
   if (testing) player.testSpeed = testSpeed
-  const carousel = testing ? new Carousel(entrance.group, entrance.walls, entrance.marks.filter(mark => mark.name === 'carousel'), camera) : undefined
-  const trial = () => carousel?.active ? carousel : undefined
   const hud = document.querySelector<HTMLElement>('#hud')!
   const prompt = document.querySelector('#prompt')!
   const showGoal = bindObjective()
@@ -93,16 +97,20 @@ function start() {
   let previous = 0
   const measure = bindFps()
 
+  inspect.rustle = () => sound?.paper()
+  opening.done = () => inspect.first(() => showHint())
+  // Already saved. The park waits until the paper is put away.
   player.took = () => {
     sound?.paper()
-    say('收進物品冊了。', 3)
+    inspect.ticket(() => say('收進物品冊了。', 3))
   }
   player.found = piece => {
     sound?.paper()
-    say(`碎片上寫著「${wordsOn(piece)}」。`, 5)
-    if (piece !== 'office') return
-    effects.start([{ at: 1.2, text: '［側門打開的聲音］', run: () => sound?.sideGate() }], 4)
-    sky.go('dawn', dawnTime)
+    inspect.join(piece, player.progress.pieces, () => {
+      if (piece !== 'office') return
+      effects.start([{ at: 1.2, text: '［側門打開的聲音］', run: () => sound?.sideGate() }], 4)
+      sky.go('dawn', dawnTime)
+    })
   }
   player.posted = () => {
     sound?.gate()
@@ -116,35 +124,42 @@ function start() {
     note = { text, left: seconds }
     dirty = true
   }
-  // The K01 trial replaces the whole main line while it runs.
   const last = new THREE.Vector2()
-  function practise(ride: Carousel, seconds: number) {
-    if (note.left > 0 && (note.left -= seconds) <= 0) dirty = true
+  // Someone keeps step from the first piece on. Once the last one is found
+  // there is no sound of walking at all.
+  function walk(seconds: number) {
     const { x, z } = camera.position
     const walked = Math.hypot(x - last.x, z - last.y)
     last.set(x, z)
-    // Anything longer is a jump from the menu.
-    const beat = ride.steps.step(walked < 0.5 ? walked : 0, seconds, player.running)
-    if (beat) sound?.step(onClimb(x, z), ride.followed ? { delay: beat * ride.lag, back: ride.distance } : undefined)
-    const { state, haunted } = ride.table
-    if (ride.step(seconds)) dirty = true
-    flashlight.step(camera)
-    if (house.step(seconds, false, camera)) dirty = true
-    sound?.turntable(ride.table.speed, ride.heard)
-    if (ride.table.state !== state) {
+    // Anything faster is a jump or the test speed.
+    const beat = steps.step(walked < 4 * seconds ? walked : 0, seconds, player.running)
+    if (!beat || worldOf(player.progress).sideOpen) return
+    const followed = searched(player.progress) > 0 && carousel.table.state !== 'alone'
+    sound?.step(onClimb(x, z), followed ? { delay: beat * carousel.lag, back: carousel.distance } : undefined)
+  }
+  function turn(seconds: number) {
+    const { table } = carousel
+    const { state, haunted } = table
+    if (carousel.step(seconds)) dirty = true
+    sound?.turntable(table.speed, carousel.heard)
+    if (table.state !== state) {
       dirty = true
-      if (ride.table.state === 'ready') sound?.halt()
-      if (ride.table.state === 'still') effects.start([{ at: 0, text: '［轉台停了］', run: () => sound?.halt() }], 3)
+      if (table.state === 'ready') sound?.halt()
+      if (table.state === 'still') effects.start([{ at: 0, text: '［轉台停了］', run: () => sound?.halt() }], 3)
     }
-    if (ride.table.haunted && !haunted) effects.start([{ at: 0.6, text: '［轉台自己轉了起來］' }], 4)
-    effects.step(seconds)
-    updateCaption()
+    if (table.haunted && !haunted) effects.start([{ at: 0.6, text: '［轉台自己轉了起來］' }], 4)
   }
 
   // Everything that moves by itself while playing.
   function tick(seconds: number) {
-    const ride = trial()
-    if (ride) return practise(ride, seconds)
+    if (opening.active || inspect.active) {
+      opening.step(seconds)
+      inspect.step(seconds)
+      dirty = true
+      return updateCaption()
+    }
+    walk(seconds)
+    turn(seconds)
     if (note.left > 0 && (note.left -= seconds) <= 0) dirty = true
     if (gates.opening) {
       gates.step(seconds)
@@ -166,16 +181,15 @@ function start() {
   }
 
   function renderView() {
-    const ride = trial()
-    const verb = ride ? ride.action : player.action
+    const verb = opening.active ? '' : inspect.active ? inspect.action : player.action
     action.hidden = !verb
     const text = touch ? verb : 'E　' + verb
     if (action.textContent !== text) action.textContent = text
     action.classList.toggle('hold', verb === '按住推轉台')
-    action.style.setProperty('--held', Math.round((ride?.table.share ?? 0) * 100) + '%')
-    const message = note.left > 0 ? note.text : ride ? ride.message : player.message
+    action.style.setProperty('--held', Math.round(carousel.table.share * 100) + '%')
+    const message = note.left > 0 ? note.text : player.message
     if (prompt.textContent !== message) prompt.textContent = message
-    book.hidden = player.ended || !!ride
+    book.hidden = player.ended || inspect.active || opening.active
     stick.classList.toggle('fast', player.running)
     hud.classList.toggle('active', !action.hidden)
     paint()
@@ -186,11 +200,12 @@ function start() {
     if (state !== 'playing') return
     // Idle frames normally skip rendering, which would hide the real cost of the view.
     const seconds = Math.max(0, now - previous) / 1000
-    if (player.step(seconds)) dirty = true
+    const held = () => opening.active || inspect.active
+    if (!held() && player.step(seconds)) dirty = true
     // Long stalls must not eat the memory or jump the hints ahead.
     tick(Math.min(seconds, 0.1))
     if (dirty || measure) renderView()
-    showGoal(trial()?.goal ?? (gates.opening ? { title: '', detail: '' } : player.goal), seconds)
+    if (!held()) showGoal(gates.opening ? { title: '', detail: '' } : player.goal, seconds)
     measure?.(now - previous)
     previous = now
     animation = requestAnimationFrame(frame)
@@ -271,21 +286,18 @@ function start() {
   }
 
   let state: 'title' | 'locking' | 'playing' | 'paused' | 'reading' | 'failed' = 'title'
-  const drop = () => carousel?.release()
+  const drop = () => carousel.release()
   function interact() {
-    const ride = trial()
-    if (ride) {
-      if (ride.press()) {
-        sound?.paper()
-        say('一片撕下來的紙，寫著「8 歲」。', 5)
-      }
-    } else player.interact()
+    if (opening.active) opening.skip()
+    else if (inspect.active) inspect.press()
+    else player.interact()
     renderView()
   }
 
   const clearTouch = touch ? bindTouch(canvas, player, {
     playing: () => state === 'playing',
     look(dx, dy) {
+      if (inspect.active || opening.active) return
       const scale = speed.valueAsNumber * 0.32 / innerHeight
       player.look(dx * scale, dy * scale)
       dirty = true
@@ -307,7 +319,7 @@ function start() {
     state = next
     clearTouch?.()
     player.stop()
-    carousel?.release()
+    carousel.release()
     cancelAnimationFrame(animation)
     hud.hidden = true
     pauseButton.hidden = true
@@ -350,7 +362,7 @@ function start() {
   }
 
   function openBook() {
-    if (state !== 'playing' || trial()) return
+    if (state !== 'playing' || inspect.active || opening.active) return
     suspend('reading')
     open()
   }
@@ -372,15 +384,12 @@ function start() {
   function settle() {
     gates.finish()
     effects.stop()
+    opening.stop()
+    inspect.close()
     note.left = 0
-  }
-  // The main line goes on from its own saved progress, exactly as before.
-  function endTrial() {
-    if (!carousel?.active) return
-    carousel.stop()
-    sound?.turntable(0, carousel.heard)
-    player.detached = false
-    player.testSpeed = testSpeed
+    // The deck never stays half way through turning by itself.
+    if (carousel.table.state === 'alone') carousel.load(true)
+    sky.set(worldOf(player.progress).look)
   }
   const travel = testing ? bindTesting({
     open() {
@@ -398,36 +407,23 @@ function start() {
       player.place(place)
     },
     darken: searched => sky.darken(searched, 1.5),
-    trial() {
-      settle()
-      sky.set('night')
-      player.testSpeed = 0
-      player.detached = true
-      player.sync()
-      player.checkpoint = checkpoints.find(point => point.name === '旋轉木馬')!
-      carousel!.start()
-      player.place(trialSpot)
-      last.set(trialSpot.x, trialSpot.z)
-    },
-    end() {
-      if (!carousel?.active) return
-      endTrial()
-      settle()
-      player.load(player.progress)
-      sky.set(worldOf(player.progress).look)
-    },
     load(progress) {
-      endTrial()
       settle()
       player.load(progress)
       sky.set(worldOf(progress).look)
       store()
     },
-  }, carousel!) : undefined
+  }, carousel) : undefined
 
   function updateCaption() {
-    const text = subtitles.checked ? effects.text || (sound?.caption() ?? '') : ''
+    const text = subtitles.checked && !opening.active ? effects.text || (sound?.caption() ?? '') : ''
     if (caption.textContent !== text) caption.textContent = text
+  }
+
+  let hinted = 0
+  function showHint() {
+    hint.textContent = touch ? '左側移動，外圈快走\n右側滑動環視' : 'WASD 移動　Shift 快走　滑鼠環視　Esc 暫停' + (testing ? '　T 測試' : '')
+    hinted = performance.now()
   }
 
   function play() {
@@ -445,6 +441,8 @@ function start() {
       player.load(next.progress)
       sky.set(worldOf(next.progress).look)
       // Continuing an intact save has nothing to write yet.
+      last.set(camera.position.x, camera.position.z)
+      if (next.fresh) opening.start()
       if (next.fresh || found.kind !== 'ok') store(next.progress, next.fresh)
     }
     hud.hidden = false
@@ -454,16 +452,15 @@ function start() {
     animation = requestAnimationFrame(frame)
     pauseButton.hidden = !touch
     if (travel) travel.opener.hidden = !touch
-    if (entering) hint.textContent = touch ? '左側移動，外圈快走\n右側滑動環視' : 'WASD 移動　Shift 快走　滑鼠環視　Esc 暫停' + (testing ? '　T 測試' : '')
+    if (entering && !opening.active) showHint()
     const silent = () => {
       if (timer !== session) return
       clearInterval(timer)
       if (state === 'playing') hint.textContent = '音訊無法啟動，請暫停後再點繼續重試'
     }
-    const started = performance.now()
     const session = window.setInterval(() => {
-      const elapsed = performance.now() - started
-      if (elapsed <= 4500) return
+      const elapsed = performance.now() - hinted
+      if (opening.active || elapsed <= 4500) return
       hint.textContent = ''
       clearInterval(timer)
     }, 100)
@@ -507,7 +504,7 @@ function start() {
     if (state === 'locking') pause(lockError)
   })
   document.addEventListener('mousemove', event => {
-    if (state !== 'playing' || document.pointerLockElement !== canvas) return
+    if (state !== 'playing' || document.pointerLockElement !== canvas || inspect.active || opening.active) return
     const sensitivity = speed.valueAsNumber * 0.0004
     player.look(event.movementX * sensitivity, event.movementY * sensitivity)
     dirty = true
@@ -550,7 +547,7 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
-  status.textContent = (testing ? '測試模式 / ' : '') + 'K03 / v' + version + ' · WebGL 2'
+  status.textContent = (testing ? '測試模式 / ' : '') + 'K04 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>
@@ -563,8 +560,11 @@ function start() {
     if (touch && innerHeight > innerWidth) pause()
     if (state === 'paused' && touch) updateMenu()
     draw()
+    inspect.draw()
     dirty = true
   })
+  const cover = document.querySelector<HTMLElement>('#opening')!
+  cover.onpointerdown = () => { if (state === 'playing') opening.skip() }
 }
 
 try {

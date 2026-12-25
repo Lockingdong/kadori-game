@@ -1,3 +1,4 @@
+import { paintTicket, picture } from './paper'
 import type { Player } from './player'
 import { noticeOf, type Item } from './progress'
 
@@ -30,8 +31,11 @@ export function bindBook(player: Player) {
   }
 
   function open(item: Item) {
-    if (item === 'ticket') return show(front)
-    find('paper').replaceChildren(...noticeOf(player.progress).map(text => {
+    if (item === 'ticket') {
+      if (!front.firstChild) [front, back].forEach((face, i) => face.append(paintTicket(!!i)))
+      return show(front)
+    }
+    find('paper').replaceChildren(picture(['first', ...player.progress.pieces]), ...noticeOf(player.progress).map(text => {
       const p = document.createElement('p')
       p.textContent = text
       return p

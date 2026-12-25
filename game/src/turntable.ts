@@ -34,6 +34,12 @@ export class Turntable {
     return true
   }
 
+  // As found when the piece was taken earlier.
+  rest() {
+    this.angle = 3 * half
+    this.state = 'still'
+  }
+
   // Returns whether it moved.
   step(seconds: number) {
     const before = this.angle
