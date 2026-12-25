@@ -49,3 +49,29 @@ export class Swing {
     return side(this.time) % 2 ? -1 : 1
   }
 }
+
+// An arm that has been holding something up. The fingers open first, then it
+// drops, swings a little and hangs still for good.
+const opening = 0.45, weight = 34, drag = 3.2
+export class Fall {
+  // 1 while held up, 0 when hanging. Swings slightly past.
+  lift = 1
+  grip = 1
+  resting = false
+  private speed = 0
+  private landed = false
+
+  rest() { Object.assign(this, { lift: 0, grip: 0, speed: 0, resting: true, landed: true }) }
+
+  // Returns whether it has just reached the bottom.
+  step(dt: number) {
+    if (this.resting) return false
+    this.grip = Math.max(0, this.grip - dt / opening)
+    if (this.grip) return false
+    this.speed -= (weight * this.lift + drag * this.speed) * dt
+    this.lift += this.speed * dt
+    if (Math.abs(this.lift) < 2e-3 && Math.abs(this.speed) < 0.02) this.rest()
+    if (this.landed || this.lift > 0) return false
+    return this.landed = true
+  }
+}

@@ -3,10 +3,12 @@ import { bindBook } from './book'
 import { bindFps } from './fps'
 import { bindObjective } from './objective'
 import { Carousel } from './carousel'
+import { Climb } from './climb'
 import { onClimb } from './coaster'
 import { Cues } from './cues'
 import { Cups } from './cups'
 import { Daylight } from './daylight'
+import { Dummy } from './dummy'
 import { Flashlight } from './flashlight'
 import { House } from './house'
 import { Inspect } from './inspect'
@@ -82,7 +84,9 @@ function start() {
   const carousel = new Carousel(entrance.group, entrance.walls, entrance.marks.filter(mark => mark.name === 'carousel'), camera)
   const cups = new Cups(entrance.group, camera)
   const octopus = new Octopus(entrance.group, camera)
-  const rides = [carousel, cups, octopus]
+  const climb = new Climb(entrance.group, camera)
+  const dummy = new Dummy(entrance.group, camera)
+  const rides = [carousel, cups, octopus, climb, dummy]
   const player = new Player(camera, entrance.walls, entrance.tickets, entrance.notice, pieces, rides, gates)
   const steps = new Steps()
   const inspect = new Inspect()
@@ -131,7 +135,8 @@ function start() {
   }
   const last = new THREE.Vector2()
   // Someone keeps step from the first piece on. Once the last one is found
-  // there is no sound of walking at all.
+  // there is no sound of walking at all. If the first was at the top of the
+  // climb, nobody is there until the way down.
   function walk(seconds: number) {
     const { x, z } = camera.position
     const walked = Math.hypot(x - last.x, z - last.y)
@@ -139,7 +144,8 @@ function start() {
     // Anything faster is a jump or the test speed.
     const beat = steps.step(walked < 4 * seconds ? walked : 0, seconds, player.running)
     if (!beat || worldOf(player.progress).sideOpen) return
-    const followed = searched(player.progress) > 0 && carousel.table.state !== 'alone'
+    const found = searched(player.progress)
+    const followed = found > 0 && carousel.table.state !== 'alone' && !(found === 1 && climb.lingering)
     sound?.step(onClimb(x, z), followed ? { delay: beat * carousel.lag, back: carousel.distance } : undefined)
   }
   // Heard from a little way off, before the cabin itself is noticed.
@@ -153,6 +159,16 @@ function start() {
       noticed = true
     }
     return moved
+  }
+  // The paper comes out in small jerks and is in hand once it is free.
+  const jerks = 4
+  function pull(seconds: number) {
+    const before = Math.floor(dummy.share * jerks)
+    const { moved, out, knocked } = dummy.step(seconds)
+    if (moved) dirty = true
+    if (out) player.interact()
+    else if (Math.floor(dummy.share * jerks) > before) sound?.paper()
+    if (knocked) effects.start([{ at: 0, text: '［人偶的手垂下來，輕敲一聲］', run: () => sound?.knock() }], 3)
   }
   function turn(seconds: number) {
     const { table } = carousel
@@ -184,6 +200,8 @@ function start() {
     }
     walk(seconds)
     turn(seconds)
+    pull(seconds)
+    if (climb.step(seconds)) dirty = true
     if (note.left > 0 && (note.left -= seconds) <= 0) dirty = true
     if (gates.opening) {
       gates.step(seconds)
@@ -571,7 +589,7 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
-  status.textContent = (testing ? '測試模式 / ' : '') + 'K05 / v' + version + ' · WebGL 2'
+  status.textContent = (testing ? '測試模式 / ' : '') + 'K06 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>

@@ -5,7 +5,7 @@ import type { Piece } from './progress'
 export interface Ride {
   piece: Piece
   // What the button offers from here, or nothing.
-  action: '按住推轉台' | '按住轉開杯子' | '按住拉低座艙' | '拿碎片' | ''
+  action: '按住推轉台' | '按住轉開杯子' | '按住拉低座艙' | '按住抽出碎片' | '拿碎片' | ''
   message: string
   // How much of the work is done.
   share: number

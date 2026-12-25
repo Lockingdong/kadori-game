@@ -222,6 +222,15 @@ export class ParkSound {
   // It comes to rest against its stop.
   halt() { this.clack(this.context.currentTime, 0.4) }
 
+  // A light, hollow hand against a hollow body, close by.
+  knock() {
+    const now = this.context.currentTime
+    for (const [at, level] of [[0, 0.16], [0.34, 0.05]]) {
+      this.ring(this.output, 205, now + at, level, 0.12, 'triangle')
+      this.scrape(620, now + at, level * 0.8, 0.05)
+    }
+  }
+
   paper() { this.scrape(3200, this.context.currentTime, 0.14, 0.35) }
 
   volume(value: number) {

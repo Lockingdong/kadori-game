@@ -1,19 +1,15 @@
 import * as T from 'three'
-import { climbEnd, climbHeight, climbZ } from './coaster'
 import { paint } from './greybox'
 import { litByLamp } from './lantern'
 import { cutOf } from './paper'
 import { canTake, type Piece, type Progress } from './progress'
 import { sheet, sheetSize } from './sheet'
 
-// Where the pieces of the notice lie. Greybox places: each is simply picked up
-// until K06 and K08 give it its own way of getting at it. The rides that have
-// to be moved keep their own.
-type Lying = Exclude<Piece, 'carousel' | 'cups' | 'octopus'>
+// Where the last piece lies. Greybox: simply picked up until K08 gives it its
+// own way of getting at it. The rides keep their own.
+type Lying = 'office'
 const flat = -Math.PI / 2
 const spots: Record<Lying, { x: number; y: number; z: number; turn: [number, number] }> = {
-  climb: { x: climbEnd - 0.03, y: climbHeight(climbEnd) + 0.8, z: climbZ, turn: [0, -Math.PI / 2] },
-  house: { x: 60, y: 1.2, z: 17.03, turn: [0, 0] },
   // Far enough in that it cannot be reached through the north wall.
   office: { x: 23.2, y: 0.83, z: 18.85, turn: [flat, 0] },
 }

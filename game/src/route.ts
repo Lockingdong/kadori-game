@@ -209,8 +209,18 @@ function hauntedHouse({ box, solid, label, panel, cylinder, ball, walls }: Greyb
   // Behind the wire a dummy stands with its nose to one square, under an old
   // lampshade that has had no power for years.
   walls.push({ x: 59, z: 16.55, width: 4, depth: 0.86 })
-  for (let x = 57; x <= 61.01; x += 0.2) box(x, 1.1, 17, 0.018, 2.2, 0.018, iron)
-  for (let y = 0.1; y <= 2.21; y += 0.2) box(59, y, 17, 4, 0.018, 0.018, iron)
+  // The wire is cut open where it holds out a hand. dummy.ts builds the arms.
+  const wire = (x: number, y: number, w: number, h: number) => box(x, y, 17, w, h, 0.018, iron)
+  for (let i = 0; i <= 20; i++) {
+    const x = 57 + i * 0.2
+    if (i !== 17) wire(x, 1.1, 0.018, 2.2)
+    else for (const [low, high] of [[0, 0.93], [1.66, 2.2]]) wire(x, (low + high) / 2, 0.018, high - low)
+  }
+  for (let i = 0; i <= 11; i++) {
+    const y = 0.1 + i * 0.2
+    if (i < 5 || i > 7) wire(59, y, 4, 0.018)
+    else for (const [from, to] of [[57, 60.23], [60.57, 61]]) wire((from + to) / 2, y, to - from, 0.018)
+  }
   for (const x of [57, 61]) box(x, 1.1, 16.56, 0.07, 2.2, 0.86, iron)
   box(59, 2.2, 16.56, 4.05, 0.07, 0.9, iron)
   box(60, 0.62, 16.62, 0.46, 1.24, 0.28, 0x77736b)
