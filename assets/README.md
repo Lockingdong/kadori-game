@@ -4,13 +4,14 @@
 
 ## 模型
 
-`models/` 放產生模型的 Blender 腳本，輸出到 `game/public/assets/`，共用的磚面、舊漆與匯出寫在 `common.py`，花紋、掉漆與鏽痕貼圖的工具寫在 `wear.py`。在專案根目錄重建，相同種子會得到完全相同的檔案：
+`models/` 放產生模型的 Blender 腳本，輸出到 `game/public/assets/`，共用的磚面、舊漆與匯出寫在 `common.py`，花紋、掉漆與鏽痕貼圖的工具寫在 `wear.py`，拼貼圖、木板地、燈泡與立體烘圖等設施共用的做法寫在 `kit.py`。在專案根目錄重建，相同種子會得到完全相同的檔案：
 
 ```sh
 blender --background --factory-startup --python assets/models/entrance.py
 blender --background --factory-startup --python assets/models/carousel.py
 blender --background --factory-startup --python assets/models/cups.py
 blender --background --factory-startup --python assets/models/octopus.py
+blender --background --factory-startup --python assets/models/ground.py
 ```
 
 ## 權利清冊

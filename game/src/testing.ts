@@ -107,6 +107,12 @@ export function bindTesting(actions: {
     actions.pause()
   }
 
+  // For pictures from any place, taken by a script.
+  Object.assign(window, { look(x: number, z: number, yaw: number, pitch = 0) {
+    actions.open()
+    leave(() => actions.go({ name: '', x, z, yaw, pitch }))
+  } })
+
   const opener = button('測試', actions.open)
   opener.id = 'test'
   opener.hidden = true

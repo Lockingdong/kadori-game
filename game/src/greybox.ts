@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { disc, slab, strip, type Area, type Paving } from './ground'
 import { litByLamp } from './lantern'
 import { paintTicket } from './paper'
 
@@ -45,6 +46,7 @@ export function createGreybox() {
   const barrel = new T.CylinderGeometry(1, 1, 1, 16, 1, false, Math.PI / 2, Math.PI).rotateX(Math.PI / 2)
   const batches = new Map<T.BufferGeometry, { part: T.Object3D; color: number; name: string }[]>()
   const marks: Mark[] = []
+  const areas: Area[] = []
   let marking = ''
   function mark(name: string, build: () => void) {
     marking = name
@@ -61,8 +63,9 @@ export function createGreybox() {
     return part
   }
   function finish() {
-    const material = litByLamp(new T.MeshLambertMaterial())
+    const painted = litByLamp(new T.MeshLambertMaterial(), true), growing = litByLamp(new T.MeshLambertMaterial())
     for (const [shape, parts] of batches) {
+      const material = shape === crown ? growing : painted
       const mesh = new T.InstancedMesh(shape, material, parts.length)
       parts.forEach(({ part, color, name }, i) => {
         part.updateMatrix()
@@ -73,7 +76,7 @@ export function createGreybox() {
       group.add(mesh)
     }
     batches.clear()
-    return { group, walls, marks }
+    return { group, walls, marks, areas }
   }
   function box(x: number, y: number, z: number, w: number, h: number, d: number, color: number) {
     return piece(cube, x, y, z, w, h, d, color)
@@ -94,12 +97,18 @@ export function createGreybox() {
   function foliage(x: number, y: number, z: number, r: number, h: number, color: number) {
     piece(crown, x, y, z, r, h, r, color)
   }
+  // Paving that ground.ts draws, and a plain box or disc until it does.
+  function paved(kind: Paving, x: number, z: number, ...size: [number] | [number, number]) {
+    areas.push({ shape: size.length === 1 ? disc(x, z, ...size) : slab(x, z, ...size), kind })
+  }
   // A planar ribbon keeps path junctions level and bends the same width.
   const pathMaterial = litByLamp(new T.MeshLambertMaterial({ color: paving }))
   function path(width: number, ...points: Point[]) {
     const curve = new T.CatmullRomCurve3(points.map(([x, z]) => new T.Vector3(x, 0, z)))
     const vertices = [], indices = []
     const count = points.length * 8
+    const steps = Array.from({ length: count + 1 }, (_, i) => i / count)
+    areas.push({ shape: strip(steps.map(t => curve.getPoint(t)), steps.map(t => curve.getTangent(t)), width), kind: 'path' })
     for (let i = 0; i <= count; i++) {
       const { x, z } = curve.getPoint(i / count)
       const tangent = curve.getTangent(i / count)
@@ -113,7 +122,9 @@ export function createGreybox() {
     road.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
     road.setIndex(indices)
     road.computeVertexNormals()
-    group.add(new T.Mesh(road, pathMaterial))
+    const ribbon = new T.Mesh(road, pathMaterial)
+    ribbon.name = 'ground'
+    group.add(ribbon)
   }
   // One printed face. `pixels` is the texture height.
   function panel(x: number, y: number, z: number, width: number, height: number, angle: number,
@@ -150,7 +161,7 @@ export function createGreybox() {
     solid(x, z, 0.14, 0.14, 1.7, iron)
     label(text, x, 2, z, angle)
   }
-  return { group, walls, mark, box, solid, cylinder, ball, awning, foliage, path, panel, label, sign, finish }
+  return { group, walls, mark, paved, box, solid, cylinder, ball, awning, foliage, path, panel, label, sign, finish }
 }
 
 // The same red spray marks what comes down first, at the entrance and inside.

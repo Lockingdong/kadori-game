@@ -31,3 +31,6 @@ pnpm-debug.log*
 *.sw?
 *.swo
 *.tmp
+
+# Python
+__pycache__/

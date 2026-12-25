@@ -40,16 +40,19 @@ test('入口模型：公尺制、朝向與原點正確，與碰撞牆面相符',
 
 test('木馬模型：轉台在欄杆內、甲板高度不變，馬不碰到碎片', () => {
   const { bytes, images, parts } = read('carousel')
-  assert.deepEqual(Object.keys(parts).sort(), ['horse', 'round'])
-  const { round, horse } = parts
+  assert.deepEqual(Object.keys(parts).sort(), ['horse', 'roof', 'round'])
+  const { round, roof, horse } = parts
   assert.equal(round.min[1], 0)
   assert.ok(Math.max(...round.max.filter((_, i) => i !== 1), ...round.min.map(v => -v)) < 7.5, '欄杆在 7.9')
+  // High enough to walk up to, and under the sign that hangs at 6.8.
+  assert.ok(roof.min[1] > 3.7 && roof.max[0] < 6.78, `${roof.min} ${roof.max}`)
   // The poles are 5.4 out and the piece lies 6.55 to 6.85 out.
   assert.ok(5.4 + Math.max(horse.max[2], -horse.min[2]) < 6, '馬太寬')
   assert.ok(horse.min[1] > 0.1 && horse.max[0] - horse.min[0] < 2.4)
-  assert.equal(images, 0)
-  assert.ok(round.faces + 12 * horse.faces < 35_000, '面數')
-  assert.ok(bytes < 350_000, `下載量 ${bytes}`)
+  assert.ok(Object.values(parts).every(({ placed }) => placed))
+  assert.equal(images, 6)
+  assert.ok(round.faces + roof.faces + 12 * horse.faces < 110_000, '面數')
+  assert.ok(bytes < 1_700_000, `下載量 ${bytes}`)
 })
 
 test('咖啡杯模型：盤子蓋不住碎片露出的一角，把手轉動時碰不到旁邊', () => {
@@ -67,13 +70,24 @@ test('咖啡杯模型：盤子蓋不住碎片露出的一角，把手轉動時�
 })
 
 test('八爪章魚模型：掛點與橫桿對得上，放低後座艙不穿過甲板', () => {
-  const { bytes, parts } = read('octopus')
-  assert.deepEqual(Object.keys(parts).sort(), ['arm', 'body', 'cabin', 'tub'])
+  const { bytes, images, parts } = read('octopus')
+  assert.deepEqual(Object.keys(parts).sort(), ['arm', 'body', 'cabin', 'head', 'tub'])
   // Hung at 2.5 over a deck at 0.54.
   assert.ok(2.5 + Math.min(parts.tub.min[1], parts.cabin.min[1]) >= 0.54, `${parts.tub.min}`)
   // The bar the piece is held against, below the hook.
   assert.ok(parts.cabin.max[1] < 0.1 && parts.tub.max[2] < 1.05)
-  within(parts.body, [-7.82, 0, -7.82], [7.82, 6, 7.82])
+  within(parts.body, [-7.81, 0, -7.81], [7.81, 3.1, 7.81])
+  assert.ok(Math.abs(parts.head.max[1] - 6) < 0.02, `${parts.head.max}`)
   assert.ok(parts.arm.max[2] < 7.4, '手臂在甲板內')
-  assert.ok(bytes < 250_000, `下載量 ${bytes}`)
+  assert.ok(Object.values(parts).every(({ placed }) => placed))
+  assert.equal(images, 10)
+  assert.ok(parts.body.faces + parts.head.faces + 8 * (parts.arm.faces + parts.cabin.faces + parts.tub.faces) < 70_000, '面數')
+  assert.ok(bytes < 1_600_000, `下載量 ${bytes}`)
+})
+
+test('地面貼圖：步道與草地各有顏色與法線，舊化遮罩只有一張', () => {
+  const { bytes, images, parts } = read('ground')
+  assert.deepEqual(Object.keys(parts).sort(), ['grass', 'paving', 'wear'])
+  assert.equal(images, 5)
+  assert.ok(bytes < 700_000, `下載量 ${bytes}`)
 })

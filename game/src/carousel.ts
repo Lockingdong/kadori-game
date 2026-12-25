@@ -28,8 +28,8 @@ export class Carousel implements Ride {
 
   constructor(scene: T.Object3D, walls: Wall[], private rides: Mark[], private camera: T.Camera) {
     const cube = new T.BoxGeometry()
-    const metal = litByLamp(new T.MeshLambertMaterial({ color: iron }))
-    const brass = litByLamp(new T.MeshLambertMaterial({ color: gold }))
+    const metal = litByLamp(new T.MeshLambertMaterial({ color: iron }), true)
+    const brass = litByLamp(new T.MeshLambertMaterial({ color: gold }), true)
     const add = (to: T.Group, shape: T.BufferGeometry, material: T.Material) => {
       const mesh = new T.Mesh(shape, material)
       to.add(mesh)
@@ -49,6 +49,7 @@ export class Carousel implements Ride {
         mesh.setMatrixAt(i, spare.matrix)
       }
       to.add(mesh)
+      return mesh
     }
     const posts = 40
     const post = (i: number, h: number) => {
@@ -63,14 +64,14 @@ export class Carousel implements Ride {
     for (let i = 0; i <= count; i++)
       walls.push({ ...at(gate + gap + i / count * 2 * (Math.PI - gap), rail), radius: 0.3 })
 
-    // Boards make the turning visible on a round deck.
+    // Boards make the turning visible on a round deck. The model has its own.
     this.turning.position.set(centre.x, 0, centre.z)
     many(this.turning, metal, 12, i => {
       const a = (i + 0.5) * Math.PI / 6
       spare.position.set(4 * Math.sin(a), 0.545, 4 * Math.cos(a))
       spare.rotation.y = a
       spare.scale.set(0.05, 0.02, 6.2)
-    })
+    }).name = 'carousel'
     const far = gate + half
     this.turning.add(this.paper)
     this.paper.position.set(6.7 * Math.sin(far), 0.6, 6.7 * Math.cos(far))

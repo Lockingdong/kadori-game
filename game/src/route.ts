@@ -125,11 +125,12 @@ function octopus({ group, box, cylinder, ball, label, mark }: Greybox, cx: numbe
 }
 
 function clearing(layout: Greybox) {
-  const { walls, cylinder, box, label, mark } = layout
+  const { walls, cylinder, box, label, mark, paved } = layout
   // A shared paved clearing, with round collision following the turntables.
   for (const [cx, cz, radius] of [[25, -18, 7.4], [52, -19, 6.9], [88, 2, 7.8]]) {
     walls.push({ x: cx, z: cz, radius })
-    cylinder(cx, -0.05, cz, radius + 4.4, 0.1, paving)
+    mark('ground', () => cylinder(cx, -0.05, cz, radius + 4.4, 0.1, paving))
+    paved('path', cx, cz, radius + 4.4)
     const deck = () => {
       cylinder(cx, 0.22, cz, radius, 0.44, iron)
       cylinder(cx, 0.48, cz, radius - 0.15, 0.12, stone)

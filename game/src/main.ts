@@ -90,7 +90,7 @@ function start() {
   const carousel = new Carousel(entrance.group, entrance.walls, entrance.marks.filter(mark => mark.name === 'carousel'), camera)
   const cups = new Cups(entrance.group, camera)
   const octopus = new Octopus(entrance.group, camera)
-  const models = new Models(entrance.group, entrance.marks, { carousel, cups, octopus })
+  const models = new Models(renderer, entrance.group, entrance.marks, entrance.areas, { carousel, cups, octopus })
   // The park is whole without them, so nothing waits for them.
   const loaded = models.load(version, () => { dirty = true })
   const climb = new Climb(entrance.group, camera)

@@ -7,7 +7,12 @@ import * as T from 'three'
 // The mirror in the office, facing north.
 export const glass = { x: 22.25, y: 1.1, z: 24.86, width: 1.24, height: 1.94 }
 
+// Paint that came off, dirt and rust, as in ground.py. Even dirt until it is here.
+const plain = new T.DataTexture(new Uint8Array([0, 82, 0, 255]), 1, 1)
+plain.needsUpdate = true
+
 export const lantern = {
+  wear: { value: plain as T.Texture },
   lampAt: { value: new T.Vector3() },
   lampTo: { value: new T.Vector3(0, 0, -1) },
   lampLevel: { value: 0 },
@@ -22,6 +27,7 @@ export const lantern = {
 const n = (value: number) => value.toFixed(3)
 const parts = /* glsl */`
   varying vec3 vPlace;
+  uniform sampler2D wear;
   uniform vec3 lampAt, lampTo;
   uniform float lampLevel, gloom, dusk, mirrored;
   float within(float v, float a, float b) { return step(a, v) * step(v, b); }
@@ -60,7 +66,19 @@ const parts = /* glsl */`
   }
 `
 
-export function litByLamp<M extends T.MeshLambertMaterial | T.MeshBasicMaterial>(material: M) {
+// For plain colours only. Seen from three sides, so it needs no places on a
+// picture. Streaks run down the walls.
+const worn = /* glsl */`
+  vec3 side = pow(abs(inverseTransformDirection(normalize(vNormal), viewMatrix)), vec3(6.0));
+  side /= side.x + side.y + side.z;
+  vec3 marks = side.x * texture2D(wear, vec2(vPlace.z, -vPlace.y) * 0.47).rgb
+    + side.y * texture2D(wear, vPlace.xz * 0.47).rgb + side.z * texture2D(wear, vec2(vPlace.x, -vPlace.y) * 0.47).rgb;
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.45 + vec3(0.09, 0.08, 0.06), 0.8 * marks.r);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.13, 0.075, 0.04), 0.6 * marks.b);
+  diffuseColor.rgb = mix(diffuseColor.rgb * 1.2, vec3(0.06, 0.055, 0.04), 0.55 * marks.g);
+`
+
+export function litByLamp<M extends T.MeshLambertMaterial | T.MeshBasicMaterial>(material: M, wears = false) {
   const facing = material instanceof T.MeshLambertMaterial ? 'inverseTransformDirection(normal, viewMatrix)' : 'vec3(0.0)'
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, lantern)
@@ -74,10 +92,11 @@ export function litByLamp<M extends T.MeshLambertMaterial | T.MeshBasicMaterial>
         vPlace = (modelMatrix * place).xyz;`)
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + parts)
+      .replace('#include <color_fragment>', '#include <color_fragment>' + (wears ? worn : ''))
       .replace('#include <opaque_fragment>', `
         outgoingLight = outgoingLight * dusk * shadeAt(vPlace) + diffuseColor.rgb * lampOn(vPlace, ${facing});
         #include <opaque_fragment>`)
   }
-  material.customProgramCacheKey = () => 'lamp ' + facing
+  material.customProgramCacheKey = () => 'lamp ' + wears + facing
   return material
 }

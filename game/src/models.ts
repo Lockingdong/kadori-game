@@ -3,7 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { Carousel } from './carousel'
 import type { Cups } from './cups'
 import { awnings, ground, pillars } from './entrance'
-import { blue, gold, green, ivory, red, teal, type Mark } from './greybox'
+import { layGround, setWear, type Area } from './ground'
+import type { Mark } from './greybox'
 import { litByLamp } from './lantern'
 import { hang, hub, loose, type Octopus } from './octopus'
 
@@ -20,12 +21,12 @@ export class Models {
   private sets: { plain: Mark[]; blocks: T.Object3D[]; finished: T.Object3D[] }[] = []
   private wanted = true
 
-  constructor(private scene: T.Object3D, private marks: Mark[],
+  constructor(private renderer: T.WebGLRenderer, private scene: T.Object3D, private marks: Mark[], private areas: Area[],
     private rides: { carousel: Carousel; cups: Cups; octopus: Octopus }) {}
 
   // Settles once each model is in place or has failed. `ready` after each one.
   load(version: string, ready: () => void) {
-    return Promise.all((['entrance', 'carousel', 'cups', 'octopus'] as const).map(async name => {
+    return Promise.all((['ground', 'entrance', 'carousel', 'cups', 'octopus'] as const).map(async name => {
       try {
         const { scene } = await new GLTFLoader().loadAsync(`/assets/${name}.glb?v=${version}`)
         const blocks: T.Object3D[] = []
@@ -44,12 +45,16 @@ export class Models {
     }))
   }
 
+  private ground(part: (name: string) => Made) {
+    setWear(part('wear').material)
+    const sheet = layGround(this.renderer, this.areas, part('paving').material, part('grass').material)
+    this.scene.add(sheet)
+    return [sheet]
+  }
+
   private entrance(part: (name: string) => Made) {
     const brick = part('brick'), pillar = part('pillar'), paint = part('paint'), awning = part('awning')
-    const { map, normalMap } = brick.material
-    // Seen at a slant from close by.
-    map!.anisotropy = 4
-    const wall = litByLamp(new T.MeshLambertMaterial({ map, normalMap, vertexColors: true }))
+    const wall = painted(brick)
     const plain = litByLamp(new T.MeshLambertMaterial({ vertexColors: true }))
     const still = [new T.Mesh(brick.geometry, wall), new T.Mesh(paint.geometry, plain)]
     for (const mesh of still) mesh.position.y = ground
@@ -69,28 +74,22 @@ export class Models {
   }
 
   private carousel(part: (name: string) => Made) {
-    const plain = litByLamp(new T.MeshLambertMaterial({ vertexColors: true }))
     const coats = [0xffffff, 0xd9c7a8, 0xc4c2bd, 0xe8d6bd]
-    const horses = many(part('horse').geometry, plain, Array.from({ length: 12 }, (_, i) => i * Math.PI / 6), (angle, i, spot) => {
+    const horses = many(part('horse').geometry, painted(part('horse')), Array.from({ length: 12 }, (_, i) => i * Math.PI / 6), (angle, i, spot) => {
       spot.position.set(5.4 * Math.sin(angle), 0.54 + 0.09 * [0, 1.6, -0.6][i % 3], 5.4 * Math.cos(angle))
       spot.rotation.y = angle
     })
     for (let i = 0; i < 12; i++) horses.setColorAt(i, new T.Color(coats[i * 5 % 4]))
-    const all = [new T.Mesh(part('round').geometry, plain), horses]
+    const all = [...['round', 'roof'].map(name => new T.Mesh(part(name).geometry, painted(part(name)))), horses]
     this.rides.carousel.turning.add(...all)
     return all
   }
 
   private cups(part: (name: string) => Made) {
-    const painted = (name: string) => {
-      const { map, normalMap } = part(name).material
-      map!.anisotropy = 4
-      return litByLamp(new T.MeshLambertMaterial({ map, normalMap, vertexColors: true }))
-    }
-    const china = painted('cup')
+    const china = painted(part('cup'))
     const still = new T.Group()
     still.position.set(52, 0, -19)
-    still.add(new T.Mesh(part('platform').geometry, painted('platform')))
+    still.add(new T.Mesh(part('platform').geometry, painted(part('platform'))))
     // The first belongs to cups.ts, which rolls it aside.
     const others = Array.from({ length: 11 }, (_, n) => n + 1)
     const put = (i: number, _: number, spot: T.Object3D) => {
@@ -114,33 +113,39 @@ export class Models {
   }
 
   private octopus(part: (name: string) => Made) {
-    const plain = litByLamp(new T.MeshLambertMaterial({ vertexColors: true }))
     const still = new T.Group()
     still.position.set(88, 0, 2)
-    still.add(new T.Mesh(part('body').geometry, plain))
+    for (const name of ['body', 'head']) still.add(new T.Mesh(part(name).geometry, painted(part(name))))
     // The loose one belongs to octopus.ts, which swings and lowers it.
     const others = Array.from({ length: 8 }, (_, i) => i).filter(i => i !== loose)
     const angle = (i: number) => (i + 0.5) * Math.PI / 4
-    still.add(many(part('arm').geometry, plain, others, (i, _, spot) => { spot.rotation.y = angle(i) }))
+    const skin = painted(part('arm'))
+    still.add(many(part('arm').geometry, skin, others, (i, _, spot) => { spot.rotation.y = angle(i) }))
     const { arm, cabin } = this.rides.octopus
-    const own: T.Object3D[] = [new T.Mesh(part('arm').geometry, plain)]
+    const own: T.Object3D[] = [new T.Mesh(part('arm').geometry, skin)]
     own[0].position.set(0, -hub.y, -hub.z)
     arm.add(own[0])
-    for (const name of ['cabin', 'tub']) {
-      const { geometry } = part(name)
-      // The others sit with their backs to the path.
-      const all = many(geometry, plain, others, (i, _, spot) => {
-        spot.position.set(hang.z * Math.sin(angle(i)), hang.y, hang.z * Math.cos(angle(i)))
-        spot.rotation.y = angle(i) + Math.PI
-      })
-      const one = many(geometry, plain, [0], () => {})
-      if (name === 'tub') {
-        others.forEach((i, n) => all.setColorAt(n, new T.Color([blue, gold, ivory, green][i % 4])))
-        one.setColorAt(0, new T.Color(gold))
+    // The others sit with their backs to the path.
+    const put = (i: number, _: number, spot: T.Object3D) => {
+      spot.position.set(hang.z * Math.sin(angle(i)), hang.y, hang.z * Math.cos(angle(i)))
+      spot.rotation.y = angle(i) + Math.PI
+    }
+    const metal = painted(part('cabin')), shell = painted(part('tub'))
+    still.add(many(part('cabin').geometry, metal, others, put))
+    const inside = new T.Mesh(part('cabin').geometry, metal)
+    cabin.add(inside)
+    own.push(inside)
+    // Blue, gold, ivory and green are painted two by two in the picture.
+    for (let colour = 0; colour < 4; colour++) {
+      const tub = part('tub').geometry.clone(), places = tub.attributes.uv
+      for (let i = 0; i < places.count; i++)
+        places.setXY(i, places.getX(i) + colour % 2 / 2, places.getY(i) - (colour >> 1) / 2)
+      still.add(many(tub, shell, others.filter(i => i % 4 === colour), put))
+      if (loose % 4 === colour) {
+        const outside = new T.Mesh(tub, shell)
+        cabin.add(outside)
+        own.push(outside)
       }
-      still.add(all)
-      cabin.add(one)
-      own.push(one)
     }
     this.scene.add(still)
     return [still, ...own]
@@ -163,6 +168,13 @@ export class Models {
   }
 
   get shown() { return this.wanted && this.sets.length > 0 }
+}
+
+// The picture and relief of a model, under the park's own light.
+function painted({ material: { map, normalMap, normalScale } }: Made) {
+  // Seen at a slant from close by.
+  map!.anisotropy = 4
+  return litByLamp(new T.MeshLambertMaterial({ map, normalMap, normalScale, vertexColors: true }))
 }
 
 function many<P>(shape: T.BufferGeometry, material: T.Material, places: P[], put: (place: P, i: number, spot: T.Object3D) => void) {

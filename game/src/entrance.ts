@@ -112,7 +112,7 @@ export const ground = -0.02
 export const boardAt = { x: -6.14, y: 1.65, z: 18.05 }
 
 function ticketPlaza(layout: Greybox) {
-  const { box, solid, label, awning, panel, mark } = layout
+  const { box, solid, label, awning, panel, mark, paved } = layout
   // Everything marked is drawn as in assets/models once models.ts has it. The
   // walls are always these.
   // The tall west wing and three covered bays share the front of the park.
@@ -122,7 +122,8 @@ function ticketPlaza(layout: Greybox) {
     box(-24.5, 9.5, 19, 7, 8.8, 0.15, ivory)
     box(-35, 3.7, 17.5, 8, 2, 0.12, iron)
   })
-  box(-10, -0.07, 21, 29, 0.1, 18, stone)
+  mark('ground', () => box(-10, -0.07, 21, 29, 0.1, 18, stone))
+  paved('plaza', -10, 21, 29, 18)
   box(-15, -0.01, 17, 4, 0.04, 14, 0x8a7970)
   for (let z = 11; z < 24; z += 2) box(-15, 0.012, z, 4, 0.004, 0.025, iron)
   for (const x of [-16.84, -13.16]) box(x, 0.014, 17, 0.055, 0.008, 14, gold)
@@ -193,7 +194,8 @@ function ticketPlaza(layout: Greybox) {
   solid(-1.25, 28.5, 0.2, 19, 0.65, stone)
   for (let z = 20; z <= 38; z++) box(-1.25, 1, z, 0.08, 1, 0.08, iron)
   box(-1.25, 1.46, 29, 0.09, 0.09, 18, iron)
-  box(-16.5, -0.042, 30, 30, 0.08, 8, 0x555458)
+  mark('ground', () => box(-16.5, -0.042, 30, 30, 0.08, 8, 0x555458))
+  paved('road', -16.5, 30, 30, 8)
   for (let x = -30; x < -2; x += 4) box(x, 0.002, 30, 2.4, 0.008, 0.11, ivory)
   return notice
 }

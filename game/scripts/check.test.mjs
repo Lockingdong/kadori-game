@@ -25,7 +25,7 @@ test('發布檢查接受正確版本並拒絕混版、缺檔、缺授權及未�
   check(/鎖定檔/)
   lock(pkg.version)
   check(/缺少模型/)
-  write('dist/assets/entrance.glb', 'glTF')
+  for (const name of ['ground', 'entrance']) write(`dist/assets/${name}.glb`, 'glTF')
   check(/缺少模型 assets\/carousel/)
   for (const name of ['carousel', 'cups', 'octopus']) write(`dist/assets/${name}.glb`, 'glTF')
   check(/授權聲明/)

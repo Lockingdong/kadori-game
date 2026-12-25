@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 // Every model shipped with the game. Each has a row in assets/register.csv.
-const models = ['entrance', 'carousel', 'cups', 'octopus'].map(name => `assets/${name}.glb`)
+const models = ['ground', 'entrance', 'carousel', 'cups', 'octopus'].map(name => `assets/${name}.glb`)
 const json = name => JSON.parse(readFileSync(join(root, name), 'utf8'))
 
 function checkVersion() {
