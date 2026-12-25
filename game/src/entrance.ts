@@ -97,8 +97,9 @@ function exitWall({ box, solid }: Greybox) {
 // Red, green and yellow stay recognisable after years of sun.
 const awningColors = [0x985a4d, 0x58806a, 0xb39a5c]
 
-// The empty place on the notice board, seen from the park side of the gate.
-export const boardAt = { x: -6.95, y: 1.65, z: 17.4 }
+// The empty place on the notice board. It hangs on the side of the gate post,
+// so it can be seen from the park and, once the gate is open, from the street.
+export const boardAt = { x: -6.14, y: 1.65, z: 18.05 }
 
 function ticketPlaza(layout: Greybox) {
   const { box, solid, label, awning, panel } = layout
@@ -148,8 +149,8 @@ function ticketPlaza(layout: Greybox) {
   // The notice board. Four corners of old tape are all that is left of what
   // hung in the middle.
   const { x: bx, y: by, z: bz } = boardAt
-  box(bx, by, bz + 0.05, 1.3, 1.25, 0.08, 0x6d5138)
-  panel(bx, by, bz, 1.2, 1.15, Math.PI, 420, (ctx, w, h) => {
+  box(bx - 0.05, by, bz, 0.08, 1.25, 1.3, 0x6d5138)
+  panel(bx, by, bz, 1.2, 1.15, Math.PI / 2, 420, (ctx, w, h) => {
     ctx.fillStyle = '#8a6a48'
     ctx.fillRect(0, 0, w, h)
     ctx.fillStyle = '#977852'
@@ -163,7 +164,7 @@ function ticketPlaza(layout: Greybox) {
       ctx.restore()
     }
   })
-  const notice = panel(bx, by, bz - 0.012, sheetSize.width, sheetSize.height, Math.PI, 1024, (ctx, w) => {
+  const notice = panel(bx + 0.012, by, bz, sheetSize.width, sheetSize.height, Math.PI / 2, 1024, (ctx, w) => {
     ctx.scale(w / sheet.width, w / sheet.width)
     drawParts(ctx, ['first', ...rides, 'office'])
   })

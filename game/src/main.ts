@@ -14,7 +14,7 @@ import { Dummy } from './dummy'
 import { Flashlight } from './flashlight'
 import { House } from './house'
 import { Inspect } from './inspect'
-import { glass } from './lantern'
+import { glass, lantern } from './lantern'
 import { Mirror } from './mirror'
 import { Octopus } from './octopus'
 import { Opening } from './opening'
@@ -25,8 +25,9 @@ import { Steps, Straggler } from './steps'
 import { bindSettings } from './settings'
 import { bindTesting, testing, testSpeed } from './testing'
 import { bindTouch } from './touch'
+import { Ending, streetFov } from './ending'
 import { createEntrance } from './entrance'
-import { Player } from './player'
+import { gateAfter, Player } from './player'
 import { ParkSound } from './sound'
 import * as THREE from 'three'
 import { version } from '../package.json'
@@ -97,9 +98,13 @@ function start() {
   const straggler = new Straggler()
   const inspect = new Inspect()
   const opening = new Opening()
+  const ending = new Ending()
+  // Nothing can be done or looked at but what is shown.
+  const held = () => opening.active || inspect.active || ending.holding
   const effects = new Cues()
   if (testing) player.testSpeed = testSpeed
   const hud = document.querySelector<HTMLElement>('#hud')!
+  const foundLine = document.querySelector<HTMLElement>('#found')!
   const prompt = document.querySelector('#prompt')!
   const showGoal = bindObjective()
   document.body.classList.toggle('touch', touch)
@@ -142,11 +147,46 @@ function start() {
     })
   }
   player.posted = () => {
-    sound?.gate()
-    effects.start([{ at: 0.2, text: '［鐵門打開］' }], swingTime + 1.5)
+    sound?.paper()
+    effects.start([
+      { at: 1.2, run: () => { showFound('找到了。') } },
+      { at: 4.4, run: () => { showFound('') } },
+      { at: gateAfter, text: '［鐵門打開］', run: () => sound?.gate() },
+      { at: gateAfter + swingTime + 1, text: '［清晨的鳥鳴］', run: () => sound?.wake(true, 6) },
+    ], gateAfter + swingTime + 5)
     sky.go('morning', dawnTime)
   }
-  player.left = () => sky.go('sunrise', 5)
+  function showFound(text: string) {
+    if (text) foundLine.textContent = text
+    foundLine.classList.toggle('shown', !!text)
+  }
+  player.left = () => {
+    effects.stop()
+    showFound('')
+    sound?.wake(true, 3)
+    ending.start()
+    sky.go('sunrise', 2.4)
+  }
+  // The street, with nobody there to hold the light.
+  ending.cut = () => {
+    player.stop()
+    lantern.lampLevel.value = 0
+    camera.fov = streetFov
+    camera.updateProjectionMatrix()
+    sound?.approach(19)
+    sound?.surround({ life: 1, wind: 0 })
+    effects.start([{ at: 3, text: '［工程車的聲音，越來越近］' }], 9)
+  }
+  ending.fade = seconds => {
+    sound?.leave(seconds)
+    sound?.wake(false, seconds)
+  }
+  ending.done = () => {
+    suspend('over')
+    document.querySelector<HTMLElement>('#end')!.hidden = false
+    document.querySelector<HTMLElement>('#again')!.focus()
+  }
+  document.querySelector<HTMLElement>('#again')!.onclick = () => location.reload()
 
   // Darker and quieter with every piece, wherever it was found.
   const thinning = 7
@@ -160,6 +200,7 @@ function start() {
   function restore() {
     thin(0)
     mirror.set(worldOf(player.progress).sideOpen)
+    sound?.wake(player.progress.posted, 0)
   }
 
   let note = { text: '', left: 0 }
@@ -235,6 +276,15 @@ function start() {
       dirty = true
       return updateCaption()
     }
+    if (ending.active) {
+      dirty = true
+      ending.step(seconds, camera)
+      if (ending.holding) {
+        effects.step(seconds)
+        sky.step(seconds)
+        return updateCaption()
+      }
+    }
     walk(seconds)
     turn(seconds)
     pull(seconds)
@@ -260,7 +310,7 @@ function start() {
 
   function paint() {
     renderer.render(scene, camera)
-    if (entrance.group.visible) flashlight.draw(renderer, camera.aspect)
+    if (entrance.group.visible && !ending.outside) flashlight.draw(renderer, camera.aspect)
   }
 
   function renderView() {
@@ -275,6 +325,7 @@ function start() {
     book.hidden = player.ended || inspect.active || opening.active
     stick.classList.toggle('fast', player.running)
     hud.classList.toggle('active', !action.hidden)
+    hud.classList.toggle('watching', ending.holding)
     paint()
     dirty = false
   }
@@ -283,10 +334,10 @@ function start() {
     if (state !== 'playing') return
     // Idle frames normally skip rendering, which would hide the real cost of the view.
     const seconds = Math.max(0, now - previous) / 1000
-    const held = () => opening.active || inspect.active
     if (!held() && player.step(seconds)) dirty = true
     // Long stalls must not eat the memory or jump the hints ahead.
     tick(Math.min(seconds, 0.1))
+    if (state !== 'playing') return
     if (dirty || measure) renderView()
     if (!held()) showGoal(gates.opening ? { title: '', detail: '' } : player.goal, seconds)
     measure?.(now - previous)
@@ -368,7 +419,7 @@ function start() {
     begin()
   }
 
-  let state: 'title' | 'locking' | 'playing' | 'paused' | 'reading' | 'failed' = 'title'
+  let state: 'title' | 'locking' | 'playing' | 'paused' | 'reading' | 'over' | 'failed' = 'title'
   const drop = () => rides.forEach(ride => ride.release())
   function interact() {
     if (opening.active) opening.skip()
@@ -380,7 +431,7 @@ function start() {
   const clearTouch = touch ? bindTouch(canvas, player, {
     playing: () => state === 'playing',
     look(dx, dy) {
-      if (inspect.active || opening.active) return
+      if (held()) return
       const scale = speed.valueAsNumber * 0.32 / innerHeight
       player.look(dx * scale, dy * scale)
       dirty = true
@@ -398,7 +449,7 @@ function start() {
   let timer = 0
   const lockError = '無法取得滑鼠控制，請點「繼續」再試一次。'
 
-  function suspend(next: 'paused' | 'reading') {
+  function suspend(next: 'paused' | 'reading' | 'over') {
     state = next
     clearTouch?.()
     player.stop()
@@ -469,6 +520,11 @@ function start() {
     effects.stop()
     opening.stop()
     inspect.close()
+    showFound('')
+    ending.stop()
+    sound?.leave(0)
+    camera.fov = viewFov
+    camera.updateProjectionMatrix()
     straggler.disarm()
     restore()
     note.left = 0
@@ -535,7 +591,7 @@ function start() {
       if (next.fresh || found.kind !== 'ok') store(next.progress, next.fresh)
     }
     hud.hidden = false
-    flashlight.step(camera)
+    if (!ending.outside) flashlight.step(camera)
     renderView()
     previous = performance.now()
     animation = requestAnimationFrame(frame)
@@ -557,7 +613,10 @@ function start() {
     try {
       sound ??= new ParkSound(() => pause('音訊已中斷，請點「繼續」恢復。'))
       sound.volume(volume.valueAsNumber)
-      if (entering) sound.thin(player.progress.pieces.length, 0)
+      if (entering) {
+        sound.thin(player.progress.pieces.length, 0)
+        sound.wake(player.progress.posted, 0)
+      }
       void sound.play().then(() => {
         if (state === 'playing' && timer === session) updateCaption()
       }).catch(silent)
@@ -586,7 +645,7 @@ function start() {
 
   document.addEventListener('pointerlockchange', () => {
     if (document.pointerLockElement !== canvas) {
-      if (state !== 'reading') pause()
+      if (state !== 'reading' && state !== 'over') pause()
     } else if (state === 'locking') play()
     else if (state !== 'playing') document.exitPointerLock()
   })
@@ -594,7 +653,7 @@ function start() {
     if (state === 'locking') pause(lockError)
   })
   document.addEventListener('mousemove', event => {
-    if (state !== 'playing' || document.pointerLockElement !== canvas || inspect.active || opening.active) return
+    if (state !== 'playing' || document.pointerLockElement !== canvas || held()) return
     const sensitivity = speed.valueAsNumber * 0.0004
     player.look(event.movementX * sensitivity, event.movementY * sensitivity)
     dirty = true
@@ -637,7 +696,7 @@ function start() {
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
   showTitle()
-  status.textContent = (testing ? '測試模式 / ' : '') + 'K08 / v' + version + ' · WebGL 2'
+  status.textContent = (testing ? '測試模式 / ' : '') + 'K09 / v' + version + ' · WebGL 2'
   const ready = performance.now()
   window.addEventListener('load', () => {
     const entries = ['navigation', 'resource'].flatMap(type =>

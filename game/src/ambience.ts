@@ -32,7 +32,8 @@ export function openAt(x: number, z: number, height: number) {
 // so the seam cannot be heard.
 export const loopSeconds = 9
 type Voice = { at: number; length: number; sample: (t: number) => number }
-function voices(name: 'frogs' | 'insects' | 'cord'): Voice[] {
+export type Loop = 'frogs' | 'insects' | 'cord' | 'birds'
+function voices(name: Loop): Voice[] {
   const wave = (hz: number, t: number) => Math.sin(2 * Math.PI * hz * t)
   const list: Voice[] = []
   if (name === 'insects') {
@@ -44,6 +45,12 @@ function voices(name: 'frogs' | 'insects' | 'cord'): Voice[] {
     for (const [at, hz, level] of [[0.4, 215, 1], [1.1, 215, 0.9], [1.5, 290, 0.5], [3.2, 215, 1], [3.9, 215, 0.8], [5.3, 290, 0.6], [5.8, 290, 0.5], [7.1, 215, 0.9]])
       list.push({ at, length: 0.3, sample: t =>
         level * (wave(hz, t) + 0.5 * wave(hz * 3.1, t)) * (0.5 + 0.5 * wave(38, t)) * Math.sin(Math.PI * t / 0.3) })
+  } else if (name === 'birds') {
+    // Two that answer each other, each note sliding a little.
+    for (const [at, hz, slide, level] of [
+      [0.5, 3100, 2600, 1], [0.72, 3400, -2400, 0.9], [0.95, 3000, 2200, 0.8], [2.6, 2300, 900, 0.5], [2.95, 2500, -900, 0.5],
+      [4.4, 3100, 2600, 1], [4.62, 3400, -2400, 0.8], [6, 2300, 900, 0.5], [6.35, 2500, -900, 0.45], [6.7, 2350, 700, 0.4], [7.9, 3200, 2000, 0.6],
+    ]) list.push({ at, length: 0.17, sample: t => level * wave(hz + slide * t / 2, t) * Math.sin(Math.PI * t / 0.17) ** 2 })
   } else {
     for (const [at, level] of [[0.7, 1], [1.05, 0.5], [3.6, 0.8], [5.9, 0.9], [6.15, 0.6], [6.55, 0.3]])
       list.push({ at, length: 0.9, sample: t =>
@@ -51,7 +58,7 @@ function voices(name: 'frogs' | 'insects' | 'cord'): Voice[] {
   }
   return list
 }
-export function drawLoop(name: 'frogs' | 'insects' | 'cord', out: Float32Array, rate: number) {
+export function drawLoop(name: Loop, out: Float32Array, rate: number) {
   for (const { at, length, sample } of voices(name)) {
     const from = Math.round(at * rate), count = Math.floor(length * rate)
     for (let i = 0; i < count && from + i < out.length; i++) out[from + i] += sample(i / rate)

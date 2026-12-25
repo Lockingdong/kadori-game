@@ -323,12 +323,21 @@ export class ParkSound {
         source.start()
       }
     }
-    this.night = { life, air, wind, gains }
+    const birds = ctx.createGain(), song = ctx.createBuffer(1, ctx.sampleRate * loopSeconds, ctx.sampleRate)
+    drawLoop('birds', song.getChannelData(0), ctx.sampleRate)
+    const singer = ctx.createBufferSource()
+    singer.buffer = song
+    singer.loop = true
+    singer.connect(birds).connect(life)
+    birds.gain.value = 0
+    singer.start()
+    this.night = { life, air, wind, gains, birds }
+    this.wake(this.awake, 0)
     this.thin(this.found, 0)
     this.surround(this.open)
   }
 
-  private night?: { life: GainNode; air: GainNode; wind: GainNode; gains: Record<Layer, GainNode> }
+  private night?: { life: GainNode; air: GainNode; wind: GainNode; birds: GainNode; gains: Record<Layer, GainNode> }
   private found = 0
   private open = { life: 1, wind: 1 }
   private lost = { text: '', from: 0 }
@@ -348,6 +357,60 @@ export class ParkSound {
     }
     for (const { name } of layers) fade(this.night.gains[name], left.includes(name) ? lifeLevel[name] : 0)
     fade(this.night.wind, windLevel * windAfter(found))
+  }
+
+  private awake = false
+  // The first birds, once the way out is open.
+  wake(on: boolean, seconds: number) {
+    this.awake = on
+    if (!this.night) return
+    const now = this.context.currentTime, { gain } = this.night.birds
+    gain.cancelScheduledValues(now)
+    gain.setTargetAtTime(on ? 0.035 : 0, now, Math.max(0.01, seconds / 3))
+  }
+
+  private truck?: { level: GainNode; stop: (at?: number) => void }
+  // The machines that will take the park down. From far off to close by.
+  approach(seconds: number) {
+    this.leave(0)
+    const ctx = this.context, now = ctx.currentTime
+    const level = ctx.createGain(), far = ctx.createBiquadFilter(), sources: AudioScheduledSourceNode[] = []
+    far.type = 'lowpass'
+    far.frequency.setValueAtTime(110, now)
+    far.frequency.exponentialRampToValueAtTime(620, now + seconds)
+    level.gain.setValueAtTime(0.004, now)
+    level.gain.exponentialRampToValueAtTime(0.3, now + seconds)
+    far.connect(level).connect(this.output)
+    for (const [hz, share] of [[41, 0.5], [61.5, 0.3], [83, 0.18]]) {
+      const engine = ctx.createOscillator(), gain = ctx.createGain()
+      engine.type = 'sawtooth'
+      engine.frequency.setValueAtTime(hz, now)
+      engine.frequency.linearRampToValueAtTime(hz * 1.12, now + seconds)
+      gain.gain.value = share
+      engine.connect(gain).connect(far)
+      sources.push(engine)
+    }
+    if (this.hiss) {
+      const tracks = ctx.createBufferSource(), gain = ctx.createGain()
+      tracks.buffer = this.hiss
+      tracks.loop = true
+      gain.gain.value = 0.35
+      tracks.connect(gain).connect(far)
+      sources.push(tracks)
+    }
+    for (const source of sources) source.start(now)
+    this.truck = { level, stop: at => sources.forEach(source => source.stop(at)) }
+  }
+  leave(seconds: number) {
+    const { truck } = this
+    if (!truck) return
+    this.truck = undefined
+    if (!seconds) return truck.stop()
+    const now = this.context.currentTime, { gain } = truck.level, at = gain.value
+    gain.cancelScheduledValues(now)
+    gain.setValueAtTime(at, now)
+    gain.linearRampToValueAtTime(0, now + seconds)
+    truck.stop(now + seconds)
   }
 
   // How much of the night reaches the listener.

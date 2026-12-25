@@ -11,6 +11,8 @@ import {
 
 const radius = 0.24
 const eye = 1.18
+// Seconds between putting the notice up and the gate starting to move.
+export const gateAfter = 5.2
 const center = new T.Vector2()
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'])
 
@@ -86,7 +88,7 @@ export class Player {
     return onClimb(p.x, p.z)
   }
 
-  private get facingBoard() { return this.near(boardAt.x, boardAt.z, 2.1) && Math.cos(this.yaw - Math.PI) > 0.5 }
+  private get facingBoard() { return this.near(boardAt.x, boardAt.z, 2.9) && Math.cos(this.yaw - Math.PI / 2) > 0.5 }
 
   // The ride within reach, if it still has something to do.
   get ride() { return this.rides.find(({ piece, action }) => action && canTake(this.progress, piece)) }
@@ -100,14 +102,14 @@ export class Player {
 
   // Only what matters right here. The goal itself is shown separately.
   get message() {
-    if (this.ended) return '已離開卡哆里樂園'
+    if (this.ended) return ''
     const said = this.rides.find(({ message }) => message)
     if (said) return said.message
     if (this.near(-14.2, 19, 2.5)) return '單向入口，請從出口離園。'
     const world = worldOf(this.progress)
     if (!world.officeOpen && this.near(26, 16, 2)) return '辦公室鎖著。'
     if (!world.sideOpen && this.near(20, 23.5, 2.5)) return '側門鎖著。'
-    if (!world.exitOpen && this.near(-4, 18.5, 2.6)) return '鐵門鎖著。'
+    if (!world.exitOpen && !canPost(this.progress) && this.near(-4, 18.5, 2.6)) return '鐵門鎖著。'
     return ''
   }
 
@@ -121,7 +123,8 @@ export class Player {
       this.keep(false)
       this.took()
     } else if (action === '貼啟事' && post(progress)) {
-      this.gates.open()
+      // Not before there has been time to read what is now whole.
+      this.gates.open(gateAfter)
       this.keep()
       this.posted()
     }

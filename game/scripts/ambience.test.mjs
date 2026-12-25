@@ -25,7 +25,7 @@ test('每片剛好少一層環境聲，五片後只剩變弱的風', () => {
 })
 
 test('循環音頭尾安靜，不會爆音', () => {
-  for (const name of ['frogs', 'insects', 'cord']) {
+  for (const name of ['frogs', 'insects', 'cord', 'birds']) {
     const out = new Float32Array(8000 * loopSeconds)
     drawLoop(name, out, 8000)
     assert.equal(out[0], 0)

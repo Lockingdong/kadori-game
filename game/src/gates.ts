@@ -67,8 +67,9 @@ export function createGates(group: T.Group, walls: Wall[]) {
   return {
     office, side,
     get opening() { return time < swingTime },
-    open() {
-      time = 0
+    // `after` some seconds.
+    open(after = 0) {
+      time = -after
       swing(0)
     },
     // Follows progress, except while it is swinging there by itself.
