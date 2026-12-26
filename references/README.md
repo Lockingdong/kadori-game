@@ -13,6 +13,7 @@
 - https://home.gamer.com.tw/artwork.php?sn=1954714（八爪章魚、雲霄飛車、入口遺跡）
 - https://harrisdr99.pixnet.net/blog/posts/9455701742（拆除前空拍、設施壁畫名稱）
 - https://spectralcodex.com/beitun-katolis-world/（黃底歡迎牆）
+- Google 街景，東山路二段，約 24.1924, 120.7470，可切換到 2009 年 10 月（外牆壁畫、黃牆、階梯與擋土牆，只供參考）
 - https://forum.gamer.com.tw/C.php?bsn=60201&snA=16505（面積、五區、斷軌飛車的運作方式，與上方 3142856 同一作者、同一組圖）
 - https://aqwzxcv.pixnet.net/blog/posts/3011900129（2006 年探險文，設施順序與鬼屋路標）
 - https://time.udn.com/udntime/story/122835/7007866（1980 年動工報導、1989 年照片）

@@ -48,13 +48,13 @@ const spots = {
 
 function park() {
   const camera = new PerspectiveCamera(70, 16 / 9, 0.1, 320)
-  const { group, walls, marks, tickets, notice } = createEntrance()
+  const { group, walls, marks, ticket, notice } = createEntrance()
   const gates = createGates(group, walls)
   const machines = [
     new Carousel(group, walls, marks.filter(mark => mark.name === 'carousel'), camera),
     ...[Cups, Octopus, Climb, Dummy, Drawer].map(Ride => new Ride(group, camera)),
   ]
-  const player = new Player(camera, walls, tickets, notice, machines, gates)
+  const player = new Player(camera, walls, ticket, notice, machines, gates)
   const at = name => {
     const { pitch = 0, ...spot } = spots[name]
     player.place({ ...spot, pitch })
@@ -65,7 +65,7 @@ function park() {
       for (const machine of machines) machine.step(0.05)
     }
   }
-  return { camera, walls, tickets, notice, gates, machines, player, at, run }
+  return { camera, walls, ticket, notice, gates, machines, player, at, run }
 }
 
 function disk() {
@@ -84,7 +84,7 @@ const doors = world => ({ office: !closed(world, 26, 17), side: !closed(world, 2
 
 // Everything the player can tell apart, seen from every spot in turn.
 function observe(world) {
-  const { player, notice, tickets, machines } = world
+  const { player, notice, ticket, machines } = world
   const offered = {}
   for (const name in spots) {
     world.at(name)
@@ -92,7 +92,7 @@ function observe(world) {
   }
   return {
     doors: doors(world), offered, goal: player.goal, items: player.items,
-    notice: notice.visible, tickets: tickets.map(({ visible }) => visible),
+    notice: notice.visible, ticket: ticket.visible,
     moved: machines.map(({ share }) => share),
     lying: machines.map(({ paper, caught }) => (paper ?? caught).visible),
   }
@@ -113,7 +113,7 @@ function expected({ pieces, ticket, posted }) {
     title: posted ? '門開了。' : whole ? '回出口去。' : found === 5 ? '去員工辦公室。'
       : found ? `還有${'四三兩一'[found - 1]}座設施沒找。` : '找找園裡的遊樂設施。',
     items: [...posted ? [] : ['notice'], ...ticket ? ['ticket'] : []],
-    notice: posted, tickets: [!ticket, !ticket],
+    notice: posted, ticket: !ticket,
   }
 }
 

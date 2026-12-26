@@ -101,7 +101,7 @@ function start() {
   const models = new Models(renderer, entrance.group, entrance.marks, entrance.areas, { carousel, cups, octopus, house: dummy, office: drawer, hand: flashlight, mirror, wheel })
   const climb = new Climb(entrance.group, camera)
   const rides = [carousel, cups, octopus, climb, dummy, drawer]
-  const player = new Player(camera, entrance.walls, entrance.tickets, entrance.notice, rides, gates)
+  const player = new Player(camera, entrance.walls, entrance.ticket, entrance.notice, rides, gates)
   const steps = new Steps()
   const straggler = new Straggler()
   const inspect = new Inspect()

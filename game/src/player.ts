@@ -47,7 +47,7 @@ export class Player {
   constructor(
     private camera: T.PerspectiveCamera,
     private walls: Wall[],
-    private tickets: T.Mesh[],
+    private ticket: T.Mesh,
     private notice: T.Object3D,
     private rides: Ride[],
     private gates: Gates,
@@ -63,7 +63,7 @@ export class Player {
     this.gates.side(!world.sideOpen)
     this.gates.exit(world.exitOpen)
     this.notice.visible = this.progress.posted
-    for (const ticket of this.tickets) ticket.visible = world.ticketOnGround
+    this.ticket.visible = world.ticketOnGround
   }
 
   load(progress: Progress) {
@@ -100,7 +100,7 @@ export class Player {
     if (this.ended) return ''
     if (this.ride) return this.ride.action
     if (canPost(this.progress) && this.facingBoard) return '貼啟事'
-    return !this.progress.ticket && this.tickets.some(({ position: p }) => (p.y < 0.5 || this.camera.position.z < p.z) && this.aims(p)) ? '拿票' : ''
+    return !this.progress.ticket && this.aims(this.ticket.position) ? '拿票' : ''
   }
 
   // Only what matters right here. The goal itself is shown separately.

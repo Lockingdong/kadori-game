@@ -1,10 +1,10 @@
 // Everything painted on a board. All of it is set in type and drawn here, and
 // then left out in the rain for fifteen years.
-import { brush, print } from './fonts'
-type Ctx = CanvasRenderingContext2D
-type Draw = (ctx: Ctx, width: number, height: number) => void
+import { brush } from './fonts'
+export type Ctx = CanvasRenderingContext2D
+export type Draw = (ctx: Ctx, width: number, height: number) => void
 
-function dice(seed: number) {
+export function dice(seed: number) {
   let now = seed * 7919 % 2147483647 || 1
   return () => (now = now * 16807 % 2147483647) / 2147483647
 }
@@ -138,80 +138,4 @@ export const tile = (text: string, seed: number): Draw => (ctx, w, h) => {
   ctx.fillRect(0, 0, w, h)
   weather(ctx, w, h, 60 + seed, 1.5)
   letters(ctx, text, w / 2, h * 0.5 + h * 0.3, h * 0.82, h, 60 + seed)
-}
-
-// The wall across the street: a night fair under a fan of rays.
-export const welcome: Draw = (ctx, w, h) => {
-  const horizon = h * 0.86, middle = w / 2
-  ctx.fillStyle = '#2c5557'
-  ctx.fillRect(0, 0, w, h)
-  ctx.fillStyle = '#38686a'
-  for (let i = 0; i < 22; i += 2) {
-    const a = Math.PI * (1 + i / 22), b = Math.PI * (1 + (i + 1) / 22)
-    ctx.beginPath()
-    ctx.moveTo(middle, horizon)
-    ctx.lineTo(middle + w * Math.cos(a), horizon + w * Math.sin(a))
-    ctx.lineTo(middle + w * Math.cos(b), horizon + w * Math.sin(b))
-    ctx.fill()
-  }
-  // A string of flags along the top.
-  const flags = 46, flag = w / flags
-  for (let i = 0; i < flags; i++) {
-    const hang = (x: number) => h * (0.045 + 0.05 * Math.abs(Math.sin(x / flags * Math.PI * 4)))
-    ctx.fillStyle = ['#b1503f', '#e0c88f', '#cf9a3f'][i % 3]
-    ctx.beginPath()
-    ctx.moveTo(i * flag + 2, hang(i))
-    ctx.lineTo((i + 1) * flag - 2, hang(i + 1))
-    ctx.lineTo((i + 0.5) * flag, hang(i + 0.5) + h * 0.085)
-    ctx.fill()
-  }
-  // Tents and a wheel at both ends.
-  for (const side of [-1, 1]) {
-    const x = middle + side * w * 0.415, y = h * 0.52, r = h * 0.25
-    ctx.strokeStyle = '#d8bf86'
-    ctx.lineWidth = h * 0.011
-    for (const share of [1, 0.88]) {
-      ctx.beginPath()
-      ctx.arc(x, y, r * share, 0, 7)
-      ctx.stroke()
-    }
-    ctx.beginPath()
-    for (let i = 0; i < 12; i++) {
-      ctx.moveTo(x, y)
-      ctx.lineTo(x + r * Math.cos(i * Math.PI / 6), y + r * Math.sin(i * Math.PI / 6))
-    }
-    for (const lean of [-1, 1]) {
-      ctx.moveTo(x, y)
-      ctx.lineTo(x + lean * r * 0.62, horizon)
-    }
-    ctx.stroke()
-    for (let i = 0; i < 12; i++) {
-      ctx.fillStyle = ['#b1503f', '#e0c88f', '#cf9a3f'][i % 3]
-      ctx.beginPath()
-      ctx.arc(x + r * Math.cos(i * Math.PI / 6), y + r * Math.sin(i * Math.PI / 6), h * 0.033, 0, 7)
-      ctx.fill()
-    }
-  }
-  ctx.fillStyle = '#8c3a2f'
-  ctx.fillRect(0, horizon, w, h - horizon)
-  ctx.fillStyle = '#e0c88f'
-  ctx.fillRect(0, horizon, w, h * 0.018)
-  ctx.textAlign = 'center'
-  ctx.lineJoin = 'round'
-  const line = (text: string, y: number, size: number, color: string, under: string, span: number) => {
-    ctx.font = `bold ${size}px ${brush}`
-    const chars = [...text]
-    for (const [i, char] of chars.entries()) {
-      const x = middle + span * w * (i / (chars.length - 1) - 0.5)
-      ctx.fillStyle = under
-      ctx.fillText(char, x + size * 0.045, y + size * 0.05)
-      ctx.strokeStyle = under
-      ctx.lineWidth = size * 0.05
-      ctx.strokeText(char, x, y)
-      ctx.fillStyle = color
-      ctx.fillText(char, x, y)
-    }
-  }
-  line('卡哆里樂園', h * 0.64, h * 0.36, '#f2e6c8', '#8c3a2f', 0.54)
-  weather(ctx, w, h, 97, 1.5, 0.35)
 }

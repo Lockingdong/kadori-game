@@ -2,6 +2,7 @@ import * as T from 'three'
 import { litByLamp } from './lantern'
 import { deepAt } from './reeds'
 import { fences, islands } from './route'
+import { growth } from './street'
 
 // Every plant and the ironwork on the low walls, put where route.ts keeps room for them. Each island is a mesh of its own, so what
 // is behind the camera costs nothing.
@@ -24,7 +25,7 @@ export function leafy(map: T.Texture, outline: T.Texture, alphaTest = 0.42) {
 export function plant(shape: (name: Name) => T.BufferGeometry, map: T.Texture, outline: T.Texture, steel: T.Material) {
   const green = leafy(map, outline)
   const all: T.Object3D[] = []
-  const add = (name: Name, puts: Put[]) => {
+  const add = (name: Name, puts: Put[], label: string = name) => {
     if (!puts.length) return
     const plain = name === 'fence'
     const mesh = new T.InstancedMesh(shape(name), plain ? steel : green, puts.length)
@@ -35,7 +36,7 @@ export function plant(shape: (name: Name) => T.BufferGeometry, map: T.Texture, o
       mesh.setMatrixAt(i, spot.matrix)
       if (!plain) mesh.setColorAt(i, tint)
     })
-    mesh.name = name
+    mesh.name = label
     all.push(mesh)
   }
   // The same garden every time.
@@ -79,6 +80,10 @@ export function plant(shape: (name: Name) => T.BufferGeometry, map: T.Texture, o
     add('tree', trees)
     add('tuft', tufts)
   }
+
+  // On and over the walls across the street. Kept on a slow machine too.
+  for (const kind of ['bush', 'tree', 'tuft'] as const)
+    add(kind, growth.filter(one => one.kind === kind).map(({ x, y, z, wide, high }) => grow(x, z, wide, high, -y)), 'street')
 
   for (const { x, z, wide, deep } of fences) {
     const long = wide || deep, count = Math.max(1, Math.round(long / 2)), way = wide ? 0 : 1

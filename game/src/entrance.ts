@@ -5,7 +5,8 @@ import { sheet, sheetSize } from './sheet'
 import { createGreybox, createTicket, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
 import { buildLeftovers } from './leftovers'
 import { buildRoute } from './route'
-import { tile, welcome } from './signwork'
+import { tile } from './signwork'
+import { buildStreet } from './street'
 import { buildHillside } from './park'
 
 // The five characters of the name stand between the six awnings. Both faces
@@ -22,16 +23,6 @@ function nameTiles({ box, panel, mark }: Greybox) {
     for (const side of [1, -1])
       panel(x, 5.75, 19 + side * 0.07, 1.36, 1.36, side > 0 ? 0 : Math.PI, 256, tile(name[side > 0 ? i : name.length - 1 - i], i + 9 * side))
   }
-}
-
-// The painted retaining wall, across the street from the exit gate.
-function welcomeWall({ solid, box, panel, surface }: Greybox) {
-  const x = -11, z = 37.2, width = 19, height = 5.4
-  surface('concrete', () => {
-    solid(x, z, width, 0.5, height, 0x8a7a55)
-    box(x, height + 0.05, z, width + 0.3, 0.18, 0.7, stone)
-  })
-  panel(x, height / 2, z - 0.27, width, height, Math.PI, 512, welcome)
 }
 
 // One low wall runs through the east gate post, on both sides of the gate.
@@ -75,7 +66,9 @@ const awningColors = [0x985a4d, 0x58806a, 0xb39a5c]
 
 // Two plain awnings span each bay, in the order seen from the street.
 export const awnings = Array.from({ length: 6 }, (_, i) => ({ x: -16.375 + i * 2.75, color: awningColors[i % 3] }))
-export const pillars = [-20, -12.25, -6.75, -1.25]
+// Brick on the side of the booth, plastered on both sides of the exit.
+export const pillars = [-20, -12.25]
+const plastered = [-6.75, -1.25]
 // The top of the paving here.
 export const ground = -0.02
 
@@ -119,8 +112,14 @@ function ticketPlaza(layout: Greybox) {
       box(x, 3.36, 20.72, 2.72, 0.34, 0.06, color)
     }
   })
+  surface('plaster', () => {
+    for (const x of plastered) {
+      solid(x, 19, 0.64, 3, 3.5, 0xcfc4a8)
+      box(x, 0.16, 19, 0.7, 0.36, 3.06, 0x8f8776)
+    }
+  })
   nameTiles(layout)
-  welcomeWall(layout)
+  buildStreet(layout)
   // The street ends at the canopy. The centre bay is a closed shutter.
   mark('entrance', () => {
     solid(-9.5, 19, 5.5, 0.35, 3.4, teal)
@@ -157,9 +156,6 @@ function ticketPlaza(layout: Greybox) {
   surface('concrete', () => solid(-1.25, 28.5, 0.2, 19, 0.65, stone))
   for (let z = 20; z <= 38; z++) box(-1.25, 1, z, 0.08, 1, 0.08, iron)
   box(-1.25, 1.46, 29, 0.09, 0.09, 18, iron)
-  mark('ground', () => box(-16.5, -0.042, 30, 30, 0.08, 8, 0x555458))
-  paved('road', -16.5, 30, 30, 8)
-  for (let x = -30; x < -2; x += 4) box(x, 0.002, 30, 2.4, 0.008, 0.11, ivory)
   return notice
 }
 
@@ -177,15 +173,10 @@ export function createEntrance() {
   buildHillside(layout)
   buildLeftovers(group, layout.walls)
 
-  function ticket(x: number, y: number, z: number) {
-    const paper = createTicket()
-    paper.position.set(x, y, z)
-    paper.rotation.y = -0.22
-    group.add(paper)
-    return paper
-  }
-  const tickets = [ticket(-15, 0.03, 14.32), ticket(-17.8, 0.99, 17.8)]
-  // On the sill, tilted to whoever stands at the window and the right way up for them.
-  tickets[1].rotation.set(-0.7, Math.PI - 0.22, 0)
-  return { ...layout.finish(), tickets, notice, beam, ambient }
+  // At the feet of whoever wakes up here.
+  const ticket = createTicket()
+  ticket.position.set(-15, 0.03, 14.32)
+  ticket.rotation.y = -0.22
+  group.add(ticket)
+  return { ...layout.finish(), ticket, notice, beam, ambient }
 }

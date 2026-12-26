@@ -1,5 +1,9 @@
 # 卡哆里｜開發交接
 
+**門口與門外街道已照實景重做（alpha.56–57），已推送到 GitHub `main`，等製作人看過。** 參考老照片與 2009 年街景：黃底紅胖字的園名牆，左邊有白欄杆階梯，背後是發黑長苔的高擋土牆，右邊接五幅設施壁畫，牆頂有欄杆、垂藤與大王椰子。出口兩側門柱由紅磚改成斑駁灰泥。街道仍走不出去，平常只隔著門看得到，五幅壁畫多半被門柱擋住。沒有放歡迎標語。
+
+**售票窗台的第二張票已拿掉（alpha.58），已推送到 GitHub `main`。** 只留腳邊那張，跟大綱一致。
+
 **尋人啟事已重畫（alpha.55），已推送到 GitHub `main`，等製作人看過。** 撕邊改成露出紙纖維的毛邊，只在撕開處有白邊。整張加外框，框線到撕口就斷。紙面有摺痕與水漬，開場的第一片縮小、微斜、有捲角。形狀、分片、文字、顏色與照片沒有改。
 
 **入園券已重畫（alpha.54），已推送到 GitHub `main`，等製作人看過。** 改成紅墨線畫、黑字的老票券，右側有「入園券」票根，背面透出正面的印痕。文字照大綱，沒有增減。
@@ -10,7 +14,7 @@
 
 **恐怖氛圍改版已做完全園，等製作人用電腦與 iPhone 看過**（[任務 N01～N03](docs/tasks.md)，看過才勾選）。改動已推送到 GitHub `main`。120 種順序的動線已重測。
 
-**仍是待驗候選版。** 版本 `0.1.0-alpha.55`，測試包用 `npm run pack` 產生。程式能做的都已做完。三輪完整遊玩模擬是 alpha.48 跑的，改版後沒有重跑。下一步照 [docs/hands-on.md](docs/hands-on.md) 實測，再做 K11 盲測。故事以[故事大綱 v1.0](docs/story-outline.md) 為準，舊故事文件在 `docs/archive/`。
+**仍是待驗候選版。** 版本 `0.1.0-alpha.58`，測試包用 `npm run pack` 產生。程式能做的都已做完。三輪完整遊玩模擬是 alpha.48 跑的，改版後沒有重跑。下一步照 [docs/hands-on.md](docs/hands-on.md) 實測，再做 K11 盲測。故事以[故事大綱 v1.0](docs/story-outline.md) 為準，舊故事文件在 `docs/archive/`。
 
 **新故事：** 樂園拆除前一晚，小宇拿著撕碎的尋人啟事找失蹤的孩子。五座設施（木馬、咖啡杯、八爪章魚、斷軌坡頂、鬼屋）各藏一片，順序自由，最後一片在辦公室。拼完才發現是自己，鏡中只有啟事與手電筒。回出口貼上啟事後離開，只有一個結局。以恐怖氛圍為主，不追逐、不突然驚嚇。
 
@@ -71,7 +75,7 @@
 
 **字型：** 兩套 OFL 字型裁成只含遊戲用字。改過任何文字都要重跑 `assets/fonts/cut.py`，`fonts.test.mjs` 會抓到漏字。原始字型不入庫。
 
-**共用表面：** `surfaces.py` 是水泥、灰泥、木板、鐵皮、地磚與樹葉，`cladding.ts` 的 `clad(名稱)` 套用，顏色仍由各物件決定。招牌的舊化在 `signwork.ts`，植栽與圍欄在 `garden.ts`。啟事照片由 `portrait.py` 算圖，`paper.ts` 的 `loadPortrait()` 在開始前載入，失敗就畫簡圖。
+**共用表面：** `surfaces.py` 是水泥、灰泥、木板、鐵皮、地磚與樹葉，`cladding.ts` 的 `clad(名稱)` 套用，顏色仍由各物件決定。招牌的舊化在 `signwork.ts`，門外的牆、階梯與椰子在 `street.ts`，牆上的畫在 `murals.ts`，園名胖字用筆畫座標畫成，不靠字型，植栽與圍欄在 `garden.ts`。啟事照片由 `portrait.py` 算圖，`paper.ts` 的 `loadPortrait()` 在開始前載入，失敗就畫簡圖。
 
 **模型：** `assets/models/` 的腳本用 Blender 產生 `game/public/assets/` 的 GLB。`models.ts` 載入後藏起 `greybox.ts` 以 `mark()` 標成同名的白模，以及 `name` 同名的單件，載入失敗就保留。會動的杯子掛在 `cups.cup`，會動的手臂與座艙掛在 `octopus.arm`、`octopus.cabin`。碰撞仍在 `entrance.ts` 與 `route.ts`，改尺寸時兩邊要一起改。木馬掛在 `carousel.turning` 下整座一起轉。新增模型要同步 `check.mjs` 的 `models`、`models.test.mjs` 與清冊。鏽色保持褐色，避免像血跡。`wear.py` 是花紋與舊化的共用工具，`look.py` 可算出單張檢查圖。三種杯色在 `cups.glb` 的同一張圖上下排列，`models.ts` 的 `bandShare` 要與 `cups.py` 的 `ROWS['band']` 一致。碎片旁的表面要保持偏暗，避免淺色掉漆混淆。
 
