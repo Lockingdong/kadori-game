@@ -40,6 +40,11 @@ export const trails: Point[][] = [
   [[71.8, 13], [79.6, 14.8], [83, 11.4]],
 ]
 const half = 1.05
+// Where a box of old tickets has spilled beside the fork, see litter.ts.
+export const spill = { x: -9.9, z: -17.5, r: 1.25 }
+// Little is left lying there, or it would hide the paper.
+const littered = (x: number, z: number) => x > -18 && x < -5.5 && z > -19.5
+const spilled = ({ x, z }: { x: number; z: number }) => Math.hypot(x - spill.x, z - spill.z) < spill.r
 
 type Round = { x: number; z: number; r: number }
 // No grass at all around the rides, at the foot of the stairs and of the ramp,
@@ -183,10 +188,12 @@ export function field() {
       const off = (random() + random() - 1) * 1.15, t = random()
       const x = a.x + t * (b.x - a.x) + off * Math.sin(along), z = a.z + t * (b.z - a.z) + off * Math.cos(along)
       if (bare(x, z)) continue
-      laid.push({ x, z, turn: along + between(-0.35, 0.35) + (random() < 0.2 ? Math.PI : 0), wide: between(0.7, 1.1), high: 1, light: between(0.7, 1.05) })
+      const put = { x, z, turn: along + between(-0.35, 0.35) + (random() < 0.2 ? Math.PI : 0), wide: between(0.7, 1.1), high: 1, light: between(0.7, 1.05) }
+      if (!k || !littered(x, z)) laid.push(put)
     }
   }
-  return { edge, inner, laid }
+  const kept = (one: Clump) => !spilled(one)
+  return { edge: edge.filter(kept), inner: inner.filter(kept), laid: laid.filter(kept) }
 }
 
 // Wild on the slope below the climb, right up to the raceway and over its

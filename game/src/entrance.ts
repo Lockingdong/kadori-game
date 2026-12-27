@@ -4,6 +4,7 @@ import { rides } from './progress'
 import { sheet, sheetSize } from './sheet'
 import { createGreybox, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
 import { buildLeftovers } from './leftovers'
+import { buildLitter } from './litter'
 import { buildRoute } from './route'
 import { tile } from './signwork'
 import { buildStreet } from './street'
@@ -172,6 +173,7 @@ export function createEntrance() {
   buildRoute(layout)
   buildHillside(layout)
   buildLeftovers(group, layout.walls)
+  const flutter = buildLitter(group, layout.walls)
 
-  return { ...layout.finish(), notice, beam, ambient }
+  return { ...layout.finish(), notice, beam, ambient, flutter }
 }

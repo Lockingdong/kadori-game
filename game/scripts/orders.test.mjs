@@ -22,13 +22,13 @@ const [{ output }] = await build({
     resolveId: id => id.endsWith(entry) ? '\0' + entry : undefined,
     load: id => id === '\0' + entry ? `
       export { PerspectiveCamera } from 'three'
-      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'octopus', 'climb', 'coaster', 'dummy', 'drawer', 'ground', 'reeds', 'crowd', 'glimpse', 'lantern']
+      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'octopus', 'climb', 'coaster', 'dummy', 'drawer', 'ground', 'reeds', 'crowd', 'glimpse', 'lantern', 'litter']
         .map(name => `export * from ${src(name)}`).join('\n')}` : undefined,
   }],
 })
 const {
   PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter, glimpse, glass,
-  Carousel, Cups, Octopus, Climb, Dummy, Drawer, pavedAt, trails, deepAt, crowd, climbEnd, climbZ, rides, newProgress, worldOf,
+  Carousel, Cups, Octopus, Climb, Dummy, Drawer, pavedAt, trails, deepAt, lostTickets, spill, crowd, climbEnd, climbZ, rides, newProgress, worldOf,
 } = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'))
 
 const orders = (left, done = []) => left.length ? left.flatMap(one => orders(left.filter(x => x !== one), [...done, one])) : [done]
@@ -316,6 +316,14 @@ test('踩出來的小路：每條都能順著走完，沒有東西擋住，路�
   for (const { name, x, z } of checkpoints) {
     assert.ok(deepAt(x, z) < 0, name)
   }
+})
+
+test('散落的舊票：都在路上或草根邊，越靠近票箱越密', () => {
+  const all = lostTickets()
+  assert.ok(all.length >= 400 && all.length <= 460, `${all.length} 張`)
+  for (const { x, z } of all) assert.ok(deepAt(x, z) < 0.35 || Math.hypot(x - spill.x, z - spill.z) < spill.r, `在草叢裡 ${x}, ${z}`)
+  const near = (from, to) => all.filter(({ z }) => z < from && z >= to).length
+  assert.ok(near(9, 1) < near(1, -7) && near(1, -7) < near(-7, -15))
 })
 
 // The ways between all places, the way someone would go who never sets foot in

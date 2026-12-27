@@ -367,7 +367,7 @@ function picture() {
   return canvas
 }
 
-function words() {
+function words(dated = true) {
   const { canvas, ctx } = plate()
   ctx.fillStyle = ctx.strokeStyle = ink
   // Fattened, as a sign painter's letters are when they are cut for printing.
@@ -384,6 +384,10 @@ function words() {
   ctx.strokeText('兒童票', 950, 128)
   ctx.lineWidth = 4
   ctx.strokeRect(824, 56, 252, 94)
+  if (!dated) {
+    rub(ctx, 7129, 0.6)
+    return canvas
+  }
   // Put on by hand with a rubber stamp.
   ctx.save()
   ctx.translate(950, 208)
@@ -534,3 +538,28 @@ function paint(back: boolean) {
 // Each side is painted once and shared by the park, the hand and the book.
 const faces: HTMLCanvasElement[] = []
 export const paintTicket = (back: boolean) => faces[+back] ??= paint(back)
+
+// What lies about in the park, small, faded and yellow: the front, and under it
+// the back. The date is gone and the back is empty, so it is never taken for a
+// clue or for his.
+export function paintLost() {
+  const both = document.createElement('canvas')
+  both.width = W / 2
+  both.height = H
+  const all = both.getContext('2d')!
+  for (const back of [false, true]) {
+    const { canvas, ctx } = plate()
+    paper(ctx, back ? '#dcc68a' : '#dfca8e', back ? 5501 : 79812)
+    ctx.globalCompositeOperation = 'multiply'
+    ctx.globalAlpha = back ? 0.08 : 0.6
+    ctx.drawImage(picture(), 2, -1.5)
+    ctx.globalAlpha *= 0.6
+    ctx.drawImage(words(false), 0, 0)
+    ctx.globalAlpha = 1
+    ctx.globalCompositeOperation = 'source-over'
+    age(ctx, 79812)
+    trim(ctx, 1990)
+    all.drawImage(canvas, 0, back ? H / 2 : 0, W / 2, H / 2)
+  }
+  return both
+}
