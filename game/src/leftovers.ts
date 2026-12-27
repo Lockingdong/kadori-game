@@ -110,7 +110,7 @@ function tricycle() {
 }
 
 // A stiff school satchel standing up, its flap towards +z.
-function satchel() {
+export function satchel() {
   const dark = 0x2b1d18, paint = 0xffffff
   const flap = new T.CylinderGeometry(0.095, 0.095, 0.235, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.55, 1).translate(0, 0.24, 0)
   return [
@@ -143,8 +143,9 @@ const tricycles = Array.from({ length: 6 }, (_, i): Place => {
   const angle = Math.PI + 0.02 + i * 0.13
   return { x: octopusYard.x + 9.7 * Math.sin(angle), z: octopusYard.z + 9.7 * Math.cos(angle), turn: angle + Math.PI, color: [0x8c3a2f, 0x48697a, 0xa88a35][i % 3] }
 })
-// Seven satchels against the wall of the platform, a hand apart.
-const satchels = Array.from({ length: 7 }, (_, i): Place => ({ x: 23.5 + i * 0.37, y: deck, z: -62.25, turn: Math.PI, color: i === 3 ? 0x5c241d : 0x4a3a30 }))
+// Seven places for satchels against the wall of the platform, a hand apart. The
+// middle one is gone: it hangs on the back of standee.ts.
+const satchels = [0, 1, 2, 4, 5, 6].map((i): Place => ({ x: 23.5 + i * 0.37, y: deck, z: -62.25, turn: Math.PI, color: 0x4a3a30 }))
 // Eight more chairs in a full ring, all facing its empty middle.
 const ring = Array.from({ length: 8 }, (_, i): Place => {
   const angle = (i + 0.5) * Math.PI / 4
