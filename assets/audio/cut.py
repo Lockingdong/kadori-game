@@ -75,7 +75,6 @@ loop('leaves', '0904/0904.ogg', 82, 20, 'highpass=450,lowpass=7000')
 loop('wind', '1051/1051.ogg', 82, 20, 'highpass=60,lowpass=2200')
 loop('birds', '3575/3575.ogg', 22, 20, 'highpass=1700,highpass=1700')
 loop('swing', '1094/1094.ogg', 9.6, 8, 'highpass=250,highpass=250')
-loop('truck', '2149/2149.ogg', 31, 18, 'highpass=45')
 
 METAL = 'wood-metal/x/'
 clips = {}

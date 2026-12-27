@@ -14,26 +14,20 @@ const radius = 0.24
 const eye = 1.18
 // Seconds between putting the notice up and the gate starting to move.
 export const gateAfter = 5.2
-// And between putting the finished notice away and the side door opening, long
-// enough to look before there is somewhere to go.
-export const sideAfter = 9
-const center = new T.Vector2()
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight'])
 
-type Action = Ride['action'] | '拿票' | '貼啟事'
+type Action = Ride['action'] | '貼啟事'
 
 export class Player {
   private stick = new T.Vector2()
   private fast = false
   private held = new Set<string>()
-  private ray = new T.Raycaster()
   private yaw = 0
   private pitch = 0
   checkpoint = checkpoints[0]
   progress = newProgress()
   // Called after every event worth saving. Walking out is not one of them.
   saved: (progress: Progress) => void = () => {}
-  took: () => void = () => {}
   found: (piece: Piece) => void = () => {}
   posted: () => void = () => {}
   left: () => void = () => {}
@@ -42,17 +36,19 @@ export class Player {
   // Out on the street. Loading always comes back inside.
   ended = false
 
-  get goal() { return this.ended ? { title: '', detail: '' } : goalOf(this.progress) }
+  get goal() {
+    if (this.ended) return { title: '', detail: '' }
+    if (this.gates.held) return { title: '辦公室的門都關著。', detail: '布滑下來了，後面有東西。' }
+    return goalOf(this.progress)
+  }
   get items() { return itemsOf(this.progress) }
   constructor(
     private camera: T.PerspectiveCamera,
     private walls: Wall[],
-    private ticket: T.Mesh,
     private notice: T.Object3D,
     private rides: Ride[],
     private gates: Gates,
   ) {
-    this.ray.far = 2.15
     this.sync()
   }
 
@@ -63,7 +59,6 @@ export class Player {
     this.gates.side(!world.sideOpen)
     this.gates.exit(world.exitOpen)
     this.notice.visible = this.progress.posted
-    this.ticket.visible = world.ticketOnGround
   }
 
   load(progress: Progress) {
@@ -71,6 +66,8 @@ export class Player {
     this.ended = false
     this.gates.finish()
     for (const ride of this.rides) ride.load(progress.pieces.includes(ride.piece))
+    // Coming back to the office is coming back to the mirror.
+    if (canPost(progress)) this.gates.hold()
     this.resume()
     this.sync()
     this.reset()
@@ -99,8 +96,7 @@ export class Player {
   get action(): Action {
     if (this.ended) return ''
     if (this.ride) return this.ride.action
-    if (canPost(this.progress) && this.facingBoard) return '貼啟事'
-    return !this.progress.ticket && this.aims(this.ticket.position) ? '拿票' : ''
+    return canPost(this.progress) && this.facingBoard ? '貼啟事' : ''
   }
 
   // Only what matters right here. The goal itself is shown separately.
@@ -110,7 +106,8 @@ export class Player {
     if (said) return said.message
     const world = worldOf(this.progress)
     if (!world.officeOpen && this.near(26, 16, 2)) return '辦公室鎖著。'
-    if (!world.sideOpen && this.near(20, 23.5, 2.5)) return '側門鎖著。'
+    if ((!world.sideOpen || this.gates.held) && this.near(20, 23.5, this.gates.held ? 1.4 : 2.5)) return '側門鎖著。'
+    if (this.gates.held && this.near(26, 17, 2)) return '門關著。'
     if (!world.exitOpen && !canPost(this.progress) && this.near(-4, 18.5, 2.6)) return '鐵門鎖著。'
     return ''
   }
@@ -119,12 +116,9 @@ export class Player {
     const { action, progress, ride } = this
     if (ride) {
       if (!ride.press() || !takePiece(progress, ride.piece)) return
-      if (ride.piece === 'office') this.gates.holdSide(sideAfter)
+      if (ride.piece === 'office') this.gates.hold()
       this.keep()
       this.found(ride.piece)
-    } else if (action === '拿票' && takeTicket(progress)) {
-      this.keep(false)
-      this.took()
     } else if (action === '貼啟事' && post(progress)) {
       // Not before there has been time to read what is now whole.
       this.gates.open(gateAfter)
@@ -132,6 +126,9 @@ export class Player {
       this.posted()
     }
   }
+
+  // Once it has been looked at.
+  pocketTicket() { if (takeTicket(this.progress)) this.keep(false) }
 
   // Saved at once. What follows is only shown.
   private keep(moved = true) {
@@ -239,12 +236,5 @@ export class Player {
       return
     }
     this.checkpoint = checkpoints.find(p => this.near(p.x, p.z, p.reach)) ?? this.checkpoint
-  }
-
-  private aims(point: T.Vector3) {
-    this.camera.updateMatrixWorld()
-    this.ray.setFromCamera(center, this.camera)
-    return !!this.ray.ray.intersectSphere(new T.Sphere(point, 0.2), new T.Vector3())
-      && this.camera.position.distanceTo(point) <= this.ray.far
   }
 }

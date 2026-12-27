@@ -2,7 +2,7 @@ import * as T from 'three'
 import { drawParts } from './paper'
 import { rides } from './progress'
 import { sheet, sheetSize } from './sheet'
-import { createGreybox, createTicket, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
+import { createGreybox, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
 import { buildLeftovers } from './leftovers'
 import { buildRoute } from './route'
 import { tile } from './signwork'
@@ -173,10 +173,5 @@ export function createEntrance() {
   buildHillside(layout)
   buildLeftovers(group, layout.walls)
 
-  // At the feet of whoever wakes up here.
-  const ticket = createTicket()
-  ticket.position.set(-15, 0.03, 14.32)
-  ticket.rotation.y = -0.22
-  group.add(ticket)
-  return { ...layout.finish(), ticket, notice, beam, ambient }
+  return { ...layout.finish(), notice, beam, ambient }
 }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { Reflector } from 'three/addons/objects/Reflector.js'
 import { model } from './flashlight'
+import { glimpse } from './glimpse'
 import { glass, lantern, litByLamp } from './lantern'
 import { picture } from './paper'
 import { rides } from './progress'
@@ -77,6 +78,8 @@ export class Mirror {
   private notice: T.Mesh
   private bare = false
   private time = slideTime
+  // Seconds it has been looked into since the sheet came down.
+  looked = 0
 
   constructor(group: T.Group) {
     const pane = new T.PlaneGeometry(glass.width, glass.height)
@@ -113,6 +116,7 @@ export class Mirror {
   set(bare: boolean) {
     this.bare = bare
     this.time = bare ? slideTime : 0
+    this.looked = 0
     lantern.mirrored.value = Number(bare)
     this.drape()
   }
@@ -139,7 +143,11 @@ export class Mirror {
     this.notice.visible = carried
     this.notice.position.set(x + ax * 0.34 + az * 0.26, view.position.y - 0.2, z + az * 0.34 - ax * 0.26)
     this.notice.rotation.set(-0.12, Math.atan2(ax, az), 0, 'YXZ')
-    if (!this.bare || this.time >= slideTime) return false
+    if (!this.bare) return false
+    if (this.time >= slideTime) {
+      this.looked += seconds * glimpse(view, this.notice.position)
+      return false
+    }
     this.time = Math.min(slideTime, this.time + seconds)
     this.drape()
     return true

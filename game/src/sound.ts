@@ -492,56 +492,6 @@ export class ParkSound {
     gain.setTargetAtTime(on ? birdLevel : 0, now, Math.max(0.01, seconds / 3))
   }
 
-  private truck?: { level: GainNode; stop: (at?: number) => void }
-  // The machines that will take the park down. From far off to close by.
-  approach(seconds: number) {
-    this.leave(0)
-    const ctx = this.context, now = ctx.currentTime
-    const level = ctx.createGain(), far = ctx.createBiquadFilter(), sources: AudioScheduledSourceNode[] = []
-    far.type = 'lowpass'
-    far.frequency.setValueAtTime(110, now)
-    far.frequency.exponentialRampToValueAtTime(620, now + seconds)
-    level.gain.setValueAtTime(0.004, now)
-    level.gain.exponentialRampToValueAtTime(0.3, now + seconds)
-    far.connect(level).connect(this.output)
-    // An excavator on its tracks, over an engine that is felt more than heard.
-    const tracks = ctx.createGain()
-    tracks.gain.value = 3.6
-    tracks.connect(far)
-    const machine = this.round('truck', tracks)
-    if (machine) sources.push(machine)
-    for (const [hz, share] of machine ? [[41, 0.22]] : [[41, 0.5], [61.5, 0.3], [83, 0.18]]) {
-      const engine = ctx.createOscillator(), gain = ctx.createGain()
-      engine.type = 'sawtooth'
-      engine.frequency.setValueAtTime(hz, now)
-      engine.frequency.linearRampToValueAtTime(hz * 1.12, now + seconds)
-      gain.gain.value = share
-      engine.connect(gain).connect(far)
-      sources.push(engine)
-    }
-    if (this.hiss && !machine) {
-      const tracks = ctx.createBufferSource(), gain = ctx.createGain()
-      tracks.buffer = this.hiss
-      tracks.loop = true
-      gain.gain.value = 0.35
-      tracks.connect(gain).connect(far)
-      sources.push(tracks)
-    }
-    for (const source of sources) if (source !== machine) source.start(now)
-    this.truck = { level, stop: at => sources.forEach(source => source.stop(at)) }
-  }
-  leave(seconds: number) {
-    const { truck } = this
-    if (!truck) return
-    this.truck = undefined
-    if (!seconds) return truck.stop()
-    const now = this.context.currentTime, { gain } = truck.level, at = gain.value
-    gain.cancelScheduledValues(now)
-    gain.setValueAtTime(at, now)
-    gain.linearRampToValueAtTime(0, now + seconds)
-    truck.stop(now + seconds)
-  }
-
   // How much of the night reaches the listener.
   surround(open: { life: number; wind: number }) {
     this.open = open

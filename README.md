@@ -2,7 +2,7 @@
 
 瀏覽器首發的單人心理恐怖短篇，AI 主導開發計畫 v0.10。已完成 [K05 咖啡杯與八爪章魚](game/README.md#k03-主線)，尚未開放遊玩。
 
-故事以[大綱 v1.0](docs/story-outline.md) 為準。開發里程碑 v0.1 至 Web 1.0 另計。事件條件及存檔以[遊戲狀態規格](docs/game-state.md)為準。
+故事以[大綱 v1.1](docs/story-outline.md) 為準。開發里程碑 v0.1 至 Web 1.0 另計。事件條件及存檔以[遊戲狀態規格](docs/game-state.md)為準。
 
 **開發進度**　[任務清單與驗收紀錄](docs/tasks.md)
 

@@ -50,15 +50,13 @@ test('五座設施任意順序都行，第五片才開辦公室，最後一片�
   }
 })
 
-test('門票隨時可拿，不影響門、目標與續玩位置', () => {
+test('門票只收一次，不影響門、目標與續玩位置', () => {
   for (let count = 0; count <= 6; count++) {
     const progress = newProgress()
     for (const piece of [...rides, 'office'].slice(0, count)) takePiece(progress, piece)
     const before = JSON.stringify([doors(progress), goalOf(progress), resumePoint(progress)])
-    assert.ok(worldOf(progress).ticketOnGround)
     assert.ok(takeTicket(progress))
     assert.equal(takeTicket(progress), false)
-    assert.equal(worldOf(progress).ticketOnGround, false)
     assert.deepEqual(itemsOf(progress), ['notice', 'ticket'])
     assert.equal(JSON.stringify([doors(progress), goalOf(progress), resumePoint(progress)]), before)
   }

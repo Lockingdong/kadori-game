@@ -3,11 +3,11 @@ import { wordsOn, type Piece } from './progress'
 import { boundsOf, type Part } from './sheet'
 import { paintTicket, ticketSize } from './ticket'
 
-const joinTime = 0.7, turnAt = 1.3, turnTime = 0.6
+const joinTime = 0.7, turnAt = 1.3, turnTime = 0.6, readTime = 1
 const smooth = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c) }
 
 // Something held up to look at: the notice being put together, or the ticket.
-// The park waits meanwhile. Progress was already saved when it was picked up.
+// The park waits meanwhile. A piece was already saved when it was picked up.
 export class Inspect {
   private canvas = document.querySelector<HTMLCanvasElement>('#inspect')!
   private words = document.querySelector<HTMLElement>('#words')!
@@ -48,7 +48,7 @@ export class Inspect {
 
   get action(): '拼上' | '收起' | '' {
     if (!this.show) return ''
-    if (this.show.kind === 'ticket') return this.time >= turnAt + turnTime ? '收起' : ''
+    if (this.show.kind === 'ticket') return this.time >= turnAt + turnTime + readTime ? '收起' : ''
     if (!this.show.add) return this.time > 0.6 ? '收起' : ''
     if (!this.joining) return '拼上'
     return this.time >= joinTime ? '收起' : ''
@@ -72,6 +72,8 @@ export class Inspect {
     const passed = (at: number) => before < at && this.time >= at
     if (this.show.kind === 'ticket') {
       if (passed(turnAt)) this.rustle()
+      // Who he is, before he finds out who is missing.
+      if (passed(turnAt + turnTime)) this.words.textContent = '這是我的票，\n上面有我的名字。'
     } else if (this.show.add && this.joining && passed(joinTime)) {
       this.rustle()
       this.words.textContent = wordsOn(this.show.add)

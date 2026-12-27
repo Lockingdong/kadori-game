@@ -1,6 +1,6 @@
 # 卡哆里｜音效來源清單
 
-2026-12-25 逐頁核對，每一項的頁面都標示 CC0，可商用、可修改、不必署名。製作人同意後已於同日下載全部 16 個檔案，原始檔放在 `assets/audio/source/`（不提交），剪好的 8 個檔案共約 1.15 MB，在 `game/public/assets/`。逐件權利見[清冊](../assets/register.csv)。
+2026-12-25 逐頁核對，每一項的頁面都標示 CC0，可商用、可修改、不必署名。製作人同意後已於同日下載當時的 16 個檔案（結尾的工程車後來移除），原始檔放在 `assets/audio/source/`（不提交），剪好的 7 個檔案共約 1.01 MB，在 `game/public/assets/`。逐件權利見[清冊](../assets/register.csv)。
 
 重新下載時，每個檔案各放一個資料夾，例如 `source/0997/0997.ogg`，壓縮檔解到 `source/wood-metal/x/`。再執行：
 
@@ -29,7 +29,6 @@ python3 assets/audio/cut.py
 | 0792.ogg | [Metal drawers #1](https://bigsoundbank.com/metal-drawers-1-s0792.html) | 0:24 | 0.69 MB | 辦公室卡住的抽屜 |
 | 1318.ogg | [Fast steps on concrete](https://bigsoundbank.com/fast-steps-on-concrete-s1318.html) | 1:02 | 2.05 MB | 水泥地腳步，拆成單步 |
 | 0854.ogg | [Steps in the short grass](https://bigsoundbank.com/steps-in-the-short-grass-s0854.html) | 0:31 | 1.12 MB | 草地腳步，拆成單步 |
-| 2149.ogg | [Excavator displacement](https://bigsoundbank.com/excavator-displacement-s2149.html) | 1:08 | 4.35 MB | 結尾逼近的拆除機具 |
 
 ## OpenGameArt
 
@@ -40,4 +39,4 @@ python3 assets/audio/cut.py
 
 ## 維持合成音
 
-遠方公路聲、旗繩敲桿聲、鏡布滑落與結尾的低頻，沒有找到更合適的錄音，沿用現有合成音再微調。
+遠方公路聲、旗繩敲桿聲與鏡布滑落，沒有找到更合適的錄音，沿用現有合成音再微調。

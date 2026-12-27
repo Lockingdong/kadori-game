@@ -6,7 +6,8 @@ export type Ride = typeof rides[number]
 export type Piece = Ride | 'office'
 
 export type Progress = {
-  // The old ticket by the booth. Nothing depends on it.
+  // The ticket with his own name on it, shown once at the start. Nothing
+  // depends on it, but whoever comes back without it is shown it then.
   ticket: boolean
   // In the order they were found. The last one tells where to resume.
   pieces: Piece[]
@@ -56,7 +57,6 @@ export function possible(saved: any): saved is Progress {
 
 export function worldOf(progress: Progress) {
   return {
-    ticketOnGround: !progress.ticket,
     // From the staff passage behind the haunted house.
     officeOpen: searched(progress) === rides.length,
     // From the office straight back to the entrance.

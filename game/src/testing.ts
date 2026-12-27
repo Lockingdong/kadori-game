@@ -13,7 +13,7 @@ type Place = { name: string; x: number; z: number; yaw: number; pitch: number }
 const places: Place[] = [...checkpoints, { name: '坡頂', x: climbEnd - 0.8, z: climbZ, yaw: -Math.PI / 2, pitch: 0 }]
 
 const stages: [string, () => Progress][] = [
-  ['剛開始', newProgress],
+  ['剛開始', () => ({ ...newProgress(), ticket: true })],
   ['五片齊全', () => ({ ticket: true, pieces: [...rides], posted: false })],
   ['啟事拼完', () => ({ ticket: true, pieces: [...rides, 'office'], posted: false })],
   ['已貼啟事', () => ({ ticket: true, pieces: [...rides, 'office'], posted: true })],

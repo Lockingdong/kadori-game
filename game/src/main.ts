@@ -28,9 +28,9 @@ import { Steps, Straggler } from './steps'
 import { bindSettings } from './settings'
 import { bindTesting, testing, testSpeed } from './testing'
 import { bindTouch } from './touch'
-import { Ending, streetFov, streetTime } from './ending'
+import { Ending } from './ending'
 import { createEntrance } from './entrance'
-import { gateAfter, Player, sideAfter } from './player'
+import { gateAfter, Player } from './player'
 import { ParkSound, type Floor } from './sound'
 import { Tapes } from './tapes'
 import { pavedAt } from './ground'
@@ -101,7 +101,7 @@ function start() {
   const models = new Models(renderer, entrance.group, entrance.marks, entrance.areas, { carousel, cups, octopus, house: dummy, office: drawer, hand: flashlight, mirror, wheel })
   const climb = new Climb(entrance.group, camera)
   const rides = [carousel, cups, octopus, climb, dummy, drawer]
-  const player = new Player(camera, entrance.walls, entrance.ticket, entrance.notice, rides, gates)
+  const player = new Player(camera, entrance.walls, entrance.notice, rides, gates)
   const steps = new Steps()
   const straggler = new Straggler()
   const inspect = new Inspect()
@@ -144,12 +144,16 @@ function start() {
   inspect.rustle = () => sound?.paper()
   // With his name on it everything falls silent, there and then.
   inspect.joined = piece => { if (piece === 'office') thin(0.4) }
-  opening.done = () => inspect.first(() => showHint())
-  // Already saved. The park waits until the paper is put away.
-  player.took = () => {
+  opening.done = () => inspect.first(showTicket)
+  function showTicket() {
     sound?.paper()
-    inspect.ticket(() => say('收進物品冊了。', 3))
+    inspect.ticket(() => {
+      player.pocketTicket()
+      say('收進物品冊了。', 3)
+      showHint()
+    })
   }
+  // Already saved. The park waits until the paper is put away.
   player.found = piece => {
     sound?.paper()
     inspect.join(piece, player.progress.pieces, () => {
@@ -163,9 +167,7 @@ function start() {
           mirror.reveal()
           sound?.slide(heardFrom(camera, glass.x, glass.z))
         } },
-        { at: 4.5, text: '' },
-        { at: sideAfter, text: '［側門打開的聲音］', run: () => sound?.sideGate() },
-      ], sideAfter + 3)
+      ], 4.5)
       sky.go('dawn', dawnTime)
     })
   }
@@ -179,6 +181,26 @@ function start() {
     ], gateAfter + swingTime + 5)
     sky.go('morning', dawnTime)
   }
+  // The office stays shut until whoever is in it has looked into the mirror.
+  // Heard from there again every so often, then said outright.
+  const lookTime = 2, takeIn = 1.5, callAfter = 12
+  let since = 0, calls = 0, taken = 0
+  function face(seconds: number) {
+    if (!gates.held) {
+      since = calls = taken = 0
+      return
+    }
+    if (mirror.looked >= lookTime) {
+      if ((taken += seconds) < takeIn) return
+      gates.release()
+      dirty = true
+      return effects.start([{ at: 0, text: '［側門打開的聲音］', run: () => sound?.sideGate() }], 3)
+    }
+    if ((since += seconds) < callAfter) return
+    since = 0
+    effects.start([{ at: 0, text: '［布滑動的聲音］', run: () => sound?.slide(heardFrom(camera, glass.x, glass.z)) }], 3)
+    if (++calls > 1) say('布滑下來了，後面有東西。', 4)
+  }
   function showFound(text: string) {
     if (text) foundLine.textContent = text
     foundLine.classList.toggle('shown', !!text)
@@ -190,20 +212,13 @@ function start() {
     ending.start()
     sky.go('sunrise', 2.4)
   }
-  // The street, with nobody there to hold the light.
+  // The park, with nobody there to hold the light.
   ending.cut = () => {
     player.stop()
     lantern.lampLevel.value = 0
-    camera.fov = streetFov
-    camera.updateProjectionMatrix()
-    sound?.approach(streetTime)
-    sound?.surround({ life: 1, wind: 0 })
-    effects.start([{ at: 3, text: '［工程車的聲音，越來越近］' }], 9)
+    sound?.surround({ life: 1, wind: 1 })
   }
-  ending.fade = seconds => {
-    sound?.leave(seconds)
-    sound?.wake(false, seconds)
-  }
+  ending.fade = seconds => sound?.wake(false, seconds)
   ending.done = () => {
     suspend('over')
     document.querySelector<HTMLElement>('#end')!.hidden = false
@@ -337,8 +352,9 @@ function start() {
       dirty = true
       ending.step(seconds, camera)
       if (ending.holding) {
-        effects.step(seconds)
         sky.step(seconds)
+        reeds.step(seconds, camera.position)
+        if (stirring()) wheel.step(seconds, camera)
         return updateCaption()
       }
     }
@@ -359,6 +375,7 @@ function start() {
     if (reeds.step(seconds, camera.position)) dirty = true
     if (house.step(seconds, worldOf(player.progress).sideOpen, camera.position)) dirty = true
     if (mirror.step(seconds, !player.progress.posted, camera)) dirty = true
+    face(seconds)
     effects.step(seconds)
     if (sky.changing) {
       sky.step(seconds)
@@ -606,7 +623,6 @@ function start() {
     inspect.close()
     showFound('')
     ending.stop()
-    sound?.leave(0)
     camera.fov = fov.valueAsNumber
     camera.updateProjectionMatrix()
     straggler.disarm()
@@ -672,7 +688,9 @@ function start() {
       sky.set(worldOf(next.progress).look)
       // Continuing an intact save has nothing to write yet.
       last.set(camera.position.x, camera.position.z)
-      if (next.fresh) opening.start()
+      // Left before the ticket had been seen, or from when it could be missed.
+      if (next.fresh || !next.progress.ticket && !next.progress.pieces.length) opening.start()
+      else if (!next.progress.ticket) showTicket()
       if (next.fresh || found.kind !== 'ok') store(next.progress, next.fresh)
     }
     hud.hidden = false
@@ -684,7 +702,7 @@ function start() {
     animation = requestAnimationFrame(frame)
     pauseButton.hidden = !touch
     if (travel) travel.opener.hidden = !touch
-    if (entering && !opening.active) showHint()
+    if (entering && !opening.active && !inspect.active) showHint()
     const silent = () => {
       if (timer !== session) return
       clearInterval(timer)
