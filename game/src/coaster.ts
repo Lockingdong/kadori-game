@@ -77,6 +77,14 @@ function layLines() {
 }
 const lines = layLines()
 
+// Where an old rope is made fast across the gap, on the side away from the park:
+// round the broken rail this side of it and round the one beyond. rag.ts strings
+// it. Both follow the bends that buildCoaster gives those two rails.
+export const ropeEnds = {
+  near: lines.climb[lines.climb.length - 1].clone().add(new T.Vector3(0.68, 0.09, -gauge - 0.1)),
+  far: lines.drop[0].clone().add(new T.Vector3(-0.72, 0.23, -gauge - 0.09)),
+}
+
 // Keeps planting off the track bed and out of the drop below the break.
 export function nearTrack(x: number, z: number, margin: number) {
   if (x > 44 && x < 70 && z > -80 && z < -56) return true

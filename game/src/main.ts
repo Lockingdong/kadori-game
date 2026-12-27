@@ -384,6 +384,8 @@ function start() {
     // The cabins in the wind, only while they are looked at.
     if (stirring() && wheel.step(seconds, camera)) dirty = true
     if (stirring() && entrance.flutter(seconds, camera.position)) dirty = true
+    // Close by, the piece in the wind is drawn all the time anyway.
+    if (!calm.matches && entrance.sway(seconds, camera, stirring())) dirty = true
     updateCaption()
   }
   // Not on a weak device, nor for whoever asked for less of it.
