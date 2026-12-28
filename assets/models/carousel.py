@@ -1,6 +1,7 @@
 # The carousel: `round` is the deck and all that stands on it, `roof` what it
 # carries, both with the origin in the middle on the ground, and `horse` one of
-# the twelve, with the origin on its pole at deck height, facing east. From the
+# the twelve, with the origin on its pole at deck height, facing east. `coat` is
+# what was left on one of them, from raincoat.py, with the same origin. From the
 # project root:
 #   blender --background --factory-startup --python assets/models/carousel.py
 # Writes game/public/assets/carousel.glb. The same seed gives the same file. Add
@@ -19,6 +20,7 @@ from mathutils.bvhtree import BVHTree  # noqa: E402
 from common import DECK, SEED, Shape, export, pictured, smooth, start  # noqa: E402
 from kit import (Atlas, Parts, aged, bake, base, bulb, cells, field3, leaves, length, line, mix_, occlude, pipe as pipe_,  # noqa: E402
                  planks, rounded, shade, spot, star, tube, turntable, wrap as wrap_)
+from raincoat import raincoat  # noqa: E402
 from wear import DEEP, GRIME, PRIMER, blend, field, flower, leaf, paint, weathered  # noqa: E402
 
 CREAM, GOLD, RED, TEAL, BLUE, PINK, LEAF, WOOD = map(paint, (0xe6d9ba, 0xb98f45, 0x9a3d30, 0x3c7573, 0x3f6286, 0xc98d7c, 0x6b8258, 0x7d6248))
@@ -582,17 +584,18 @@ def horse(folder):
     occlude(made, 0.45, 0.32)
     colour, height, metres = bake(made, horse_paint)
     made.data.materials.append(pictured('horse', colour, height, metres, metres, folder, 80))
+    return made
 
 
 start()
 with tempfile.TemporaryDirectory() as folder:
     round_part(pictured('round', *round_picture(), SECTOR, 4, folder, 76))
     roof_part(pictured('roof', *roof_picture(), PAIR, 8, folder, 74))
-    horse(folder)
+    raincoat(horse(folder), folder)
     export('carousel')
     if '--look' in sys.argv:
         from look import look
         if 'round' in sys.argv:
             look(sys.argv[-1], eye=(2, -12.5, 1.6), to=(0.5, 0, 2.3), only=['round', 'roof'])
         else:
-            look(sys.argv[-1], eye=(1.0, -2.9, 1.5), to=(0, 0, 1.0), only=['horse'])
+            look(sys.argv[-1], eye=(1.0, -3.6, 1.3), to=(0, 0, 1.15), only=['horse', 'coat'])

@@ -31,6 +31,8 @@ type Name = typeof first[number] | Later
 // Seconds before each new try.
 const waits = [2, 6, 20]
 const none = new T.Matrix4().makeScale(0, 0, 0)
+// The horse with a raincoat on it, of the twelve, counted from the south towards the east.
+const ridden = 5
 
 // The finished models, built by the scripts in assets/models. Only what is seen
 // changes: walls and everything that can be done stay with the code. Until a
@@ -185,7 +187,19 @@ export class Models {
       spot.rotation.y = angle
     })
     for (let i = 0; i < 12; i++) horses.setColorAt(i, new T.Color(coats[i * 5 % 4]))
-    const all = [...['round', 'roof'].map(name => new T.Mesh(part(name).geometry, painted(part(name)))), horses]
+    // A raincoat thrown over the one beside the piece. It starts out behind the
+    // middle, and whoever pushes the deck brings it round.
+    // Darker on the inside, which shows where an edge turns over.
+    const coat = new T.Group()
+    for (const [side, colour] of [[T.FrontSide, 0xffffff], [T.BackSide, 0x47433a]] as const) {
+      const cloth = painted(part('coat'))
+      cloth.side = side
+      cloth.color.set(colour)
+      coat.add(new T.Mesh(part('coat').geometry, cloth))
+    }
+    horses.getMatrixAt(ridden, coat.matrix)
+    coat.matrix.decompose(coat.position, coat.quaternion, coat.scale)
+    const all = [...['round', 'roof'].map(name => new T.Mesh(part(name).geometry, painted(part(name)))), horses, coat]
     this.rides.carousel.turning.add(...all)
     return all
   }

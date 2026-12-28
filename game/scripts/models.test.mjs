@@ -40,8 +40,8 @@ test('入口模型：公尺制、朝向與原點正確，與碰撞牆面相符',
 
 test('木馬模型：轉台在欄杆內、甲板高度不變，馬不碰到碎片', () => {
   const { bytes, images, parts } = read('carousel')
-  assert.deepEqual(Object.keys(parts).sort(), ['horse', 'roof', 'round'])
-  const { round, roof, horse } = parts
+  assert.deepEqual(Object.keys(parts).sort(), ['coat', 'horse', 'roof', 'round'])
+  const { round, roof, horse, coat } = parts
   assert.equal(round.min[1], 0)
   assert.ok(Math.max(...round.max.filter((_, i) => i !== 1), ...round.min.map(v => -v)) < 7.5, '欄杆在 7.9')
   // High enough to walk up to, and under the sign that hangs at 6.8.
@@ -49,10 +49,13 @@ test('木馬模型：轉台在欄杆內、甲板高度不變，馬不碰到碎�
   // The poles are 5.4 out and the piece lies 6.55 to 6.85 out.
   assert.ok(5.4 + Math.max(horse.max[2], -horse.min[2]) < 6, '馬太寬')
   assert.ok(horse.min[1] > 0.1 && horse.max[0] - horse.min[0] < 2.4)
+  // The raincoat lies flat over the saddle, never upright like a rider, and
+  // clear of the piece.
+  assert.ok(5.4 + coat.max[2] < 6 && coat.min[1] > 0.6 && coat.max[1] < 1.6, `雨衣 ${coat.min} ${coat.max}`)
   assert.ok(Object.values(parts).every(({ placed }) => placed))
-  assert.equal(images, 6)
-  assert.ok(round.faces + roof.faces + 12 * horse.faces < 110_000, '面數')
-  assert.ok(bytes < 1_700_000, `下載量 ${bytes}`)
+  assert.equal(images, 8)
+  assert.ok(round.faces + roof.faces + 12 * horse.faces + coat.faces < 110_000, '面數')
+  assert.ok(bytes < 2_000_000, `下載量 ${bytes}`)
 })
 
 test('咖啡杯模型：盤子蓋不住碎片露出的一角，把手轉動時碰不到旁邊', () => {
