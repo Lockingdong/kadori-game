@@ -10,7 +10,7 @@ export const brushed = '卡哆里樂園售票亭旋轉木馬咖啡杯八爪章�
 export async function loadFonts(version: string) {
   await Promise.all([['Kadori Print', 'print'], ['Kadori Brush', 'brush']].map(async ([family, file]) => {
     try {
-      document.fonts.add(await new FontFace(family, `url(/assets/${file}.woff2?v=${version})`).load())
+      document.fonts.add(await new FontFace(family, `url(assets/${file}.woff2?v=${version})`).load())
     } catch (error) {
       console.warn(`字型 ${file} 未載入，改用裝置的字型。`, error)
     }

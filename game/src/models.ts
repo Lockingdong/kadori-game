@@ -118,7 +118,7 @@ export class Models {
 
   private async fetch(name: Name, progress?: (share: number) => void) {
     try {
-      const { scene } = await new GLTFLoader().loadAsync(`/assets/${name}.glb?v=${this.version}`,
+      const { scene } = await new GLTFLoader().loadAsync(`assets/${name}.glb?v=${this.version}`,
         ({ loaded, total, lengthComputable }) => { if (lengthComputable) progress?.(0.95 * loaded / total) })
       const blocks: T.Object3D[] = []
       // The hand is drawn over the park, in a scene of its own. The wheel also

@@ -75,7 +75,7 @@ function paintChild(ctx: Ctx) {
 let copy: HTMLImageElement | undefined
 export async function loadPortrait(version: string) {
   const image = new Image()
-  image.src = `/assets/portrait.jpg?v=${version}`
+  image.src = `assets/portrait.jpg?v=${version}`
   try {
     await image.decode()
     copy = image

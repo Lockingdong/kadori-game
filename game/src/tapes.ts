@@ -21,7 +21,7 @@ export class Tapes {
 
   async load(version: string) {
     for (const name of names) {
-      const raw = await this.fetch(`/assets/${name}.mp3?v=${version}`)
+      const raw = await this.fetch(`assets/${name}.mp3?v=${version}`)
       if (!raw) continue
       if (this.ready) this.ready(name, raw)
       else this.raw.set(name, raw)
