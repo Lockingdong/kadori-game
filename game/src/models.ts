@@ -329,12 +329,14 @@ export class Models {
   private hand(part: (name: string) => Made) {
     const torch = part('torch'), { map, normalMap, normalScale } = torch.material
     const skin = new T.MeshLambertMaterial({ map, normalMap, normalScale, vertexColors: true })
-    const held = ['hand', 'torch'].map(name => new T.Mesh(part(name).geometry, skin))
-    this.rides.hand.hand.add(...held)
+    const fingers = new T.Mesh(part('hand').geometry, skin)
+    const barrel = new T.Mesh(torch.geometry, skin)
+    this.rides.hand.fingers.add(fingers)
+    this.rides.hand.torch.add(barrel)
     const other = new T.Mesh(torch.geometry, painted(torch))
     other.layers.set(mirrorOnly)
     this.rides.mirror.torch.add(other)
-    return [...held, other]
+    return [fingers, barrel, other]
   }
 
   // False brings the plain blocks back, to compare the two.

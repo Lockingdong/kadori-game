@@ -1,7 +1,7 @@
 import { distances, lags, type Carousel } from './carousel'
 import { darkness } from './daylight'
 import { climbEnd, climbZ } from './coaster'
-import { newProgress, rideNames, rides, searched as countSearched, type Progress } from './progress'
+import { newProgress, outdoors, rideNames, rides, searched as countSearched, type Progress } from './progress'
 import type { Models } from './models'
 import { checkpoints } from './route'
 
@@ -14,9 +14,11 @@ const places: Place[] = [...checkpoints, { name: '坡頂', x: climbEnd - 0.8, z:
 
 const stages: [string, () => Progress][] = [
   ['剛開始', () => ({ ...newProgress(), ticket: true })],
-  ['五片齊全', () => ({ ticket: true, pieces: [...rides], shaken: false, posted: false })],
-  ['啟事拼完', () => ({ ticket: true, pieces: [...rides, 'office'], shaken: true, posted: false })],
-  ['已貼啟事', () => ({ ticket: true, pieces: [...rides, 'office'], shaken: true, posted: true })],
+  ['四片齊全', () => ({ ...newProgress(), ticket: true, pieces: [...outdoors] })],
+  ['拿起手電筒', () => ({ ...newProgress(), ticket: true, hasLamp: true, pieces: [...outdoors] })],
+  ['五片齊全', () => ({ ...newProgress(), hasLamp: true, ticket: true, pieces: [...rides], shaken: false, posted: false })],
+  ['啟事拼完', () => ({ ...newProgress(), hasLamp: true, ticket: true, pieces: [...rides, 'office'], shaken: true, posted: false })],
+  ['已貼啟事', () => ({ ...newProgress(), hasLamp: true, ticket: true, pieces: [...rides, 'office'], shaken: true, posted: true })],
 ]
 
 export function bindTesting(actions: {
@@ -72,9 +74,10 @@ export function bindTesting(actions: {
   // Any order. Putting one back also takes back whatever came after all five.
   let now = newProgress()
   const pieceKeys = section('碎片（取得或放回）', rides.map(ride => button(rideNames[ride], () => {
-    const pieces = now.pieces.filter(piece => piece !== ride && piece !== 'office')
+    const pieces = now.pieces.filter(piece => piece !== ride && piece !== 'office' && piece !== 'house')
     if (!now.pieces.includes(ride)) pieces.push(ride)
-    leave(() => actions.load({ ticket: now.ticket, pieces, shaken: now.shaken && pieces.includes('climb'), posted: false }))
+    const hasLamp = pieces.includes('house') || pieces.length === outdoors.length && now.hasLamp
+    leave(() => actions.load({ ...newProgress(), ticket: now.ticket, pieces, hasLamp, shaken: now.shaken && pieces.includes('climb') }))
   })))
   // A preview only. The next piece or jump puts back what progress says.
   let searched = 0
@@ -105,6 +108,7 @@ export function bindTesting(actions: {
   function mark() {
     const set = (key: HTMLButtonElement, on: boolean) => on ? key.setAttribute('aria-current', 'true') : key.removeAttribute('aria-current')
     pieceKeys.forEach((key, i) => set(key, now.pieces.includes(rides[i])))
+    pieceKeys[rides.indexOf('house')].disabled = !outdoors.every(r => now.pieces.includes(r))
     darkKeys.forEach((key, i) => set(key, i === searched))
     sightKeys.forEach((key, i) => set(key, sights[i] === sight))
     lagKeys.forEach((key, i) => set(key, lags[i] === carousel.lag))

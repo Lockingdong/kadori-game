@@ -21,13 +21,13 @@ const [{ output }] = await build({
     name: 'park',
     resolveId: id => id.endsWith(entry) ? '\0' + entry : undefined,
     load: id => id === '\0' + entry ? `
-      export { Box3, PerspectiveCamera } from 'three'
-      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'ball', 'octopus', 'climb', 'coaster', 'quake', 'dummy', 'drawer', 'ground', 'reeds', 'crowd', 'glimpse', 'lantern', 'litter', 'redcloth', 'doorcloth']
+      export { Box3, PerspectiveCamera, Group } from 'three'
+      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'ball', 'octopus', 'climb', 'coaster', 'quake', 'dummy', 'drawer', 'ground', 'reeds', 'crowd', 'glimpse', 'flashlight', 'lantern', 'litter', 'redcloth', 'doorcloth']
         .map(name => `export * from ${src(name)}`).join('\n')}` : undefined,
   }],
 })
 const {
-  Box3, PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter, glimpse, glass,
+  Group, Flashlight, lantern, dropped, Box3, PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter, glimpse, glass,
   Carousel, Cups, Octopus, Climb, Dummy, Drawer, pavedAt, trails, deepAt, lostTickets, spill, crowd, climbEnd, climbZ, rides, newProgress, worldOf, fall, settled, cloth, hole, doorway,
   Quake, quakeAt, unsteady, shaking, hushed, swayAt, onClimb,
 } = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'))
@@ -99,19 +99,20 @@ function observe(world) {
 }
 
 // What the documents ask for at this point. `held` until the mirror is seen.
-function expected({ pieces, ticket, posted }, held) {
+function expected({ pieces, ticket, posted, hasLamp }, held) {
   const found = rides.filter(ride => pieces.includes(ride)).length, whole = pieces.includes('office')
   const verbs = {
     carousel: '按住推轉台', cups: '按住轉開杯子', octopus: '按住拉低座艙', climb: '拿碎片', house: '按住抽出碎片', office: '按住拉開抽屜',
   }
   const offered = {}
   for (const piece in verbs)
-    offered[piece] = pieces.includes(piece) || (piece === 'office' && found < 5) ? '' : verbs[piece]
+    offered[piece] = pieces.includes(piece) || (piece === 'house' && !hasLamp) || (piece === 'office' && found < 5) ? '' : verbs[piece]
   return {
     doors: { office: found === 5 && !held, side: whole && !held, exit: posted },
     offered: { ...offered, board: whole && !posted ? '貼啟事' : '' },
     title: held ? '辦公室的門都關著。' : posted ? '門開了。' : whole ? '回出口去。' : found === 5 ? '去員工辦公室。'
-      : found ? `還有${'四三兩一'[found - 1]}座設施沒找。` : '找找園裡的遊樂設施。',
+      : found === 4 ? hasLamp ? '進鬼屋找找。' : '去鬼屋看看。'
+      : found ? `還有${'三兩一'[found - 1]}座戶外設施沒找。` : '找找戶外的遊樂設施。',
     items: [...posted ? [] : ['notice'], ...ticket ? ['ticket'] : []],
     notice: posted,
   }
@@ -130,8 +131,8 @@ function check(world, progress, when, held = false) {
 const playing = park(), rebuilt = park()
 
 const resumes = { carousel: '旋轉木馬', cups: '咖啡杯', octopus: '八爪章魚', climb: '月台', house: '失物招領', office: '辦公室' }
-const pointAfter = ({ pieces, posted }) => {
-  const name = posted ? '出口' : resumes[pieces.at(-1)] ?? '售票亭'
+const pointAfter = ({ pieces, posted, hasLamp }) => {
+  const name = posted ? '出口' : hasLamp && pieces.length === 4 ? '鬼屋門內' : resumes[pieces.at(-1)] ?? '售票亭'
   return checkpoints.find(point => point.name === name)
 }
 
@@ -173,9 +174,9 @@ function take(world, piece, halfway) {
   world.run(40)
 }
 
-test('120 種順序：每一步的門、碎片與目標都對，重載後也一樣', () => {
-  const all = orders(rides)
-  assert.equal(all.length, 120)
+test('24 種順序：每一步的門、碎片與目標都對，重載後也一樣', () => {
+  const all = orders(rides.slice(0, 4)).map(order => [...order, 'house'])
+  assert.equal(all.length, 24)
   all.forEach((order, turn) => {
     const storage = disk(), save = new Save(() => storage, 'test'), { player } = playing
     let saves = 0
@@ -205,13 +206,20 @@ test('120 種順序：每一步的門、碎片與目標都對，重載後也一�
         assert.equal(doors(playing).exit, false)
         playing.run(gateAfter + swingTime + 0.1)
       } else {
+        if (event === 'house') {
+          player.place({ x: 52, z: 27.5, yaw: 0, pitch: 0 })
+          assert.equal(player.action, '拿起手電筒')
+          player.interact()
+          want.hasLamp = true
+          settled('拿起手電筒')
+        }
         take(playing, event, taken => reload(storage, taken ? { ...want, pieces: [...want.pieces, event] } : want,
           `${order.join(' → ')}，${event} ${taken ? '剛拿到' : '動到一半'}`))
         want.pieces.push(event)
       }
       settled(event)
     })
-    assert.equal(saves, want.pieces.length + 1 + Number(want.ticket))
+    assert.equal(saves, want.pieces.length + 2 + Number(want.ticket))
 
     // Out through the gate. That is not saved.
     const before = storage.getItem('kadori.save')
@@ -265,14 +273,16 @@ test('每個階段該去的地方都走得到，鎖著的地方走不到', () =>
       rebuilt.gates.release()
     }
     const reaches = reach(rebuilt)
-    for (const name of [...rides, 'board']) assert.ok(reaches(spots[name]), `走不到 ${name}`)
+    assert.equal(reaches(spots.house), progress.hasLamp)
+    for (const name of [...rides.slice(0, 4), 'board']) assert.ok(reaches(spots[name]), `走不到 ${name}`)
     assert.equal(reaches(spots.office), worldOf(progress).officeOpen, '辦公室')
     assert.equal(reaches(street), worldOf(progress).exitOpen, '門外')
     return reaches
   }
   for (const piece of [...rides, 'office']) {
     const reaches = look()
-    for (const ride of rides) assert.ok(reaches(pointAfter({ pieces: [ride] })), ride)
+    if (piece === 'house') { progress.hasLamp = true; look() }
+    for (const ride of rides.slice(0, 4)) assert.ok(reaches(pointAfter({ pieces: [ride] })), ride)
     progress.pieces.push(piece)
   }
   look()
@@ -299,7 +309,7 @@ test('方向鍵與 WASD 走得一樣，同時按不會更快', () => {
 test('踩出來的小路：每條都能順著走完，沒有東西擋住，路上也沒有草', () => {
   const { player, camera } = park()
   // With the side door of the office open.
-  player.load({ ticket: true, pieces: [...rides, 'office'], shaken: true, posted: false })
+  player.load({ ...newProgress(), hasLamp: true, ticket: true, pieces: [...rides, 'office'], shaken: true, posted: false })
   player.gates.release()
   for (const points of trails) for (const way of [points, [...points].reverse()]) {
     const [first, ...rest] = way
@@ -377,7 +387,7 @@ function wayFinder({ walls }, open) {
   }
 }
 
-test('120 種順序：每一段都只走小路就到得了，玩家實際走完', () => {
+test('24 種順序：每一段都只走小路就到得了，玩家實際走完', () => {
   const world = park(), { player, camera } = world
   const booth = checkpoints.find(({ name }) => name === '售票亭')
   const legs = new Map(), open = [], finders = new Map(), ways = new Map()
@@ -405,21 +415,23 @@ test('120 種順序：每一段都只走小路就到得了，玩家實際走完'
     assert.ok(Math.hypot(to.x - camera.position.x, to.z - camera.position.z) < 1.1, name)
     legs.set(name, long)
   }
-  const none = newProgress(), five = { ...none, pieces: [...rides] }, six = { ...none, pieces: [...rides, 'office'] }
-  for (const ride of rides) {
+  const none = newProgress(), four = { ...none, hasLamp: true, pieces: rides.slice(0, 4) }
+  const five = { ...four, pieces: [...rides] }, six = { ...five, pieces: [...rides, 'office'] }
+  for (const ride of rides.slice(0, 4)) {
     walk(`start ${ride}`, none, booth, spots[ride])
-    for (const other of rides) if (other !== ride) walk(`${ride} ${other}`, none, spots[ride], spots[other])
-    walk(`${ride} office`, five, spots[ride], spots.office)
+    for (const other of rides.slice(0, 4)) if (other !== ride) walk(`${ride} ${other}`, none, spots[ride], spots[other])
+    walk(`${ride} house`, four, spots[ride], spots.house)
   }
+  walk('house office', five, spots.house, spots.office)
   walk('office board', six, spots.office, spots.board)
-  const longs = orders(rides).map(order => {
+  const longs = orders(rides.slice(0, 4)).map(order => [...order, 'house']).map(order => {
     const stops = ['start', ...order, 'office', 'board']
     return [stops.slice(1).reduce((sum, to, i) => sum + legs.get(`${stops[i]} ${to}`), 0), order]
   }).sort(([a], [b]) => a - b)
-  assert.equal(longs.length, 120)
+  assert.equal(longs.length, 24)
   if (process.env.WAYS) {
     for (const [name, long] of legs) console.log(name, Math.round(long))
-    console.log('最短', Math.round(longs[0][0]), longs[0][1].join(), '最長', Math.round(longs[119][0]), longs[119][1].join())
+    console.log('最短', Math.round(longs[0][0]), longs[0][1].join(), '最長', Math.round(longs[23][0]), longs[23][1].join())
   }
 })
 
@@ -428,8 +440,9 @@ test('無臉人偶：互不重疊，走廊、失物招領與員工通道中間�
   for (const [i, a] of all.entries()) for (const b of all.slice(i + 1))
     assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.7, `${a.x}, ${a.z} 與 ${b.x}, ${b.z}`)
   const { player, camera } = park()
+  player.load({ ...newProgress(), hasLamp: true, pieces: rides.slice(0, 4) })
   const way = [[52, 29], [52, 18.2], [60.3, 17.9], [66.1, 17.8], [66.1, 14], [40, 14], [30, 14]]
-  for (const points of [way, [...way].reverse()]) {
+  for (const points of [way, [...way.slice(1).reverse(), [52, 26.5]]]) {
     player.place({ x: points[0][0], z: points[0][1], yaw: 0, pitch: 0 })
     for (const [x, z] of points.slice(1)) {
       for (let i = 0; i < 900 && Math.hypot(x - camera.position.x, z - camera.position.z) > 0.3; i++) {
@@ -440,6 +453,10 @@ test('無臉人偶：互不重疊，走廊、失物招領與員工通道中間�
       assert.ok(Math.hypot(x - camera.position.x, z - camera.position.z) <= 0.3, `走不到 ${x}, ${z}`)
     }
   }
+  player.place({ x: 52, z: 26.5, yaw: Math.PI, pitch: 0 })
+  player.setStick(0, 1)
+  for (let i = 0; i < 30; i++) player.step(0.05)
+  assert.ok(camera.position.z < 27 && player.progress.enteredHouse)
 })
 
 test('腳步：主要設施前是水泥地，草地上不是', () => {
@@ -673,4 +690,90 @@ test('大震動：中途回到檢查點就停止，走上坡不會觸發', () =>
   player.setStick(0, 0.5)
   assert.equal(player.step(0.05), true)
   assert.ok(hushed > shaking && swayAt(shaking).drop === 0)
+})
+
+test('鬼屋門口：升到頂才可拿燈，無燈擋在門內，途中重載直接開門', () => {
+  const world = park(), { player, camera, gates } = world
+  const progress = { ...newProgress(), pieces: rides.slice(0, 3) }
+  player.load(progress)
+  const atDoor = () => player.place({ x: 52, z: 27.6, yaw: 0, pitch: 0 })
+  const advance = () => {
+    player.setStick(0, 0.7)
+    for (let i = 0; i < 40; i++) player.step(0.05)
+    player.stop()
+  }
+  atDoor()
+  advance()
+  assert.ok(camera.position.z > 27 && !player.action)
+  world.at('climb')
+  player.interact()
+  atDoor()
+  gates.step(4)
+  assert.equal(player.action, '')
+  advance()
+  assert.ok(camera.position.z > 27)
+  rebuilt.player.load(structuredClone(progress))
+  assert.ok(rebuilt.gates.lampReady)
+  gates.step(1.1)
+  advance()
+  assert.ok(camera.position.z > 26 && camera.position.z < 27)
+  assert.equal(player.action, '拿起手電筒')
+  player.interact()
+  assert.ok(progress.hasLamp && !gates.lampReady)
+  advance()
+  assert.ok(camera.position.z < 25)
+})
+
+test('拿燈轉過彎就落門，重載或回安全點都在門內', () => {
+  const world = park(), { player, gates, camera } = world
+  let closedTimes = 0
+  player.closedBehind = () => closedTimes++
+  const progress = { ...newProgress(), pieces: rides.slice(0, 4), hasLamp: true }
+  player.load(progress)
+  player.place({ x: 53.8, z: 18.3, yaw: -Math.PI / 2, pitch: 0 })
+  player.key('KeyW', true)
+  for (let i = 0; i < 14; i++) player.step(0.05)
+  assert.equal(progress.enteredHouse, true)
+  assert.equal(closedTimes, 1)
+  assert.ok(gates.opening)
+  player.reset()
+  assert.ok(camera.position.z < 26)
+  player.load(structuredClone(progress))
+  assert.ok(closed(world, 52, 27))
+  assert.ok(camera.position.z < 26)
+  assert.equal(gates.opening, false)
+  assert.equal(player.action, '')
+  world.at('house')
+  assert.equal(player.action, '按住抽出碎片')
+})
+
+test('手電筒：同一支從地上拿起，掃過腳邊再抬高，減少動態時立即握穩', () => {
+  const group = new Group(), lamp = new Flashlight(group), torch = lamp.torch
+  const view = new PerspectiveCamera(70, 2, 0.1, 420)
+  view.position.set(52, 1.18, 27.8)
+  lamp.step(view, false, true)
+  assert.ok(group.getObjectById(torch.id))
+  assert.ok(lamp.hand.position.equals(dropped))
+  assert.equal(lamp.fingers.visible, false)
+  lamp.pick(view, false)
+  const y = []
+  for (let i = 0; i < 16; i++) {
+    lamp.step(view, true, false, 0.1)
+    y.push(lantern.lampTo.value.y)
+    assert.equal(lantern.lampLevel.value, 1)
+    assert.equal(lamp.torch, torch)
+    assert.equal(view.position.y, 1.18)
+  }
+  assert.ok(y[0] > 0 && y[9] < -0.25 && y[15] > 0)
+  assert.ok(!lamp.lifting && lamp.fingers.visible)
+  assert.equal(group.getObjectById(torch.id), undefined)
+  view.rotation.y = 0.9
+  lamp.step(view, true, false, 1 / 60)
+  const lagged = lantern.lampTo.value.clone()
+  lamp.pick(view, true)
+  assert.equal(lamp.lifting, false)
+  assert.ok(lagged.distanceTo(lantern.lampTo.value) > 0.05)
+  const still = lamp.hand.position.clone()
+  lamp.step(view, true, false, 0.1, true)
+  assert.ok(still.equals(lamp.hand.position))
 })

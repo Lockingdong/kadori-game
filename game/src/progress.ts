@@ -13,17 +13,30 @@ export type Progress = {
   pieces: Piece[]
   // The frame of the climb has given way, once, on the way down with its piece.
   shaken: boolean
+  hasLamp: boolean
+  enteredHouse: boolean
+  // Only for players who visited the house early in format 2.
+  earlyHouse?: boolean
   // The finished notice is up and the exit is open.
   posted: boolean
 }
 
-export const newProgress = (): Progress => ({ ticket: false, pieces: [], shaken: false, posted: false })
+export const newProgress = (): Progress => ({ ticket: false, pieces: [], shaken: false, hasLamp: false, enteredHouse: false, posted: false })
 
 export const searched = ({ pieces }: Progress) => rides.filter(ride => pieces.includes(ride)).length
 const complete = ({ pieces }: Progress) => pieces.includes('office')
 
+export const outdoors = rides.filter(r => r !== 'house')
+export const unlocked = ({ pieces }: Progress) => outdoors.every(r => pieces.includes(r))
+
+export function takeLamp(progress: Progress) {
+  if (!unlocked(progress) || progress.hasLamp) return false
+  return progress.hasLamp = true
+}
+
 export function canTake(progress: Progress, piece: Piece) {
   if (progress.pieces.includes(piece)) return false
+  if (piece === 'house') return unlocked(progress) && progress.hasLamp
   return piece !== 'office' || searched(progress) === rides.length
 }
 
@@ -51,21 +64,39 @@ export function post(progress: Progress) {
   return progress.posted = true
 }
 
-// Whether a saved record could have come from play, whatever the order.
+// Validate old files before applying the new order. Never discard a found piece.
+export function migrate(saved: any): Progress | undefined {
+  if (!Array.isArray(saved?.pieces)) return
+  const house = saved.pieces.indexOf('house')
+  const progress = { ...newProgress(), ...saved, hasLamp: house >= 0, enteredHouse: false }
+  delete progress.earlyHouse
+  if (house >= 0 && house < outdoors.length) progress.earlyHouse = true
+  if (possible(progress)) return progress
+}
+
 export function possible(saved: any): saved is Progress {
-  if (typeof saved?.ticket !== 'boolean' || typeof saved.posted !== 'boolean' || !Array.isArray(saved.pieces)) return false
-  // Missing in saves from before there was such a thing.
-  if (![undefined, false, true].includes(saved.shaken) || saved.shaken && !saved.pieces.includes('climb')) return false
+  if (!Array.isArray(saved?.pieces)) return false
+  for (const field of ['ticket', 'posted', 'shaken', 'hasLamp', 'enteredHouse'])
+    if (typeof saved[field] !== 'boolean') return false
+  if (saved.shaken && !saved.pieces.includes('climb')) return false
+  const early = saved.pieces.indexOf('house')
+  if ((saved.earlyHouse ?? false) !== (early >= 0 && early < outdoors.length)) return false
+  if (saved.hasLamp && !saved.earlyHouse && !unlocked(saved)) return false
+  if (saved.enteredHouse && !(saved.hasLamp && unlocked(saved))) return false
   const again = newProgress()
+  again.hasLamp = saved.hasLamp
   for (const piece of saved.pieces) {
     if (piece !== 'office' && !rides.includes(piece)) return false
-    if (!takePiece(again, piece)) return false
+    if (piece === 'house' && saved.earlyHouse && saved.hasLamp && !again.pieces.includes(piece))
+      again.pieces.push(piece)
+    else if (!takePiece(again, piece)) return false
   }
   return !saved.posted || complete(again)
 }
 
 export function worldOf(progress: Progress) {
   return {
+    houseOpen: unlocked(progress) && !progress.enteredHouse,
     // From the staff passage behind the haunted house.
     officeOpen: searched(progress) === rides.length,
     // From the office straight back to the entrance.
@@ -80,9 +111,12 @@ export const resumeAt = {
   carousel: '旋轉木馬', cups: '咖啡杯', octopus: '八爪章魚', climb: '月台', house: '失物招領', office: '辦公室',
 } as const
 
-export function resumePoint({ pieces, posted }: Progress) {
+export function resumePoint(progress: Progress) {
+  const { pieces, posted } = progress
   if (posted) return '出口'
-  const last = pieces.at(-1)
+  if (!complete(progress) && unlocked(progress) && progress.hasLamp)
+    return pieces.includes('house') ? '失物招領' : '鬼屋門內'
+  const last = pieces.filter(p => p !== 'house').at(-1)
   return last ? resumeAt[last] : '售票亭'
 }
 
@@ -98,9 +132,13 @@ export function goalOf(progress: Progress): Goal {
   const found = rides.filter(ride => progress.pieces.includes(ride))
   if (found.length === rides.length)
     return { title: '去員工辦公室。', detail: '從鬼屋的失物招領處往裡走，穿過員工通道。' }
-  if (!found.length) return { title: '找找園裡的遊樂設施。', detail: '啟事被撕碎了，其他部分應該還在園裡。先去哪裡都可以。' }
+  if (unlocked(progress)) return progress.hasLamp
+    ? { title: '進鬼屋找找。', detail: '往失物招領處走。' }
+    : { title: '去鬼屋看看。', detail: '門口有一支亮著的手電筒。' }
+  const left = outdoors.filter(r => !progress.pieces.includes(r)).length
+  if (!found.length) return { title: '找找戶外的遊樂設施。', detail: '啟事被撕碎了，其他部分應該還在園裡。先找戶外的四座設施。' }
   return {
-    title: `還有${['', '一', '兩', '三', '四'][rides.length - found.length]}座設施沒找。`,
+    title: `還有${['', '一', '兩', '三', '四'][left]}座戶外設施沒找。`,
     detail: '找過了：' + found.map(ride => rideNames[ride]).join('、') + '。',
   }
 }

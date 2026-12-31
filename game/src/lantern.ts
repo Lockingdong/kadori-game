@@ -32,7 +32,11 @@ export const lantern = {
   lampTo: { value: new T.Vector3(0, 0, -1) },
   lampLevel: { value: 0 },
   // What is left of the night's light deep inside the house.
-  gloom: { value: 0.3 },
+  lowBeam: { value: false },
+  shadowMapLamp: { value: null as T.DepthTexture | null },
+  shadowStep: { value: 0 },
+  shadowView: { value: new T.Matrix4() },
+  gloom: { value: 0 },
   // 1 while the mirror is uncovered and throws the beam back.
   mirrored: { value: 0 },
   // What is left of it everywhere. Set by daylight.ts, never by hand.
@@ -97,30 +101,59 @@ export const mistParts = /* glsl */`
 const parts = /* glsl */`
   varying vec3 vPlace;
   uniform sampler2D wear;
+  uniform bool lowBeam;
+  uniform sampler2D shadowMapLamp;
+  uniform mat4 shadowView;
+  uniform float shadowStep;
+  float shadeOfFigure(vec3 p) {
+    if (shadowStep == 0.0) return 1.0;
+    vec4 projected = shadowView * vec4(p, 1.0);
+    if (projected.w <= 0.0) return 1.0;
+    vec3 q = projected.xyz / projected.w * 0.5 + 0.5;
+    if (max(abs(q.x - 0.5), abs(q.y - 0.5)) >= 0.5 || q.z >= 1.0) return 1.0;
+    float depth = q.z - 0.00035 - shadowStep * 0.32 / projected.w;
+    if (shadowStep > 0.003)
+      return mix(0.2, 1.0, step(depth, texture2D(shadowMapLamp, q.xy).r));
+    vec2 h = vec2(shadowStep * 0.65, shadowStep * -0.65);
+    float lit = step(depth, texture2D(shadowMapLamp, q.xy + h.xx).r)
+              + step(depth, texture2D(shadowMapLamp, q.xy + h.xy).r)
+              + step(depth, texture2D(shadowMapLamp, q.xy + h.yx).r)
+              + step(depth, texture2D(shadowMapLamp, q.xy + h.yy).r);
+    return 0.1 + 0.225 * lit;
+  }
   uniform float gloom, dusk, mirrored;
   ${mistParts}
   float within(float v, float a, float b) { return step(a, v) * step(v, b); }
   float shadeAt(vec3 p) {
     if (p.y < -0.1 || p.y > 3.2 || p.z < 11.95 || p.z > 26.9) return 1.0;
     // The hall by the door keeps some light, the turn at its end does not.
-    float hall = mix(1.0, 0.6, smoothstep(27.0, 23.0, p.z));
+    float hall = mix(gloom, 1.0, smoothstep(25.8, 27.0, p.z));
     if (p.z > 20.05) return within(p.x, 49.9, 54.1) > 0.0 ? hall : 1.0;
-    if (p.z > 16.05) return within(p.x, 49.9, 67.95) > 0.0 ? mix(0.6, gloom, smoothstep(53.0, 57.0, p.x)) : 1.0;
+    if (p.z > 16.05) return within(p.x, 49.9, 67.95) > 0.0 ? gloom : 1.0;
     return within(p.x, 23.6, 67.95) > 0.0 ? mix(1.0, gloom, smoothstep(24.0, 30.0, p.x)) : 1.0;
   }
   // A bright middle, a soft rim, and a little spill so near ground never vanishes.
   float beam(vec3 from, vec3 to, vec3 p, vec3 facing, float strength) {
     vec3 ray = p - from;
     float far2 = dot(ray, ray);
-    ray /= sqrt(far2);
+    ray /= sqrt(max(0.0001, far2));
     float along = dot(ray, to);
-    float cone = smoothstep(0.86, 0.975, along) + 0.12 * smoothstep(0.2, 0.9, along);
+    // Broad tungsten spill around the hot spot and two faint reflector rings.
+    float cone = 0.24 * smoothstep(0.835, 0.964, along) + 0.77 * smoothstep(0.94, 0.997, along);
+    cone += 0.06 * (1.0 - smoothstep(0.0, 0.009, abs(along - 0.962)))
+          + 0.035 * (1.0 - smoothstep(0.0, 0.012, abs(along - 0.907)));
+    cone *= 1.0 - smoothstep(64.0, 144.0, far2);
     float slant = dot(facing, facing) > 0.0 ? 0.2 + 0.8 * max(0.0, -dot(facing, ray)) : 1.0;
     return cone * slant * strength / (20.0 + far2);
   }
   vec3 lampOn(vec3 p, vec3 facing) {
     if (lampLevel <= 0.0) return vec3(0.0);
-    float light = beam(lampAt, lampTo, p, facing, 62.0);
+    float light = beam(lampAt, lampTo, p, facing, 65.0);
+    if (lowBeam) {
+      if (p.z < 21.0 || p.x < 50.0 || p.x > 54.0) return vec3(0.0);
+      light *= 1.0 - smoothstep(0.28, 0.78, p.y);
+    }
+    if (light > 0.0) light *= shadeOfFigure(p);
     // Seen from the lamp's own image behind the glass, through its frame.
     if (mirrored > 0.0 && lampAt.x > 20.0 && lampAt.x < 29.0 && lampAt.z > 17.0 && lampAt.z < ${n(glass.z)} && p.z < ${n(glass.z - 0.02)}
       && p.z > 16.9 && p.x > 19.9 && p.x < 29.0 && p.y < 3.6) {
@@ -131,7 +164,7 @@ const parts = /* glsl */`
         * smoothstep(${n(glass.height / 2)}, ${n(glass.height / 2 - 0.12)}, off.y);
       light += open * beam(image, vec3(lampTo.xy, -lampTo.z), p, facing, 48.0);
     }
-    return lampLevel * light * vec3(1.0, 0.88, 0.68);
+    return lampLevel * light * vec3(1.0, 0.73, 0.43);
   }
 `
 
@@ -165,7 +198,9 @@ export function litByLamp<M extends T.MeshLambertMaterial | T.MeshBasicMaterial>
       .replace('#include <opaque_fragment>', `
         outgoingLight = outgoingLight * dusk * shadeAt(vPlace) + diffuseColor.rgb * lampOn(vPlace, ${facing});
         // wet
-        outgoingLight = mix(outgoingLight, mistColor, mistOver(cameraPosition, vPlace)) + beamOver(cameraPosition, vPlace);
+        // Outdoor fog must not light up the unlit corridor behind the door.
+        if (vPlace.z >= 27.0 || vPlace.z < 12.0 || vPlace.x < 50.0 || vPlace.x > 68.0)
+          outgoingLight = mix(outgoingLight, mistColor, mistOver(cameraPosition, vPlace)) + beamOver(cameraPosition, vPlace);
         #include <opaque_fragment>`)
   }
   material.customProgramCacheKey = () => 'lamp ' + wears + facing

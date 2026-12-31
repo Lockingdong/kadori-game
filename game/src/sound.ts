@@ -356,6 +356,25 @@ export class ParkSound {
     if (gave) this.ring(this.output, 130, now + 0.34, 0.16, 0.3, 'triangle')
   }
 
+  private shutterNode?: PannerNode
+  stopShutter() {
+    this.shutterNode?.disconnect()
+    this.shutterNode = undefined
+  }
+
+  shutter({ right, ahead, away }: Heard) {
+    this.stopShutter()
+    const now = this.context.currentTime, to = this.shutterNode = this.place()
+    to.positionX.value = right
+    to.positionZ.value = -ahead
+    const level = 0.34 / (1 + away * 0.018)
+    this.clip('gate', now, level, { to, rate: 0.68, below: 1400 })
+    for (let i = 0; i < 12; i++)
+      this.scrape(520 + 90 * (i % 3), now + 0.4 * i, level * 0.65, 0.48, to)
+    this.clip('stop', now + 4.8, level * 0.6, { to })
+    setTimeout(() => to.disconnect(), 6500)
+  }
+
   // A heavy sheet running down off the frame. The only thing to be heard.
   slide({ right, ahead }: Heard) {
     const now = this.context.currentTime, panner = this.place()

@@ -18,7 +18,7 @@ export class House {
   step(seconds: number, light: boolean, at: T.Vector3) {
     lookIn(at)
     const before = lantern.gloom.value
-    lantern.gloom.value += T.MathUtils.clamp((light ? 0.8 : 0.3) - before, -0.5 * seconds, 0.5 * seconds)
+    lantern.gloom.value += T.MathUtils.clamp((light ? 0.8 : 0) - before, -0.5 * seconds, 0.5 * seconds)
     return before !== lantern.gloom.value
   }
 }

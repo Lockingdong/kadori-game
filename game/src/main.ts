@@ -91,7 +91,7 @@ function start() {
   const house = new House(entrance.group)
   const mirror = new Mirror(entrance.group)
   mirror.watch(camera)
-  const flashlight = new Flashlight()
+  const flashlight = new Flashlight(entrance.group)
   const reeds = new Reeds(entrance.group)
   const gates = createGates(entrance.group, entrance.walls)
   const carousel = new Carousel(entrance.group, entrance.walls, entrance.marks.filter(mark => mark.name === 'carousel'), camera)
@@ -110,7 +110,7 @@ function start() {
   const opening = new Opening()
   const ending = new Ending()
   // Nothing can be done or looked at but what is shown.
-  const held = () => opening.active || inspect.active || ending.holding
+  const held = () => opening.active || inspect.active || flashlight.lifting || ending.holding
   const effects = new Cues()
   if (testing) player.testSpeed = testSpeed
   const hud = document.querySelector<HTMLElement>('#hud')!
@@ -156,11 +156,26 @@ function start() {
     })
   }
   // Already saved. The park waits until the paper is put away.
+  player.pickedUp = () => {
+    flashlight.pick(camera, calm.matches)
+    if (flashlight.lifting) {
+      const { x, z } = camera.position
+      player.place({ x, z, yaw: -0.24, pitch: 0.035 })
+    }
+    dirty = true
+  }
+  function shutter(opening: boolean) {
+    effects.start([{ at: 0, text: opening ? '［遠處的鐵捲門升起］' : '［身後的鐵捲門降下］',
+      run: () => sound?.shutter(heardFrom(camera, 52, 27)),
+    }], 5)
+  }
+  player.closedBehind = () => shutter(false)
   player.found = piece => {
     sound?.paper()
     inspect.join(piece, player.progress.pieces, () => {
       if (piece !== 'office') {
         thin(thinning)
+        if (piece !== 'house' && worldOf(player.progress).houseOpen) shutter(true)
         if (searched(player.progress) === 5) straggler.arm()
         return
       }
@@ -209,6 +224,7 @@ function start() {
   }
   player.left = () => {
     effects.stop()
+    sound?.stopShutter()
     showFound('')
     sound?.wake(true, 3)
     ending.start()
@@ -297,6 +313,7 @@ function start() {
   // whoever asked for less motion.
   function tremble(seconds: number) {
     if (quake.arrived(camera.position, player.climbing) && player.jolt()) {
+      sound?.stopShutter()
       quake.start()
       straggler.wait()
       effects.start([{ at: 0, text: '［整座鐵道重重晃了一下］', run: () => sound?.quake() }], 4)
@@ -398,7 +415,7 @@ function start() {
       gates.step(seconds)
       dirty = true
     }
-    flashlight.step(camera)
+    if (flashlight.step(camera, player.progress.hasLamp, gates.lampReady, seconds, calm.matches, quality.value === 'low')) dirty = true
     shelter(seconds)
     if (reeds.step(seconds, camera.position)) dirty = true
     if (house.step(seconds, worldOf(player.progress).sideOpen, camera.position)) dirty = true
@@ -445,11 +462,12 @@ function start() {
   function paint() {
     const { aside } = player
     camera.position.z += aside
-    renderer.render(scene, camera)
+    flashlight.shadows(renderer, quality.value === 'low')
+    renderer.render(scene, flashlight.lifting ? flashlight.pickView : camera)
     camera.position.z -= aside
     const { calls, triangles } = renderer.info.render
     Object.assign(drawn, { calls, triangles })
-    if (entrance.group.visible && !ending.outside) flashlight.draw(renderer, camera.aspect)
+    if (entrance.group.visible && !ending.outside && player.progress.hasLamp) flashlight.draw(renderer, camera)
   }
 
   function renderView() {
@@ -568,6 +586,7 @@ function start() {
   let state: 'title' | 'locking' | 'playing' | 'paused' | 'reading' | 'over' | 'failed' = 'title'
   const drop = () => rides.forEach(ride => ride.release())
   function interact() {
+    if (flashlight.lifting) return
     if (opening.active) opening.skip()
     else if (inspect.active) inspect.press()
     else player.interact()
@@ -642,7 +661,7 @@ function start() {
   }
 
   function openBook() {
-    if (state !== 'playing' || inspect.active || opening.active) return
+    if (state !== 'playing' || held()) return
     suspend('reading')
     open()
   }
@@ -662,8 +681,10 @@ function start() {
 
   // A jump must not carry over anything from the place or stage before it.
   function settle() {
+    flashlight.finish()
     gates.finish()
     effects.stop()
+    sound?.stopShutter()
     opening.stop()
     inspect.close()
     showFound('')
@@ -739,7 +760,7 @@ function start() {
       if (next.fresh || found.kind !== 'ok') store(next.progress, next.fresh)
     }
     hud.hidden = false
-    if (!ending.outside) flashlight.step(camera)
+    if (!ending.outside) flashlight.step(camera, player.progress.hasLamp, gates.lampReady, 0, calm.matches, quality.value === 'low')
     shelter()
     reeds.step(0, camera.position)
     renderView()
@@ -829,6 +850,7 @@ function start() {
     if (event.code === 'KeyE') drop()
   })
   reset.onclick = () => {
+    flashlight.finish()
     player.reset()
     quake.load(player.progress.shaken)
     camera.fov = fov.valueAsNumber

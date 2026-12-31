@@ -9,7 +9,7 @@ async function load(name, replace = code => code) {
   return 'data:text/javascript,' + encodeURIComponent(replace(code))
 }
 const progressUrl = await load('progress')
-const { newProgress, post, rides, takePiece, takeTicket } = await import(progressUrl)
+const { newProgress, post, rides, takeLamp, takePiece, takeTicket } = await import(progressUrl)
 const { Save } = await import(await load('save', code => code.replace(/(["'])\.\/progress\1/, JSON.stringify(progressUrl))))
 
 const main = 'kadori.save', backup = main + '.backup', broken = main + '.broken', old = main + '.v1'
@@ -32,11 +32,14 @@ const open = (storage, game = '1.0.0') => new Save(() => storage, game)
 // A game with this many pieces found, in the usual order.
 function at(count, posted = false) {
   const progress = newProgress()
-  for (const piece of [...rides, 'office'].slice(0, count)) assert.ok(takePiece(progress, piece))
+  for (const piece of [...rides, 'office'].slice(0, count)) {
+    if (piece === 'house') assert.ok(takeLamp(progress))
+    assert.ok(takePiece(progress, piece))
+  }
   if (posted) assert.ok(post(progress))
   return progress
 }
-const text = (progress, format = 2, game = '1.0.0') => JSON.stringify({ format, game, progress })
+const text = (progress, format = 3, game = '1.0.0') => JSON.stringify({ format, game, progress })
 const first = JSON.stringify({ format: 1, game: '0.1.0-alpha.27', progress: {
   stage: 'loop', hour: '02:00', clues: { poster_confirmed: false, photo_aligned: false, letter_read: false }, at_exit: false, retry_seen: false,
 } })
@@ -122,14 +125,14 @@ test('新局清除主檔與備份，壞檔先留原文', () => {
 })
 
 test('較新格式擋下，同格式的未知欄位保留', () => {
-  const newer = '{"format":3,"game":"0.2.0"}'
+  const newer = '{"format":4,"game":"0.2.0"}'
   for (const files of [{ [main]: newer, [backup]: text(at(2)) }, { [main]: '{', [backup]: newer }, { [backup]: newer }])
     assert.deepEqual(open(disk(files)).find(), { kind: 'newer', game: '0.2.0' })
 
   const storage = disk({ [main]: text({ ...at(1), token: true }) })
   const save = open(storage)
   const { progress } = save.find()
-  takePiece(progress, 'house')
+  assert.ok(takePiece(progress, 'cups'))
   save.write(progress)
   assert.equal(JSON.parse(storage.getItem(main)).progress.token, true)
 })
@@ -174,4 +177,25 @@ test('其他分頁存檔後不再寫入，清除網站資料則照常存', () =>
   two.write(at(4))
   assert.equal(two.stale, false)
   assert.deepEqual(open(storage).find().progress, at(4))
+})
+
+test('格式 2 的 120 種順序與每個中途存檔都保留，格式 3 擋下跳關', () => {
+  const orders = left => left.length ? left.flatMap(r => orders(left.filter(x => x !== r)).map(rest => [r, ...rest])) : [[]]
+  for (const order of orders(rides)) for (let i = 0; i <= 6; i++) {
+    const pieces = [...order, 'office'].slice(0, i)
+    const old = text({ ticket: true, pieces, posted: i === 6, shaken: pieces.includes('climb') }, 2)
+    const storage = disk({ [main]: old }), save = open(storage)
+    const { progress } = save.find()
+    assert.deepEqual(progress.pieces, pieces)
+    assert.equal(progress.hasLamp, pieces.includes('house'))
+    save.write(progress)
+    assert.equal(storage.getItem(main + '.v2'), old)
+    assert.deepEqual(open(storage).find().progress, progress)
+    for (const r of rides.slice(0, 4)) if (!pieces.includes(r)) assert.ok(takePiece(progress, r))
+    if (!progress.hasLamp) assert.ok(takeLamp(progress))
+    if (!pieces.includes('house')) assert.ok(takePiece(progress, 'house'))
+    if (i < 6) assert.ok(takePiece(progress, 'office'))
+  }
+  for (const bad of [{ hasLamp: true }, { enteredHouse: true }, { pieces: ['house'], hasLamp: true }])
+    assert.equal(open(disk({ [main]: text({ ...newProgress(), ...bad }) })).find().kind, 'lost')
 })

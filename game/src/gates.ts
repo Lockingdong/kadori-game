@@ -47,6 +47,36 @@ export function createGates(group: T.Group, walls: Wall[]) {
       block(wall, locked)
     }
   }
+  // The shutter rolls into its housing. Compress its slats under the lintel.
+  const entrance = { x: 52, z: 27, width: 4.1, depth: 0.14 }
+  const threshold = { ...entrance, z: 26.05 }
+  const shutter = new T.Group()
+  shutter.position.set(52, 0, 27)
+  const slats: T.BufferGeometry[] = []
+  for (let i = 0; i < 22; i++) {
+    slats.push(cube.clone().scale(4, 0.133, 0.075).rotateX(-0.15).translate(0, 0.064 + i * 0.13, 0))
+  }
+  shutter.add(new T.Mesh(mergeGeometries(slats), litByLamp(new T.MeshLambertMaterial({ color: 0x938a7d }), true)))
+  const rim = new T.Mesh(cube, stripe)
+  rim.scale.set(4, 0.08, 0.13)
+  shutter.add(rim)
+  group.add(shutter)
+  let waiting = false
+  let lift = 0, target = 0
+  function position(value: number) {
+    lift = value
+    const up = T.MathUtils.smoothstep(lift, 0, 1)
+    shutter.position.y = 0.15 + 2.7 * up
+    shutter.scale.y = 1 - 0.96 * up
+    block(entrance, lift < 1 || !target)
+  }
+  function house(open: boolean, carried: boolean, animate = false) {
+    target = Number(open)
+    waiting = open && !carried
+    block(threshold, !carried)
+    position(animate ? lift : target)
+  }
+  house(false, false)
   // The way in, never a way out.
   gate(-14.15, 19, 3.9, 1.1)(true)
   // From the staff passage, then from the office to the entrance.
@@ -77,13 +107,15 @@ export function createGates(group: T.Group, walls: Wall[]) {
 
   let time = swingTime
   return {
+    house,
+    get lampReady() { return waiting && lift === 1 },
     office(locked: boolean) { officeBars(locked || held) },
     side(locked: boolean) { sideBars(locked || held) },
     // Shut whatever progress says, from the next time it is followed.
     hold() { held = true },
     get held() { return held },
     release,
-    get opening() { return time < swingTime },
+    get opening() { return time < swingTime || lift !== target },
     // `after` some seconds.
     open(after = 0) {
       time = -after
@@ -92,11 +124,13 @@ export function createGates(group: T.Group, walls: Wall[]) {
     // Follows progress, except while it is swinging there by itself.
     exit(open: boolean) { if (time >= swingTime) swing(Number(open)) },
     step(seconds: number) {
+      if (lift !== target) position(T.MathUtils.clamp(target, lift - seconds / 5, lift + seconds / 5))
       if (time >= swingTime) return
       time = Math.min(swingTime, time + seconds)
       swing(T.MathUtils.smoothstep(time / swingTime, 0, 1))
     },
     finish() {
+      position(target)
       time = swingTime
       if (held) release()
     },

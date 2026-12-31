@@ -24,6 +24,7 @@ export const checkpoints = [
   { name: '出口', x: -4, z: 14, yaw: Math.PI, pitch: -0.06, reach: 4.4 },
   { name: '月台', x: 28.5, z: -65, yaw: -1.05, pitch: 0, reach: 4 },
   { name: '鬼屋', x: 52, z: 34, yaw: -0.45, pitch: 0.12, reach: 6.5 },
+  { name: '鬼屋門內', x: 52, z: 25.45, yaw: 0, pitch: -0.1, reach: 1.1 },
   { name: '失物招領', x: 60, z: 18.3, yaw: 0, pitch: 0, reach: 2.2 },
   { name: '辦公室', x: 25.5, z: 20.5, yaw: 1.8, pitch: 0, reach: 2.8 },
 ]

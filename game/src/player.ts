@@ -1,3 +1,4 @@
+import { dropped } from './flashlight'
 import type { Gates } from './gates'
 import { onClimb } from './coaster'
 import { boardAt } from './entrance'
@@ -7,7 +8,7 @@ import { steady, unsteady, type Sway } from './quake'
 import * as T from 'three'
 import type { Wall } from './greybox'
 import {
-  canPost, canTake, goalOf, itemsOf, newProgress, post, resumePoint, shake, takePiece, takeTicket, worldOf,
+  canPost, canTake, goalOf, itemsOf, newProgress, post, resumePoint, shake, takeLamp, takePiece, takeTicket, worldOf,
   type Piece, type Progress,
 } from './progress'
 
@@ -17,7 +18,7 @@ const eye = 1.18
 export const gateAfter = 5.2
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight'])
 
-type Action = Ride['action'] | '貼啟事'
+type Action = Ride['action'] | '貼啟事' | '拿起手電筒'
 
 export class Player {
   private stick = new T.Vector2()
@@ -37,6 +38,8 @@ export class Player {
   left: () => void = () => {}
   // Set only in test mode, where running also works on the climb.
   testSpeed = 0
+  pickedUp: () => void = () => {}
+  closedBehind: () => void = () => {}
   // Out on the street. Loading always comes back inside.
   ended = false
 
@@ -72,6 +75,7 @@ export class Player {
     for (const ride of this.rides) ride.load(progress.pieces.includes(ride.piece))
     // Coming back to the office is coming back to the mirror.
     if (canPost(progress)) this.gates.hold()
+    this.gates.house(worldOf(progress).houseOpen, progress.hasLamp)
     this.resume()
     this.sync()
     this.reset()
@@ -99,6 +103,7 @@ export class Player {
 
   get action(): Action {
     if (this.ended) return ''
+    if (this.gates.lampReady && this.near(dropped.x, dropped.z, 1.65)) return '拿起手電筒'
     if (this.ride) return this.ride.action
     return canPost(this.progress) && this.facingBoard ? '貼啟事' : ''
   }
@@ -119,10 +124,16 @@ export class Player {
   interact() {
     const { action, progress, ride } = this
     if (ride) {
+      const locked = !worldOf(progress).houseOpen
       if (!ride.press() || !takePiece(progress, ride.piece)) return
+      if (locked && worldOf(progress).houseOpen) this.gates.house(true, progress.hasLamp, true)
       if (ride.piece === 'office') this.gates.hold()
       this.keep()
       this.found(ride.piece)
+    } else if (action === '拿起手電筒' && takeLamp(progress)) {
+      this.gates.house(true, true)
+      this.keep()
+      this.pickedUp()
     } else if (action === '貼啟事' && post(progress)) {
       // Not before there has been time to read what is now whole.
       this.gates.open(gateAfter)
@@ -267,6 +278,15 @@ export class Player {
       this.left()
       return
     }
-    this.checkpoint = checkpoints.find(p => this.near(p.x, p.z, p.reach)) ?? this.checkpoint
+    const progress = this.progress
+    if (!progress.enteredHouse && progress.hasLamp && worldOf(progress).houseOpen
+      && pos.z > 16 && pos.z < 20 && pos.x > 54 && pos.x < 57 && !progress.pieces.includes('office')) {
+      progress.enteredHouse = true
+      this.gates.house(false, true, true)
+      this.keep()
+      this.closedBehind()
+    }
+    if (progress.enteredHouse && !worldOf(progress).sideOpen) return
+    this.checkpoint = checkpoints.find(p => (p.name !== '鬼屋門內' || progress.hasLamp) && this.near(p.x, p.z, p.reach)) ?? this.checkpoint
   }
 }

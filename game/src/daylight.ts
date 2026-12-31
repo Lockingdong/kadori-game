@@ -44,8 +44,8 @@ export type LookName = keyof typeof looks
 const colours = ['zenith', 'middle', 'horizon', 'glow', 'fog', 'beam', 'above', 'below', 'paint'] as const
 const levels = ['moon', 'sun', 'beamLevel', 'ambientLevel', 'mist', 'dusk', 'air'] as const
 
-// By how many of the five rides have been searched. The ground close by is left
-// to the flashlight, landmarks keep an outline against the sky, and the fog
+// By how many of the five rides have been searched. Without a lamp,
+// landmarks keep an outline against the sky, and the fog
 // closes in. `sight` is how many metres away it has swallowed the ground.
 export const darkness = [
   { dusk: 0.26, air: 0.5, sight: 25 }, { dusk: 0.23, air: 0.46, sight: 22 }, { dusk: 0.2, air: 0.42, sight: 19.5 },
@@ -93,7 +93,7 @@ export class Daylight {
   // `sight` only for trying out other fogs.
   darken(searched: number, seconds = 0, sight = darkness[searched].sight) {
     const { dusk, air } = darkness[searched]
-    this.night = { ...looks.night, dusk, air, mist: mistFor(sight) }
+    this.night = { ...looks.night, dusk: dusk * 0.8, air: air * 0.8, mist: mistFor(sight) }
     if (this.look === 'night') this.go('night', seconds)
   }
 

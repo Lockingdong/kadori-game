@@ -1,9 +1,9 @@
-import { newProgress, possible, type Progress } from './progress'
+import { migrate, newProgress, possible, type Progress } from './progress'
 
 // Raise only when a field is renamed, removed or changes meaning. New fields
 // just need a default in `parse`. Format 1 is the first story, whose events do
 // not exist any more. It is kept aside, never converted.
-const format = 2
+const format = 3
 const key = 'kadori.save'
 const backupKey = key + '.backup'
 const brokenKey = key + '.broken'
@@ -30,6 +30,10 @@ function parse(text: string): Parsed {
   if (!Number.isInteger(file?.format) || file.format < 1) return damaged
   if (file.format > format) return { kind: 'newer', game: typeof file.game === 'string' ? file.game : '' }
 
+  if (file.format === 2) {
+    const progress = migrate(file.progress)
+    return progress ? { kind: 'ok', progress } : damaged
+  }
   if (file.format < format) return { kind: 'old' }
   if (!possible(file.progress)) return damaged
   // Unknown fields stay, so a rollback does not drop what a later build added.
@@ -103,6 +107,8 @@ export class Save {
       for (const text of [storage.getItem(backupKey), current])
         if (text !== null && parse(text).kind === 'old') storage.setItem(oldKey, text)
       if (current !== null) {
+        if (parse(current).kind === 'ok' && JSON.parse(current).format === 2)
+          storage.setItem(key + '.v2', current)
         if (parse(current).kind === 'damaged') storage.setItem(brokenKey, current)
         else if (!this.replace) storage.setItem(backupKey, current)
       }
