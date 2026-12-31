@@ -55,7 +55,8 @@ export const crowd: Stand[][] = [
     { x: 55.2, z: 15.45, turn: PI, shroud: true },
     { x: 52.4, z: 12.6, turn: 0 },
     { x: 48.9, z: 15.45, turn: PI, arms: 'one' },
-    // The last one looks back the way everyone comes from.
+    // The last one looks back the way everyone comes from. The rest of the way is
+    // empty but for redcloth.ts.
     { x: 43.6, z: 12.75, turn: east, tilt: 0.1 },
   ],
 ]

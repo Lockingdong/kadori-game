@@ -61,7 +61,8 @@
 | 要改 | [鏡前遠景](../concept-art/scares/mirror-far.png)、[近景](../concept-art/scares/mirror-near.png) | 場景移到辦公室，手搖燈改成一般手電筒。鏡中沒有手和人，只有浮著的啟事與亮著的手電筒 |
 | 部分沿用 | [人物設定](../concept-art/family.png) | 小宇造型沿用但移除手錶，笑臉可作啟事照片底稿，家人不用 |
 | 僅供參考 | [營業入口](../concept-art/entrance-memory.png) | 只看建築，不再有回憶場景 |
-| 停用 | [等待分鏡](../concept-art/gate-storyboard.png)、`concept-art/scares/` 的 `booth-*`、`coaster-*`、`curtain-*`、`red-cloth-b2-*`、`concept-art/archive/` | 舊劇情、已停用的錯覺或舊稿，檔案保留 |
+| 部分沿用 | [紅布遠景](../concept-art/scares/red-cloth-b2-far.png)、[中景](../concept-art/scares/red-cloth-b2-mid.png)、[近景](../concept-art/scares/red-cloth-b2-near.png) | 只取紅布、護欄與有破洞的森林布景，由程式重新繪製，位置改在員工通道盡頭（alpha.80）。破屋頂、鐵網側牆與積水不用 |
+| 停用 | [等待分鏡](../concept-art/gate-storyboard.png)、`concept-art/scares/` 的 `booth-*`、`coaster-*`、`curtain-*`、`concept-art/archive/` | 舊劇情、已停用的錯覺或舊稿，檔案保留 |
 
 ## 缺圖清單
 

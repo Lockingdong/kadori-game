@@ -22,13 +22,13 @@ const [{ output }] = await build({
     resolveId: id => id.endsWith(entry) ? '\0' + entry : undefined,
     load: id => id === '\0' + entry ? `
       export { Box3, PerspectiveCamera } from 'three'
-      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'ball', 'octopus', 'climb', 'coaster', 'dummy', 'drawer', 'ground', 'reeds', 'crowd', 'glimpse', 'lantern', 'litter']
+      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'ball', 'octopus', 'climb', 'coaster', 'dummy', 'drawer', 'ground', 'reeds', 'crowd', 'glimpse', 'lantern', 'litter', 'redcloth', 'doorcloth']
         .map(name => `export * from ${src(name)}`).join('\n')}` : undefined,
   }],
 })
 const {
   Box3, PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter, glimpse, glass,
-  Carousel, Cups, Octopus, Climb, Dummy, Drawer, pavedAt, trails, deepAt, lostTickets, spill, crowd, climbEnd, climbZ, rides, newProgress, worldOf, fall, settled,
+  Carousel, Cups, Octopus, Climb, Dummy, Drawer, pavedAt, trails, deepAt, lostTickets, spill, crowd, climbEnd, climbZ, rides, newProgress, worldOf, fall, settled, cloth, hole, doorway,
 } = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'))
 
 const orders = (left, done = []) => left.length ? left.flatMap(one => orders(left.filter(x => x !== one), [...done, one])) : [done]
@@ -460,7 +460,8 @@ test('碰撞：擦到門柱或圍欄端頭會滑過去，正面撞牆不會穿�
     return camera.position
   }
   // The post beside the house's inner door, then the end of the fence by the ramp.
-  assert.ok(walk(66, 15.69, Math.PI / 2, 2).x < 63.5)
+  // Stuck on the post it would stop at 65.17; past it the canvas of doorcloth.ts stops it.
+  assert.ok(walk(66, 15.69, Math.PI / 2, 2).x < 64.7)
   assert.ok(walk(30.72, -41, 0, 2).z < -43.5)
   // Straight at the middle of the house's long wall.
   const { x, z } = walk(50, 10.5, south, 3)
@@ -532,4 +533,55 @@ test('咖啡杯的皮球：杯子一轉開就掉，停在碎片旁的轉台上�
     assert.ok(Math.hypot(now.out - 1.03, now.up - 1.62) > 0.13, `杯緣 ${t}`)
     last = now
   }
+})
+
+test('紅布與布景的破洞：沿著員工通道都疊成一個孩子，轉彎時分開', () => {
+  const eye = 1.18
+  // Where the hole appears on the plane of the cloth, as seen by the player.
+  const seen = (x, z) => {
+    const share = (x - cloth.x) / (x - hole.x)
+    return { off: z + (hole.z - z) * share - cloth.z, half: hole.wide / 2 * share,
+      low: eye + (hole.y - hole.high / 2 - eye) * share, high: eye + (hole.y + hole.high / 2 - eye) * share }
+  }
+  // Anywhere a player can walk from far off, and near the middle to the last steps.
+  for (let x = 66; x > 31.2; x -= 0.5) for (const z of x > 45 ? [13.75, 14, 14.25] : x > 36 ? [13.85, 14, 14.15] : [13.98, 14.02]) {
+    const { off, half, low, high } = seen(x, z)
+    assert.ok(Math.abs(off) < half, `${x}, ${z} 頭在領口上`)
+    assert.ok(low < cloth.top, `${x}, ${z} 頭與領口之間沒有空隙`)
+    assert.ok(high > 1.15 && high < 1.3, `${x}, ${z} 身高 ${high}`)
+  }
+  const { off, half } = seen(29.2, 14.8)
+  assert.ok(Math.abs(off) > 2 * half, '轉彎前頭已經滑開')
+  // The way past stays open, the railing does not.
+  const { player, camera } = park()
+  const walk = z => {
+    player.place({ x: 32, z, yaw: Math.PI / 2, pitch: 0 })
+    player.setStick(0, 0.5)
+    for (let i = 0; i < 200; i++) player.step(0.05)
+    return camera.position.x
+  }
+  assert.ok(walk(13.5) > 28.2)
+  assert.ok(walk(14.8) < 26)
+})
+
+test('通道入口的門簾：只能從中間穿過，穿過前看不到紅衣，穿過時正面對著', () => {
+  const { player, camera } = park(), free = doorway.gap / 2 - 0.24
+  for (let z = 12.5; z < 15.6; z += 0.1) {
+    player.place({ x: 65.8, z, yaw: Math.PI / 2, pitch: 0 })
+    player.setStick(0, 0.5)
+    for (let i = 0; i < 60; i++) {
+      player.step(0.05)
+      // Wherever someone starts, this is where they cross.
+      if (Math.abs(camera.position.x - doorway.x) < 0.1) assert.ok(Math.abs(camera.position.z - 14) <= free + 0.02, `${z}`)
+    }
+    if (Math.abs(z - 14) > 0.5) assert.ok(camera.position.x > doorway.x, `${z} 被門簾擋住`)
+  }
+  // From the curtain of lost property the line to the cloth runs into the canvas.
+  for (const [x, z] of [[66, 17.5], [66.5, 16.8], [66, 16], [66, 15]]) {
+    const at = z + (cloth.z - z) * (x - doorway.x) / (x - cloth.x)
+    assert.ok(Math.abs(at - 14) > doorway.gap / 2 + 0.24, `${x}, ${z}`)
+  }
+  // In the gap, as far to one side as it goes, the head is still on the cloth.
+  const off = free * (cloth.x - hole.x) / (doorway.x - hole.x)
+  assert.ok(off < 0.04)
 })

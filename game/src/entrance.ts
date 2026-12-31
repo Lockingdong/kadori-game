@@ -2,10 +2,12 @@ import * as T from 'three'
 import { drawParts } from './paper'
 import { rides } from './progress'
 import { sheet, sheetSize } from './sheet'
+import { buildDoorcloth } from './doorcloth'
 import { createGreybox, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
 import { buildLeftovers } from './leftovers'
 import { buildLitter } from './litter'
 import { buildRag } from './rag'
+import { buildRedCloth } from './redcloth'
 import { buildStandee } from './standee'
 import { buildTarp } from './tarp'
 import { buildRoute } from './route'
@@ -179,6 +181,8 @@ export function createEntrance() {
   const flutter = buildLitter(group, layout.walls)
   buildStandee(group, layout.walls)
   buildTarp(group, layout.walls)
+  buildRedCloth(group, layout.walls)
+  buildDoorcloth(group, layout.walls)
   const sway = buildRag(group)
 
   return { ...layout.finish(), notice, beam, ambient, flutter, sway }
