@@ -302,6 +302,13 @@ function start() {
     }
     return moved
   }
+  function bounce() {
+    const hard = cups.landed
+    if (!hard) return
+    const { x, z } = cups.ball.place
+    sound?.bounce(heardFrom(camera, x, z), hard)
+    if (hard === 1) effects.start([{ at: 0, text: '［東西落地的聲音］' }], 3)
+  }
   // The paper comes out in small jerks and is in hand once it is free.
   const jerks = 4
   function pull(seconds: number) {
@@ -361,6 +368,7 @@ function start() {
     walk(seconds)
     turn(seconds)
     pull(seconds)
+    bounce()
     if (climb.step(seconds)) dirty = true
     const { moved, rattled, gave } = drawer.step(seconds)
     if (moved) dirty = true

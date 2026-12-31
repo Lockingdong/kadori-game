@@ -21,14 +21,14 @@ const [{ output }] = await build({
     name: 'park',
     resolveId: id => id.endsWith(entry) ? '\0' + entry : undefined,
     load: id => id === '\0' + entry ? `
-      export { PerspectiveCamera } from 'three'
-      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'octopus', 'climb', 'coaster', 'dummy', 'drawer', 'ground', 'reeds', 'crowd', 'glimpse', 'lantern', 'litter']
+      export { Box3, PerspectiveCamera } from 'three'
+      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'ball', 'octopus', 'climb', 'coaster', 'dummy', 'drawer', 'ground', 'reeds', 'crowd', 'glimpse', 'lantern', 'litter']
         .map(name => `export * from ${src(name)}`).join('\n')}` : undefined,
   }],
 })
 const {
-  PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter, glimpse, glass,
-  Carousel, Cups, Octopus, Climb, Dummy, Drawer, pavedAt, trails, deepAt, lostTickets, spill, crowd, climbEnd, climbZ, rides, newProgress, worldOf,
+  Box3, PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter, glimpse, glass,
+  Carousel, Cups, Octopus, Climb, Dummy, Drawer, pavedAt, trails, deepAt, lostTickets, spill, crowd, climbEnd, climbZ, rides, newProgress, worldOf, fall, settled,
 } = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'))
 
 const orders = (left, done = []) => left.length ? left.flatMap(one => orders(left.filter(x => x !== one), [...done, one])) : [done]
@@ -487,4 +487,49 @@ test('看鏡子：站在前面看得到啟事才算數，背對不算，站旁�
     assert.equal(look(x, z, south), 0, '還站在抽屜前沒轉頭')
   }
   assert.equal(look(glass.x, glass.z + 2, 0), 0)
+})
+
+test('咖啡杯的皮球：杯子一轉開就掉，停在碎片旁的轉台上，讀檔後也在那裡', () => {
+  const { machines: [, cups], at, camera } = park(), { ball } = cups
+  const where = () => ball.place.toArray()
+  // Behind the middle of the cup until the cup has been rolled.
+  assert.ok(where()[2] < cups.cup.position.z - 0.5)
+  at('cups')
+  cups.press()
+  for (let t = 0; cups.share < 1; t += 0.05) {
+    assert.ok(t < 8 && !ball.falling && where()[1] > 1.7, '杯子還沒轉開')
+    cups.step(0.05)
+  }
+  assert.ok(ball.falling && where()[2] > cups.cup.position.z, '轉到面前就掉')
+  let hits = 0
+  for (let t = 0; t < settled + 0.1; t += 0.05) {
+    if (ball.falling) assert.equal(cups.action, '', '掉完才能拿碎片')
+    cups.step(0.05)
+    if (cups.landed) hits++
+    const [x, y, z] = where()
+    assert.ok(y >= 0.68 && y < 1.95, `高度 ${y}`)
+    assert.ok(Math.hypot(x - camera.position.x, z - camera.position.z) > 0.9, '不碰到玩家')
+  }
+  assert.equal(hits, 3)
+  assert.ok(settled < 1.6, '不讓玩家久等')
+  assert.equal(cups.action, '拿碎片')
+  const rest = where(), [x, y, z] = rest
+  assert.ok(Math.abs(y - 0.685) < 0.001)
+  assert.ok(Math.hypot(x - 52, z + 19) < 6.7, '留在轉台上')
+  assert.ok(Math.hypot(x - cups.cup.position.x, z - cups.cup.position.z) > 1.2, '不碰盤子')
+  assert.ok(x - 0.145 > new Box3().setFromObject(cups.paper).max.x, '不壓到碎片')
+  assert.ok(cups.press())
+  cups.step(1)
+  assert.deepEqual(where(), rest)
+  cups.load(true)
+  assert.deepEqual(where(), rest)
+  cups.load(false)
+  assert.ok(where()[1] > 1.7)
+  // Never through the rim on the way, and no jumps.
+  for (let t = 0, last = fall(0); t < settled; t += 0.01) {
+    const now = fall(t)
+    assert.ok(Math.hypot(now.out - last.out, now.up - last.up) < 0.07, `${t}`)
+    assert.ok(Math.hypot(now.out - 1.03, now.up - 1.62) > 0.13, `杯緣 ${t}`)
+    last = now
+  }
 })

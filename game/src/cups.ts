@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { Ball } from './ball'
 import { gold, iron, teal } from './greybox'
 import { Effort } from './handling'
 import { litByLamp } from './lantern'
@@ -6,7 +7,8 @@ import { torn } from './pieces'
 import { heardFrom, standing, type Ride } from './ride'
 
 // The piece lies under the cup nearest the path. The cup is round, so it is
-// rolled aside along the deck. Nothing here is ever out of the ordinary.
+// rolled aside along the deck. What looks like a head
+// in that cup is in ball.ts.
 const centre = { x: 52, z: -19 }, ring = 5.5
 const aside = 0.42, roll = 1.9, held = -0.75
 const spot = { x: 52, z: -11.6 }
@@ -16,6 +18,9 @@ export class Cups implements Ride {
   readonly work = new Effort(3)
   // The finished cup is hung in here by models.ts.
   readonly cup = new T.Group()
+  readonly ball = new Ball()
+  // How hard the ball has just come down, if it has.
+  landed = 0
   private paper = torn('cups')
 
   constructor(scene: T.Object3D, private camera: T.Camera) {
@@ -31,6 +36,7 @@ export class Cups implements Ride {
     add(drum, gold, [0, 1.53, 0], [1.1, 0.12, 1.1])
     add(drum, iron, [0, 1.6, 0], [0.86, 0.05, 0.86])
     add(cube, gold, [0, 1.05, 1.14], [0.1, 0.4, 0.26])
+    this.cup.add(this.ball.group)
     // One end shows from the path.
     this.paper.position.set(52, 0.57, -12.62)
     this.paper.rotation.set(-Math.PI / 2, 0, 0)
@@ -43,12 +49,15 @@ export class Cups implements Ride {
     this.work.pressed = false
     if (taken) this.work.finish()
     this.paper.visible = !taken
+    this.ball.set(taken)
     this.show()
   }
 
   get share() { return this.work.share }
   get action() {
     if (!this.paper.visible || !standing(this.camera, spot.x, spot.z, 0, 1.2)) return ''
+    // Taking it would stop the ball in the air.
+    if (this.ball.falling) return ''
     return this.work.done ? '拿碎片' : '按住轉開杯子'
   }
   readonly message = ''
@@ -64,8 +73,11 @@ export class Cups implements Ride {
 
   step(seconds: number) {
     if (this.work.pressed && !this.action) this.release()
-    if (!this.work.step(seconds)) return false
+    const { moved, hard } = this.ball.step(seconds)
+    this.landed = hard
+    if (!this.work.step(seconds)) return moved
     this.show()
+    if (this.work.done) this.ball.drop()
     return true
   }
 

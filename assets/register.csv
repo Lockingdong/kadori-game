@@ -30,7 +30,7 @@ swing.mp3,音效,設施轉動的吱嘎聲,是,Joseph Sardin，BigSoundBank 1094,
 effects.mp3,音效,腳步、紙張、抽屜、鐵門、停止與敲擊聲,是,Joseph Sardin，BigSoundBank 1318、0854、0785、0792、2355、2357、1094；rubberduck，OpenGameArt「100 CC0 metal and wood SFX」,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
 print.woff2（Cactus Classical Serif）,字體,介面、啟事、門票與告示,是,The Cactus Classical Serif Project Authors，Google Fonts,2026-12-25,否,SIL OFL 1.1，須附版權與授權全文,可,由 assets/fonts/cut.py 裁成只含遊戲用字，改名為 Kadori Print。授權隨包附於 assets/fonts.txt，名單有連結。原始檔不入庫
 brush.woff2（LXGW WenKai TC Bold）,字體,手寫招牌,是,The LXGW WenKai Project Authors，Google Fonts,2026-12-25,否,SIL OFL 1.1，須附版權與授權全文,可,由 assets/fonts/cut.py 裁成只含招牌用字，改名為 Kadori Brush。授權隨包附於 assets/fonts.txt，名單有連結。原始檔不入庫
-芒草、嬰兒車、小椅子、雨傘、三輪車、帆布與書包（game/src/reeds.ts、leftovers.ts、tarp.ts）,程式造型,全園的空地與遺留物,是,卡哆里製作組,2026-12-25,是,專案自有,可,執行時由程式產生，沒有外部素材
+芒草、嬰兒車、小椅子、雨傘、三輪車、帆布、書包、皮球與鐵桶（game/src/reeds.ts、leftovers.ts、tarp.ts、ball.ts）,程式造型,全園的空地與遺留物,是,卡哆里製作組,2026-12-25,是,專案自有,可,執行時由程式產生，沒有外部素材
 系統字型（Songti TC、Noto Serif TC、PMingLiU 與 serif、sans-serif、monospace）,字體,內附字型載入失敗時的備用字,否，只引用名稱,玩家裝置內建,不適用,否,不散布字型檔,可,各裝置字形不同。若改為內嵌字型、輸出成圖片或製作商店圖，須另查該字型授權
 concept-art/archive/bench-storyboard-v1.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-18（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），提示詞與參考圖未記錄
 concept-art/archive/coaster-v1.png,概念圖,開發參考,否,未記錄,2026-12-16（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，參考照片見 sources.csv，照片權利未確認

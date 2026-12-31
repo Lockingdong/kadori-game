@@ -366,6 +366,25 @@ export class ParkSound {
     setTimeout(() => panner.disconnect(), 6000)
   }
 
+  // Old rubber on hollow boards. Dull, and never loud.
+  bounce({ right, ahead, away }: Heard, hard: number) {
+    const now = this.context.currentTime, panner = this.place(), level = 0.34 * hard ** 0.7 * Math.min(1, 3 / away)
+    panner.positionX.value = right
+    panner.positionY.value = -0.5
+    panner.positionZ.value = -ahead
+    const skin = this.context.createOscillator(), envelope = this.context.createGain()
+    skin.frequency.setValueAtTime(170, now)
+    skin.frequency.exponentialRampToValueAtTime(82, now + 0.09)
+    envelope.gain.setValueAtTime(0, now)
+    envelope.gain.linearRampToValueAtTime(level, now + 0.006)
+    envelope.gain.exponentialRampToValueAtTime(0.0001, now + 0.24)
+    skin.connect(envelope).connect(panner)
+    skin.start(now)
+    skin.stop(now + 0.25)
+    this.scrape(420, now, level * 0.5, 0.07, panner)
+    setTimeout(() => panner.disconnect(), 2000)
+  }
+
   // A light, hollow hand against a hollow body, close by.
   knock() {
     const now = this.context.currentTime
