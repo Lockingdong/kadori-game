@@ -11,7 +11,22 @@ export const glass = { x: 22.25, y: 1.1, z: 24.86, width: 1.24, height: 1.94 }
 const plain = new T.DataTexture(new Uint8Array([0, 82, 0, 255]), 1, 1)
 plain.needsUpdate = true
 
+// One repeating, bilinearly filtered noise tile. No particle layer or extra pass.
+const cells = new Uint8Array(32 * 32)
+let seed = 85
+for (let i = 0; i < cells.length; i++) {
+  seed = Math.imul(seed, 1664525) + 1013904223
+  cells[i] = seed >>> 24
+}
+const banks = new T.DataTexture(cells, 32, 32, T.RedFormat)
+banks.wrapS = banks.wrapT = T.RepeatWrapping
+banks.minFilter = banks.magFilter = T.LinearFilter
+banks.needsUpdate = true
+
 export const lantern = {
+  banks: { value: banks },
+  drift: { value: 0 },
+  variedMist: { value: false },
   wear: { value: plain as T.Texture },
   lampAt: { value: new T.Vector3() },
   lampTo: { value: new T.Vector3(0, 0, -1) },
@@ -39,12 +54,24 @@ const n = (value: number) => value.toFixed(3)
 export const mistParts = /* glsl */`
   uniform vec3 lampAt, lampTo, mistColor;
   uniform float lampLevel, mist, outside;
+  uniform sampler2D banks;
+  uniform float drift;
+  uniform bool variedMist;
   // The share of the view that fog has taken, along the way to a place.
   float mistOver(vec3 from, vec3 to) {
     vec3 way = to - from;
     float rise = way.y / ${n(mistHeight)};
     float thin = abs(rise) < 0.001 ? 1.0 : (1.0 - exp(-rise)) / rise;
     float all = mist * outside * length(way) * exp(-max(0.0, from.y) / ${n(mistHeight)}) * thin;
+    // Keep the near path clear and the tops of rides above the banks.
+    // Only add density: reeds beyond the original fog limit are culled.
+    float low = 1.0 - smoothstep(0.15, 1.45, to.y);
+    float bank = 0.42;
+    if (variedMist) {
+      vec2 uv = to.xz / vec2(176.0, 96.0) - vec2(drift, drift * 0.5);
+      bank = 0.08 + 0.72 * texture2D(banks, uv).r;
+    }
+    all *= 1.0 + low * bank * smoothstep(0.25, 0.85, all);
     return 1.0 - exp(-all * all);
   }
   // The beam itself, lit up by the fog between here and there.

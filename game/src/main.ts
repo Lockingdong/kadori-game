@@ -409,6 +409,15 @@ function start() {
       sky.step(seconds)
       dirty = true
     }
+    // Slow drift at 12 Hz. Leave idle frames alone indoors and on low quality.
+    if (stirring() && lantern.outside.value > 0) {
+      fogElapsed += seconds
+      if (fogElapsed >= 1 / 12) {
+        lantern.drift.value = (lantern.drift.value + fogElapsed / 600) % 2
+        fogElapsed = 0
+        dirty = true
+      }
+    }
     // The cabins in the wind, only while they are looked at.
     if (stirring() && wheel.step(seconds, camera)) dirty = true
     if (stirring() && entrance.flutter(seconds, camera.position)) dirty = true
@@ -420,6 +429,7 @@ function start() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)')
   const stirring = () => quality.value !== 'low' && !calm.matches
   // The title stands still but for the wind. Half the frames are enough.
+  let fogElapsed = 0
   let breath = 0
   function idle(now: number) {
     if (entrance.group.visible) return
@@ -484,6 +494,7 @@ function start() {
     }
     camera.updateProjectionMatrix()
     const low = quality.value === 'low'
+    lantern.variedMist.value = !low
     renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1.35 : 2))
     renderer.toneMappingExposure = light.valueAsNumber / 100
     models.sparse(low)
