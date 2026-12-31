@@ -45,7 +45,7 @@ function checkDist(version) {
     throw new Error('licenses.txt 缺少 three.js 的 MIT 授權聲明，請重新建置')
   }
   const html = files.get('index.html')
-  const script = html?.match(/<script\b[^>]*\bsrc="(?:\.?\/)([^"]+)"/)?.[1]
+  const script = html?.match(/<script\b[^>]*\bsrc="\.\/([^"]+)"/)?.[1]
   const code = files.get(script)
   if (files.size !== 3 || !code || script === 'index.html') {
     throw new Error('發布包須包含 licenses.txt、index.html 與其引用的唯一入口腳本')

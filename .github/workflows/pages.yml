@@ -3,7 +3,7 @@ name: 部署 GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ['game/**', '.github/workflows/pages.yml']
+    paths: ['game/**', 'assets/fonts/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
