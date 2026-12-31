@@ -83,7 +83,7 @@ function umbrella() {
 }
 
 // A tricycle facing +z. Its frame and mudguard take the colour of the place.
-function tricycle() {
+export function tricycle() {
   const parts: Part[] = [], paint = 0xffffff
   const wheel = (x: number, z: number, r: number) => {
     parts.push({ shape: new T.TorusGeometry(r - 0.015, 0.017, 6, 18).rotateY(Math.PI / 2).translate(x, r, z), color: rubber })
@@ -138,8 +138,9 @@ const rail = { x: -19.86, y: 1.45, from: 9.75, step: 0.29, count: 8 }
 const umbrellas = Array.from({ length: rail.count }, (_, i): Place => (
   { x: rail.x, y: rail.y, z: rail.from + i * rail.step, turn: Math.PI / 2, color: [0xa88a35, 0x91443a, 0x48697a][i % 3] }))
 
-// Six tricycles along the edge of the octopus's yard, all heading for it.
-const tricycles = Array.from({ length: 6 }, (_, i): Place => {
+// Five tricycles along the edge of the octopus's yard, all heading for it. The
+// sixth lies under the cloth of tarp.ts.
+const tricycles = Array.from({ length: 5 }, (_, i): Place => {
   const angle = Math.PI + 0.02 + i * 0.13
   return { x: octopusYard.x + 9.7 * Math.sin(angle), z: octopusYard.z + 9.7 * Math.cos(angle), turn: angle + Math.PI, color: [0x8c3a2f, 0x48697a, 0xa88a35][i % 3] }
 })

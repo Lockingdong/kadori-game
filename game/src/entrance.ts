@@ -7,6 +7,7 @@ import { buildLeftovers } from './leftovers'
 import { buildLitter } from './litter'
 import { buildRag } from './rag'
 import { buildStandee } from './standee'
+import { buildTarp } from './tarp'
 import { buildRoute } from './route'
 import { tile } from './signwork'
 import { buildStreet } from './street'
@@ -177,6 +178,7 @@ export function createEntrance() {
   buildLeftovers(group, layout.walls)
   const flutter = buildLitter(group, layout.walls)
   buildStandee(group, layout.walls)
+  buildTarp(group, layout.walls)
   const sway = buildRag(group)
 
   return { ...layout.finish(), notice, beam, ambient, flutter, sway }
