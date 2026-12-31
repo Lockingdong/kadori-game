@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { litByLamp } from './lantern'
-import { iron, type Greybox } from './greybox'
+import { quakeAt } from './quake'
+import { createGreybox, iron, type Greybox } from './greybox'
 
 // One shuttle line, west to east: high approach, station, an arch that is
 // broken at its crest, a full loop, then a spike that stops in mid-air.
@@ -136,10 +137,24 @@ function grating() {
   return new T.Mesh(sheet, material)
 }
 
-export function buildCoaster({ group, walls, box, mark }: Greybox) {
+// The climb is built apart from the rest, because it shakes once (quake.ts).
+export type Span = {
+  // Hinged where it leaves the platform.
+  frame: T.Group
+  // What is walked on. It tips about `axis`, the trestles below it do not.
+  plate: T.Group
+  axis: T.Vector3
+  // Loose on the ties.
+  rails: T.Group
+  // How far the rail on the park side is out of place, from 0 to 1.
+  bend: (share: number) => void
+}
+
+export function buildCoaster({ group, walls, box, mark }: Greybox): Span {
+  const legs = createGreybox(), span = createGreybox(), rails = new T.Group()
   const red = 0xa8452f, yellow = 0xdba02e, frame = 0x3f6080
   const paint = new Map<number, T.Material>()
-  function tube(points: Line, radius: number, color: number, torn: 'start' | 'end' | '' = '') {
+  function tube(points: Line, radius: number, color: number, torn: 'start' | 'end' | '' = '', to: T.Object3D = group) {
     const curve = new T.CatmullRomCurve3(points, false, 'centripetal')
     const ring = 12, count = (points.length - 1) * (torn ? 2 : 1)
     const shape = new T.TubeGeometry(curve, count, radius, ring)
@@ -156,10 +171,12 @@ export function buildCoaster({ group, walls, box, mark }: Greybox) {
       }
     }
     if (!paint.has(color)) paint.set(color, litByLamp(new T.MeshLambertMaterial({ color, side: T.DoubleSide }), true))
-    group.add(new T.Mesh(shape, paint.get(color)))
+    const mesh = new T.Mesh(shape, paint.get(color))
+    to.add(mesh)
+    return mesh
   }
-  function beam(a: T.Vector3, b: T.Vector3, size: number, color = frame) {
-    const part = box((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, size, size, a.distanceTo(b), color)
+  function beam(a: T.Vector3, b: T.Vector3, size: number, color = frame, put = box) {
+    const part = put((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, size, size, a.distanceTo(b), color)
     part.lookAt(b)
   }
 
@@ -167,14 +184,14 @@ export function buildCoaster({ group, walls, box, mark }: Greybox) {
     at.clone().addScaledVector(side, which * gauge).addScaledVector(up, 0.15)
   const spineAt = ({ at, up }: Frame) => at.clone().addScaledVector(up, -0.6)
   const basis = new T.Matrix4()
-  function ties(path: Frame[], every: number, first = 1) {
+  function ties(path: Frame[], every: number, first = 1, put = box) {
     for (let i = first; i < path.length; i += every) {
       const { at, ahead, up, side } = path[i]
       const turnTo = new T.Quaternion().setFromRotationMatrix(basis.makeBasis(ahead, up, side))
       const tie = at.clone().addScaledVector(up, -0.08)
-      box(tie.x, tie.y, tie.z, 0.2, 0.12, gauge * 2 + 0.2, iron).quaternion.copy(turnTo)
+      put(tie.x, tie.y, tie.z, 0.2, 0.12, gauge * 2 + 0.2, iron).quaternion.copy(turnTo)
       const post = at.clone().addScaledVector(up, -0.34)
-      box(post.x, post.y, post.z, 0.16, 0.5, 0.2, iron).quaternion.copy(turnTo)
+      put(post.x, post.y, post.z, 0.16, 0.5, 0.2, iron).quaternion.copy(turnTo)
     }
   }
 
@@ -190,7 +207,7 @@ export function buildCoaster({ group, walls, box, mark }: Greybox) {
     tube(path.map(spineAt), 0.3, color === yellow ? yellow : frame)
     ties(path, every)
   }
-  ties(paths.climb.slice(0, -2), 3)
+  ties(paths.climb.slice(0, -2), 3, 1, span.box)
   ties(paths.drop, 3, 2)
 
   // Both sides of the break. The rail on the park side is ripped off early, so
@@ -202,10 +219,10 @@ export function buildCoaster({ group, walls, box, mark }: Greybox) {
   }
   const early = paths.climb.filter(f => f.at.x < climbEnd - 2.5)
   tube(bend(paths.climb.map(f => railAt(f, -1)), [0.4, 0, -0.03], [0.75, -0.08, -0.12], [1.02, -0.24, -0.28]),
-    railRadius, red, 'end')
-  tube(bend(early.map(f => railAt(f, 1)), [0.35, -0.02, 0.06], [0.68, -0.1, 0.22], [0.96, -0.26, 0.46]),
-    railRadius, red, 'end')
-  tube(paths.climb.slice(0, -2).map(spineAt), 0.3, frame, 'end')
+    railRadius, red, 'end', rails)
+  const giving = tube(bend(early.map(f => railAt(f, 1)), [0.35, -0.02, 0.06], [0.68, -0.1, 0.22], [0.96, -0.26, 0.46]),
+    railRadius, red, 'end', rails)
+  tube(paths.climb.slice(0, -2).map(spineAt), 0.3, frame, 'end', span.group)
   const back = [...paths.drop].reverse()
   tube(bend(back.map(f => railAt(f, -1)), [-0.4, 0.1, -0.03], [-0.8, 0.08, -0.1], [-1.1, -0.04, -0.24]),
     railRadius, red, 'end')
@@ -214,7 +231,7 @@ export function buildCoaster({ group, walls, box, mark }: Greybox) {
   tube(back.slice(1).map(spineAt), 0.3, frame, 'end')
 
   // The climb: plate on the ties, rails sunk into the deck beside the train.
-  group.add(grating())
+  span.group.add(grating())
   for (const side of [-1, 1]) box(33, deck + 0.02, climbZ + side * gauge, 2.2, 0.05, 0.22, red)
   // Collision stays smooth: two straight sides and a stop just short of the edge.
   const middle = (climbStart + climbEnd) / 2, run = climbEnd - climbStart
@@ -237,7 +254,7 @@ export function buildCoaster({ group, walls, box, mark }: Greybox) {
   function leg({ foot, side, top }: Bent, which: number, y: number) {
     return foot.clone().addScaledVector(side, which * (0.95 + 0.11 * (top - y))).setY(y)
   }
-  function trestle(path: Frame[], wanted: number[]) {
+  function trestle(path: Frame[], wanted: number[], put = box) {
     const bents: Bent[] = wanted.map(x => {
       const f = path.reduce((a, b) => Math.abs(b.at.x - x) < Math.abs(a.at.x - x) ? b : a)
       // Vertical clearance under the spine grows with the slope of the track.
@@ -248,23 +265,23 @@ export function buildCoaster({ group, walls, box, mark }: Greybox) {
       const stops = [0]
       for (let y = level; y < bent.top - 1.2; y += level) stops.push(y)
       stops.push(bent.top)
-      for (const which of [-1, 1]) beam(leg(bent, which, -0.1), leg(bent, which, bent.top), 0.34)
+      for (const which of [-1, 1]) beam(leg(bent, which, -0.1), leg(bent, which, bent.top), 0.34, frame, put)
       for (let k = 1; k < stops.length; k++) {
-        beam(leg(bent, -1, stops[k]), leg(bent, 1, stops[k]), k === stops.length - 1 ? 0.34 : 0.2)
-        beam(leg(bent, -1, stops[k - 1]), leg(bent, 1, stops[k]), 0.14)
-        beam(leg(bent, 1, stops[k - 1]), leg(bent, -1, stops[k]), 0.14)
+        beam(leg(bent, -1, stops[k]), leg(bent, 1, stops[k]), k === stops.length - 1 ? 0.34 : 0.2, frame, put)
+        beam(leg(bent, -1, stops[k - 1]), leg(bent, 1, stops[k]), 0.14, frame, put)
+        beam(leg(bent, 1, stops[k - 1]), leg(bent, -1, stops[k]), 0.14, frame, put)
       }
       const next = bents[i + 1]
       if (!next) continue
       const shared = Math.min(bent.top, next.top)
       for (let y = level; y < shared; y += level) for (const which of [-1, 1]) {
-        beam(leg(bent, which, y), leg(next, which, y), 0.18)
-        beam(leg(bent, which, y - level), leg(next, which, y), 0.12)
+        beam(leg(bent, which, y), leg(next, which, y), 0.18, frame, put)
+        beam(leg(bent, which, y - level), leg(next, which, y), 0.12, frame, put)
       }
     }
   }
   trestle(paths.west, [-57, -52, -47, -42, -37, -32, -27, -22, -17])
-  trestle(paths.climb, [38, 43, 48, 53])
+  trestle(paths.climb, [38, 43, 48, 53], legs.box)
   trestle(paths.drop, [63, 67, 71])
   trestle(paths.drop, [78])
   trestle(paths.spike, [93, 99, 104.5, 109.5, 114, 118, 121.5, 124.5, 127.5, 130])
@@ -304,4 +321,27 @@ export function buildCoaster({ group, walls, box, mark }: Greybox) {
       for (const w of [-1.5, 1.5]) beam(at(inner, w, y), at(reach, w * 0.25, y), 0.22)
     }
   }
+
+  // The rail that gives: pushed off its ties just ahead of whoever comes down.
+  const { geometry } = giving, bent = geometry.clone(), at = bent.attributes.position
+  for (let i = 0; i < at.count; i++) {
+    const push = Math.exp(-(((at.getX(i) - 41.6) / 1.5) ** 2))
+    at.setY(i, at.getY(i) - 0.35 * push)
+    at.setZ(i, at.getZ(i) + 0.7 * push)
+  }
+  bent.computeVertexNormals()
+  geometry.morphAttributes = { position: [at], normal: [bent.attributes.normal] }
+  giving.updateMorphTargets()
+
+  const hinge = new T.Group(), plate = new T.Group(), { group: climb } = span.finish(), { group: below } = legs.finish()
+  hinge.position.set(climbStart, deck, climbZ)
+  climb.position.copy(hinge.position).negate()
+  below.position.copy(climb.position)
+  climb.add(rails)
+  plate.add(climb)
+  hinge.add(plate, below)
+  group.add(hinge)
+  // Along the plate, from the platform to where it gives way.
+  const axis = new T.Vector3(quakeAt, climbHeight(quakeAt), climbZ).sub(hinge.position).normalize()
+  return { frame: hinge, plate, axis, rails, bend: share => { giving.morphTargetInfluences![0] = share } }
 }

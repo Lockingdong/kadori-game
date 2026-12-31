@@ -3,10 +3,11 @@ import { onClimb } from './coaster'
 import { boardAt } from './entrance'
 import { checkpoints, floorHeight } from './route'
 import type { Ride } from './ride'
+import { steady, unsteady, type Sway } from './quake'
 import * as T from 'three'
 import type { Wall } from './greybox'
 import {
-  canPost, canTake, goalOf, itemsOf, newProgress, post, resumePoint, takePiece, takeTicket, worldOf,
+  canPost, canTake, goalOf, itemsOf, newProgress, post, resumePoint, shake, takePiece, takeTicket, worldOf,
   type Piece, type Progress,
 } from './progress'
 
@@ -24,6 +25,9 @@ export class Player {
   private held = new Set<string>()
   private yaw = 0
   private pitch = 0
+  // Thrown about by the climb, and for how long still unable to walk.
+  private sway = steady
+  private stagger = 0
   checkpoint = checkpoints[0]
   progress = newProgress()
   // Called after every event worth saving. Walking out is not one of them.
@@ -83,7 +87,7 @@ export class Player {
     return Math.hypot(p.x - x, p.z - z) <= reach
   }
 
-  private get climbing() {
+  get climbing() {
     const p = this.camera.position
     return onClimb(p.x, p.z)
   }
@@ -130,6 +134,25 @@ export class Player {
   // Once it has been looked at.
   pocketTicket() { if (takeTicket(this.progress)) this.keep(false) }
 
+  // Whether the climb gives way under him, which it does only once.
+  jolt() {
+    if (!shake(this.progress)) return false
+    this.stagger = unsteady
+    this.keep(false)
+    return true
+  }
+
+  // Only for the picture. He never really leaves the middle of the plate.
+  get aside() { return this.sway.aside }
+
+  // On top of where he stands and looks. Never adds up.
+  toss(sway: Sway) {
+    const { x, z } = this.camera.position
+    this.sway = sway
+    this.camera.position.y = eye + floorHeight(x, z) + sway.drop
+    this.look(0, 0)
+  }
+
   // Saved at once. What follows is only shown.
   private keep(moved = true) {
     if (moved) this.resume()
@@ -143,6 +166,8 @@ export class Player {
 
   place({ x, z, yaw, pitch }: { x: number; z: number; yaw: number; pitch: number }) {
     this.stop()
+    this.sway = steady
+    this.stagger = 0
     this.camera.position.set(x, eye + floorHeight(x, z), z)
     this.yaw = yaw
     this.pitch = pitch
@@ -175,11 +200,18 @@ export class Player {
   look(dx: number, dy: number) {
     this.yaw -= dx
     this.pitch = T.MathUtils.clamp(this.pitch - dy, -1.55, 1.45)
-    this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ')
+    const { lean, pitch, yaw, roll } = this.sway
+    // Never past straight down, which would turn the view over.
+    const tilt = T.MathUtils.clamp(this.pitch + pitch + lean * Math.cos(this.yaw), -1.56, 1.56)
+    this.camera.rotation.set(tilt, this.yaw + yaw, roll + lean * Math.sin(this.yaw), 'YXZ')
   }
 
   // Returns whether the player is trying to move.
   step(dt: number) {
+    if (this.stagger > 0) {
+      this.stagger -= dt
+      return false
+    }
     const down = (...codes: string[]) => Number(codes.some(code => this.held.has(code)))
     const forward = down('KeyW', 'ArrowUp') - down('KeyS', 'ArrowDown') + this.stick.y
     const right = down('KeyD', 'ArrowRight') - down('KeyA', 'ArrowLeft') + this.stick.x
@@ -228,7 +260,7 @@ export class Player {
       if (clear(pos.x + dx, pos.z)) pos.x += dx
       if (clear(pos.x, pos.z + dz)) pos.z += dz
     }
-    pos.y = eye + floorHeight(pos.x, pos.z)
+    pos.y = eye + floorHeight(pos.x, pos.z) + this.sway.drop
     if (this.ended) return
     if (this.progress.posted && pos.x > -6.3 && pos.x < -1.7 && pos.z > 19.4 && pos.z < 20.5) {
       this.ended = true

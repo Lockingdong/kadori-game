@@ -14,9 +14,9 @@ const places: Place[] = [...checkpoints, { name: '坡頂', x: climbEnd - 0.8, z:
 
 const stages: [string, () => Progress][] = [
   ['剛開始', () => ({ ...newProgress(), ticket: true })],
-  ['五片齊全', () => ({ ticket: true, pieces: [...rides], posted: false })],
-  ['啟事拼完', () => ({ ticket: true, pieces: [...rides, 'office'], posted: false })],
-  ['已貼啟事', () => ({ ticket: true, pieces: [...rides, 'office'], posted: true })],
+  ['五片齊全', () => ({ ticket: true, pieces: [...rides], shaken: false, posted: false })],
+  ['啟事拼完', () => ({ ticket: true, pieces: [...rides, 'office'], shaken: true, posted: false })],
+  ['已貼啟事', () => ({ ticket: true, pieces: [...rides, 'office'], shaken: true, posted: true })],
 ]
 
 export function bindTesting(actions: {
@@ -74,7 +74,7 @@ export function bindTesting(actions: {
   const pieceKeys = section('碎片（取得或放回）', rides.map(ride => button(rideNames[ride], () => {
     const pieces = now.pieces.filter(piece => piece !== ride && piece !== 'office')
     if (!now.pieces.includes(ride)) pieces.push(ride)
-    leave(() => actions.load({ ticket: now.ticket, pieces, posted: false }))
+    leave(() => actions.load({ ticket: now.ticket, pieces, shaken: now.shaken && pieces.includes('climb'), posted: false }))
   })))
   // A preview only. The next piece or jump puts back what progress says.
   let searched = 0

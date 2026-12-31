@@ -11,11 +11,13 @@ export type Progress = {
   ticket: boolean
   // In the order they were found. The last one tells where to resume.
   pieces: Piece[]
+  // The frame of the climb has given way, once, on the way down with its piece.
+  shaken: boolean
   // The finished notice is up and the exit is open.
   posted: boolean
 }
 
-export const newProgress = (): Progress => ({ ticket: false, pieces: [], posted: false })
+export const newProgress = (): Progress => ({ ticket: false, pieces: [], shaken: false, posted: false })
 
 export const searched = ({ pieces }: Progress) => rides.filter(ride => pieces.includes(ride)).length
 const complete = ({ pieces }: Progress) => pieces.includes('office')
@@ -37,6 +39,11 @@ export function takeTicket(progress: Progress) {
   return progress.ticket = true
 }
 
+export function shake(progress: Progress) {
+  if (progress.shaken || !progress.pieces.includes('climb')) return false
+  return progress.shaken = true
+}
+
 export const canPost = (progress: Progress) => complete(progress) && !progress.posted
 
 export function post(progress: Progress) {
@@ -47,6 +54,8 @@ export function post(progress: Progress) {
 // Whether a saved record could have come from play, whatever the order.
 export function possible(saved: any): saved is Progress {
   if (typeof saved?.ticket !== 'boolean' || typeof saved.posted !== 'boolean' || !Array.isArray(saved.pieces)) return false
+  // Missing in saves from before there was such a thing.
+  if (![undefined, false, true].includes(saved.shaken) || saved.shaken && !saved.pieces.includes('climb')) return false
   const again = newProgress()
   for (const piece of saved.pieces) {
     if (piece !== 'office' && !rides.includes(piece)) return false

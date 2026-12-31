@@ -176,7 +176,7 @@ export function createEntrance() {
   box(58, -0.13, -58, 236, 0.1, 196, 0x465744)
   const notice = ticketPlaza(layout)
   buildRoute(layout)
-  buildHillside(layout)
+  const span = buildHillside(layout)
   buildLeftovers(group, layout.walls)
   const flutter = buildLitter(group, layout.walls)
   buildStandee(group, layout.walls)
@@ -185,5 +185,5 @@ export function createEntrance() {
   buildDoorcloth(group, layout.walls)
   const sway = buildRag(group)
 
-  return { ...layout.finish(), notice, beam, ambient, flutter, sway }
+  return { ...layout.finish(), notice, beam, ambient, flutter, sway, span }
 }

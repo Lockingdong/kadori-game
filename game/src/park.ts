@@ -180,7 +180,7 @@ function slope({ group }: Greybox) {
 // the station and their collision surfaces live together in route.ts.
 export function buildHillside(layout: Greybox) {
   const { group, box, cylinder, foliage, mark } = layout
-  buildCoaster(layout)
+  const span = buildCoaster(layout)
   slope(layout)
   buildRaceway(layout)
   // West pavilion below the wheel.
@@ -215,4 +215,5 @@ export function buildHillside(layout: Greybox) {
       if (kind !== 'dead') foliage(x, y + high * 0.36, z, wide * high * 0.42, high * 0.66, [0x364d41, 0x293f38, 0x47573c][(x * 7 & 3) % 3])
     }
   })
+  return span
 }

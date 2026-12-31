@@ -22,13 +22,14 @@ const [{ output }] = await build({
     resolveId: id => id.endsWith(entry) ? '\0' + entry : undefined,
     load: id => id === '\0' + entry ? `
       export { Box3, PerspectiveCamera } from 'three'
-      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'ball', 'octopus', 'climb', 'coaster', 'dummy', 'drawer', 'ground', 'reeds', 'crowd', 'glimpse', 'lantern', 'litter', 'redcloth', 'doorcloth']
+      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'ball', 'octopus', 'climb', 'coaster', 'quake', 'dummy', 'drawer', 'ground', 'reeds', 'crowd', 'glimpse', 'lantern', 'litter', 'redcloth', 'doorcloth']
         .map(name => `export * from ${src(name)}`).join('\n')}` : undefined,
   }],
 })
 const {
   Box3, PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter, glimpse, glass,
   Carousel, Cups, Octopus, Climb, Dummy, Drawer, pavedAt, trails, deepAt, lostTickets, spill, crowd, climbEnd, climbZ, rides, newProgress, worldOf, fall, settled, cloth, hole, doorway,
+  Quake, quakeAt, unsteady, shaking, hushed, swayAt, onClimb,
 } = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'))
 
 const orders = (left, done = []) => left.length ? left.flatMap(one => orders(left.filter(x => x !== one), [...done, one])) : [done]
@@ -298,7 +299,7 @@ test('方向鍵與 WASD 走得一樣，同時按不會更快', () => {
 test('踩出來的小路：每條都能順著走完，沒有東西擋住，路上也沒有草', () => {
   const { player, camera } = park()
   // With the side door of the office open.
-  player.load({ ticket: true, pieces: [...rides, 'office'], posted: false })
+  player.load({ ticket: true, pieces: [...rides, 'office'], shaken: true, posted: false })
   player.gates.release()
   for (const points of trails) for (const way of [points, [...points].reverse()]) {
     const [first, ...rest] = way
@@ -584,4 +585,92 @@ test('通道入口的門簾：只能從中間穿過，穿過前看不到紅衣�
   // In the gap, as far to one side as it goes, the head is still on the cloth.
   const off = free * (cloth.x - hole.x) / (doorway.x - hole.x)
   assert.ok(off < 0.04)
+})
+
+// From the top down to the platform at a steady walk, as main.ts runs it.
+function descend({ player, camera }, quake, facing = Math.PI / 2) {
+  const seen = { blows: [], stuck: 0, low: 0, roll: 0 }
+  player.place({ x: climbEnd - 0.5, z: climbZ, yaw: facing, pitch: 0 })
+  player.setStick(0, facing > 0 ? 0.5 : -0.5)
+  for (let i = 0; i < 1600 && camera.position.x > 33; i++) {
+    const { x } = camera.position, floor = camera.position.y - quake.sway.drop
+    player.step(1 / 60)
+    if (camera.position.x === x) seen.stuck += 1 / 60
+    if (quake.arrived(camera.position, player.climbing) && player.jolt()) {
+      seen.blows.push(camera.position.x)
+      quake.start()
+    }
+    if (quake.step(1 / 60)) player.toss(quake.sway)
+    seen.low = Math.min(seen.low, quake.sway.drop)
+    seen.roll = Math.max(seen.roll, Math.abs(camera.rotation.z))
+    assert.ok(Math.abs(camera.position.y - floor) < 1.5)
+  }
+  assert.ok(camera.position.x <= 33, '走不下來')
+  return seen
+}
+
+test('下坡的大震動：拿到碎片才有，只有一次，停步到懸住為止，之後站姿完全復原', () => {
+  const world = park(), { player, camera } = world, storage = disk(), save = new Save(() => storage, 'test')
+  const quake = new Quake(createEntrance().span)
+  player.saved = progress => save.write(progress)
+  player.load(newProgress())
+  quake.load(false)
+  assert.equal(descend(world, quake).blows.length, 0, '沒拿碎片')
+  take(world, 'climb', () => {})
+  const first = descend(world, quake)
+  assert.equal(first.blows.length, 1)
+  assert.ok(Math.abs(first.blows[0] - quakeAt) < 0.1)
+  assert.ok(Math.abs(first.stuck - unsteady) < 0.1, `停了 ${first.stuck} 秒`)
+  assert.ok(first.low < -1 && first.low > -1.35 && first.roll > 0.4 && first.roll < 0.6, JSON.stringify(first))
+  assert.equal(camera.rotation.z, 0)
+  assert.equal(player.aside, 0)
+  assert.equal(new Save(() => storage, 'test').find().progress.shaken, true)
+  assert.equal(descend(world, quake).blows.length, 0, '第二次')
+  // A save from before this existed, and coming down backwards.
+  const { shaken, ...old } = structuredClone(player.progress)
+  storage.setItem('kadori.save', JSON.stringify({ format: 2, game: 'old', progress: old }))
+  player.load(new Save(() => storage, 'test').find().progress)
+  quake.load(player.progress.shaken)
+  assert.equal(descend(world, quake, -Math.PI / 2).blows.length, 1, '舊存檔')
+})
+
+test('大震動：前後坡道都在原位，震動中才移動', () => {
+  const { span } = createEntrance(), quake = new Quake(span)
+  const pose = () => [span.frame, span.plate, span.rails].flatMap(part => {
+    part.updateMatrix()
+    return part.matrix.elements.map(value => +value.toFixed(6) + 0)
+  })
+  const rest = pose()
+  assert.ok(rest.every(Number.isFinite))
+  for (const done of [false, true]) {
+    quake.load(done)
+    assert.deepEqual(pose(), rest, `讀檔 ${done}`)
+  }
+  quake.start()
+  for (let t = 0; t < hushed + 0.1; t += 1 / 60) {
+    quake.step(1 / 60)
+    const now = pose()
+    assert.ok(now.every(Number.isFinite), `${t} 秒`)
+    if (Math.abs(t - 1.8) < 0.01) assert.notDeepEqual(now, rest)
+  }
+  assert.deepEqual(pose(), rest, '震完')
+})
+
+test('大震動：中途回到檢查點就停止，走上坡不會觸發', () => {
+  const world = park(), { player, camera } = world, quake = new Quake(createEntrance().span)
+  player.load({ ...newProgress(), pieces: ['climb'] })
+  for (let x = 34.1; x < quakeAt + 0.9; x += 0.1) assert.equal(quake.arrived({ x }, true), false)
+  assert.equal(quake.arrived({ x: quakeAt - 0.1 }, true), false)
+  assert.ok(player.jolt())
+  quake.start()
+  quake.step(0.05)
+  player.toss(quake.sway)
+  assert.ok(quake.hushed && camera.rotation.z !== 0)
+  player.reset()
+  quake.load(player.progress.shaken)
+  assert.equal(camera.rotation.z, 0)
+  assert.ok(!quake.hushed)
+  player.setStick(0, 0.5)
+  assert.equal(player.step(0.05), true)
+  assert.ok(hushed > shaking && swayAt(shaking).drop === 0)
 })

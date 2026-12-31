@@ -22,6 +22,7 @@ import { Octopus } from './octopus'
 import { Opening } from './opening'
 import { grassAt, Reeds } from './reeds'
 import { heardFrom } from './ride'
+import { Quake } from './quake'
 import { newProgress, resumePoint, searched, worldOf } from './progress'
 import { Save } from './save'
 import { Steps, Straggler } from './steps'
@@ -102,6 +103,7 @@ function start() {
   const climb = new Climb(entrance.group, camera)
   const rides = [carousel, cups, octopus, climb, dummy, drawer]
   const player = new Player(camera, entrance.walls, entrance.notice, rides, gates)
+  const quake = new Quake(entrance.span)
   const steps = new Steps()
   const straggler = new Straggler()
   const inspect = new Inspect()
@@ -259,6 +261,7 @@ function start() {
 
   // Straight to what progress says.
   function restore() {
+    quake.load(player.progress.shaken)
     thin(0)
     mirror.set(worldOf(player.progress).sideOpen)
     sound?.wake(player.progress.posted, 0)
@@ -285,10 +288,26 @@ function start() {
     // Concrete inside and on the platform. Weeds have crept over every edge.
     const floorAt = (): Floor => onClimb(x, z) ? 'metal' : open.life < 1 || camera.position.y > 1.5 || pavedAt(entrance.areas, x, z) > 0 && !grassAt(x, z) ? 'stone' : 'grass'
     const found = searched(player.progress)
-    const followed = found > 0 && carousel.table.state !== 'alone' && !(found === 1 && climb.lingering)
+    const followed = found > 0 && carousel.table.state !== 'alone' && !(found === 1 && climb.lingering) && !quake.hushed
     if (followed && straggler.step(beat, steps.still, carousel.lag))
       sound?.another(floorAt(), Math.max(1, carousel.distance - 0.7))
     if (beat) sound?.step(floorAt(), followed ? { delay: beat * carousel.lag, back: carousel.distance } : undefined)
+  }
+  // Half way down from the crest, without any warning. The eyes stay still for
+  // whoever asked for less motion.
+  function tremble(seconds: number) {
+    if (quake.arrived(camera.position, player.climbing) && player.jolt()) {
+      quake.start()
+      straggler.wait()
+      effects.start([{ at: 0, text: '［整座鐵道重重晃了一下］', run: () => sound?.quake() }], 4)
+    }
+    if (!quake.step(seconds, calm.matches)) return
+    if (!calm.matches) {
+      player.toss(quake.sway)
+      camera.fov = fov.valueAsNumber + quake.sway.wide
+      camera.updateProjectionMatrix()
+    }
+    dirty = true
   }
   // Heard from a little way off, before the cabin itself is noticed.
   const earshot = 16
@@ -365,6 +384,7 @@ function start() {
         return updateCaption()
       }
     }
+    tremble(seconds)
     walk(seconds)
     turn(seconds)
     pull(seconds)
@@ -413,7 +433,10 @@ function start() {
   // Of the last picture, for ?fps. The hand is not counted.
   const drawn = { calls: 0, triangles: 0 }
   function paint() {
+    const { aside } = player
+    camera.position.z += aside
     renderer.render(scene, camera)
+    camera.position.z -= aside
     const { calls, triangles } = renderer.info.render
     Object.assign(drawn, { calls, triangles })
     if (entrance.group.visible && !ending.outside) flashlight.draw(renderer, camera.aspect)
@@ -796,6 +819,8 @@ function start() {
   })
   reset.onclick = () => {
     player.reset()
+    quake.load(player.progress.shaken)
+    camera.fov = fov.valueAsNumber
     draw()
     updateMenu(`已回到${player.checkpoint.name}。`)
     resume.focus()

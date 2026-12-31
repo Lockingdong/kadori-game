@@ -65,6 +65,7 @@ test('壞檔只提示，選擇還原後才改寫並留下原文', () => {
     '', 'null', '{', '[]', '{"format":0}', '{"format":2}', text({ ...good, pieces: ['moon'] }), text({ ...good, pieces: 'climb' }),
     text({ ...good, pieces: ['climb', 'climb'] }), text({ ...good, pieces: ['climb', 'office'] }),
     text({ ...at(5), posted: true }), text({ ...good, posted: 1 }), text({ ...good, ticket: null }),
+    text({ ...good, shaken: 1 }), text({ ...good, shaken: true }),
   ]
   for (const raw of bad) {
     const storage = disk({ [main]: raw, [backup]: text(good) })

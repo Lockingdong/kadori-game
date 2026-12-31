@@ -47,6 +47,8 @@ export class Straggler {
   private beat = 0.4
 
   arm() { Object.assign(this, { armed: true, walked: 0 }) }
+  // Starts over, so that a stop nobody chose does not count.
+  wait() { this.walked = 0 }
   disarm() { this.armed = false }
 
   // `beat` as returned by Steps, `lag` in steps. True on the one extra step.

@@ -1,5 +1,6 @@
 import { allGone, drawLoop, heardAfter, layers, loopSeconds, windAfter, type Layer, type Loop } from './ambience'
 import { swingTime } from './gates'
+import { again, hushed, shaking } from './quake'
 import type { Heard } from './ride'
 import { kinds, placeOf, type Clip, type Tape, type Tapes } from './tapes'
 
@@ -439,6 +440,7 @@ export class ParkSound {
     bed.gain.setValueAtTime(0, ctx.currentTime)
     bed.gain.linearRampToValueAtTime(1, ctx.currentTime + 2.5)
     bed.connect(this.output)
+    this.bed = bed
     life.connect(bed)
     wind.connect(air).connect(bed)
     this.feed('wind', wind, () => noise('lowpass', 420, wind))
@@ -499,6 +501,62 @@ export class ParkSound {
     }
     for (const { name } of layers) fade(this.night.gains[name], left.includes(name) ? lifeLevel[name] : 0)
     fade(this.night.wind, windLevel * windAfter(found))
+  }
+
+  private bed?: GainNode
+  // Tons of old iron drop and are caught, then drop again, deeper. Loud at once,
+  // held back by a limiter, then rattling out. After it there is nothing at all
+  // for a while, not even the wind.
+  quake() {
+    const ctx = this.context, now = ctx.currentTime
+    const sum = ctx.createGain(), limit = ctx.createDynamicsCompressor(), level = ctx.createGain()
+    limit.threshold.value = -9
+    limit.knee.value = 6
+    limit.ratio.value = 12
+    limit.attack.value = 0.004
+    limit.release.value = 0.18
+    level.gain.value = 1.05
+    sum.connect(limit).connect(level).connect(this.output)
+    // Something snaps, and the weight lands when the fall is stopped.
+    for (const [snap, land, loud] of [[now, now + 0.17, 0.8], [now + again, now + again + 0.28, 1.25]]) {
+      this.scrape(1900, snap, 1.1 * loud, 0.12, sum)
+      this.ring(sum, 1480, snap, 0.3 * loud, 0.35, 'square')
+      this.ring(sum, 163, snap, 0.6 * loud, 0.5, 'square')
+      const weight = ctx.createOscillator(), blow = ctx.createGain()
+      weight.type = 'triangle'
+      weight.frequency.setValueAtTime(98, land)
+      weight.frequency.exponentialRampToValueAtTime(34, land + 0.35)
+      blow.gain.setValueAtTime(0, land)
+      blow.gain.linearRampToValueAtTime(1.2 * loud, land + 0.006)
+      blow.gain.exponentialRampToValueAtTime(0.0001, land + 1.3)
+      weight.connect(blow).connect(sum)
+      weight.start(land)
+      weight.stop(land + 1.35)
+      this.scrape(240, land, 1.7 * loud, 0.5, sum)
+      // Struck steel never rings in tune.
+      for (const [hz, share, length] of [[118, 0.5, 2.2], [187, 0.4, 1.9], [311, 0.28, 1.6], [523, 0.16, 1.2]])
+        this.ring(sum, hz * (loud > 1 ? 0.89 : 1), land, share * loud, length, 'triangle')
+      this.clip('slam', land, 1.3 * loud, { rate: 0.55, to: sum })
+    }
+    // The air past his ears while the plate is gone from under him.
+    this.scrape(900, now + again, 1.3, 0.5, sum)
+    // Goes on shaking underneath for as long as there is anything to see.
+    this.scrape(95, now + 0.2, 2.4, shaking * 0.8, sum)
+    // The frame groans as it settles, and bolts and plate chatter more and more
+    // slowly.
+    if (!this.clip('gate', now + 0.35, 0.2, { rate: 0.5, to: sum, below: 1400 }))
+      for (const [at, hz] of [[0.4, 420], [1.2, 330], [2.1, 260]]) this.scrape(hz, now + at, 0.4, 0.9, sum)
+    for (let at = 0.24, gap = 0.07; at < shaking; at += gap, gap *= 1.1) {
+      const left = (1 - at / shaking) ** 1.5, hz = 700 + 900 * Math.random()
+      this.ring(sum, hz, now + at, 0.2 * left, 0.16, 'square')
+      this.scrape(2600, now + at, 0.5 * left, 0.05, sum)
+    }
+    setTimeout(() => level.disconnect(), 12000)
+    if (!this.bed) return
+    const { gain } = this.bed
+    gain.cancelScheduledValues(now)
+    gain.setTargetAtTime(0, now + 0.2, 0.6)
+    gain.setTargetAtTime(1, now + hushed, 0.6)
   }
 
   private awake = false
