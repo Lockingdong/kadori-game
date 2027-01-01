@@ -144,11 +144,14 @@ function ticketPlaza(layout: Greybox) {
     ctx.strokeRect(20, 20, w - 40, h - 40)
     ctx.textAlign = 'center'
     ctx.font = `bold 84px ${print}`
-    ctx.fillText('拆除工程公告', w / 2, 145)
+    ctx.fillText('拆除工程公告', w / 2, 122)
     ctx.fillStyle = '#221b15'
     ctx.font = `52px ${print}`
     ;['本園區將於明日上午', '進行拆除作業。', '為維護安全，禁止擅自進入。'].forEach((line, i) =>
-      ctx.fillText(line, w / 2, 250 + 86 * i, w - 76))
+      ctx.fillText(line, w / 2, 208 + 76 * i, w - 76))
+    // He has no other way of knowing what year it is.
+    ctx.font = `bold 60px ${print}`
+    ctx.fillText('中華民國九十四年', w / 2, 462)
   })
   // The only way out, seen from inside the park. High enough that its back
   // stays out of the last view from the street.

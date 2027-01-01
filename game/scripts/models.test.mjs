@@ -136,16 +136,13 @@ test('鬼屋模型：人偶在鐵網後面，手臂長度與 dummy.ts 相符', (
   assert.ok(bytes < 1_500_000, `下載量 ${bytes}`)
 })
 
-test('辦公室模型：抽屜放得進櫃子，鏡框不蓋住鏡面也不碰到布', () => {
+test('辦公室模型：抽屜放得進櫃子', () => {
   const { bytes, images, parts } = read('office')
-  assert.deepEqual(Object.keys(parts).sort(), ['cabinet', 'desk', 'drawer', 'frame', 'iron'])
-  const { cabinet, drawer, frame, desk } = parts
+  assert.deepEqual(Object.keys(parts).sort(), ['cabinet', 'desk', 'drawer', 'iron'])
+  const { cabinet, drawer, desk } = parts
   assert.ok(cabinet.max[0] <= 0.286 && cabinet.max[1] < 1 && cabinet.min[1] > -0.01, `${cabinet.max}`)
   // Its middle is at 0.78 and its front at the front of the cabinet.
   assert.ok(drawer.max[0] < 0.257 && 0.78 + drawer.max[1] < 0.935 && -0.28 + drawer.max[2] < 0.25, `${drawer.max}`)
-  assert.ok(frame.max[0] > 0.7 && frame.max[0] < 0.73 && frame.max[1] < 1.08, `${frame.max}`)
-  // The sheet hangs 8 cm out.
-  assert.ok(frame.min[2] > -0.07, `${frame.min}`)
   within(desk, [-1.2, 0, desk.min[2]], [1.2, desk.max[1], 0.55])
   assert.equal(images, 4)
   assert.ok(bytes < 700_000, `下載量 ${bytes}`)
@@ -162,14 +159,13 @@ test('植栽與圍欄：灌木夠矮不擋視線，圍欄兩公尺一段', () =>
   assert.ok(bytes < 400_000, `下載量 ${bytes}`)
 })
 
-test('手與手電筒：鏡片前沒有東西，兩者共用一張圖', () => {
-  const { bytes, images, parts } = read('hand')
-  assert.deepEqual(Object.keys(parts).sort(), ['hand', 'torch'])
+test('手電筒：鏡片前沒有東西', () => {
+  const { bytes, images, parts } = read('torch')
+  assert.deepEqual(Object.keys(parts).sort(), ['torch'])
   // flashlight.ts puts the glass at -0.232.
   assert.ok(parts.torch.min[2] > -0.235 && parts.torch.max[2] < 0.23, `${parts.torch.min}`)
-  assert.ok(parts.hand.min[2] > -0.06, '手指不碰燈頭')
   assert.equal(images, 2)
-  assert.ok(bytes < 550_000, `下載量 ${bytes}`)
+  assert.ok(bytes < 200_000, `下載量 ${bytes}`)
 })
 
 test('摩天輪模型：二十格拼成一圈，轉輪碰不到平台，單獨的車廂不超重', () => {
@@ -213,7 +209,7 @@ test('樹林模型：遠樹只有三張交叉的面，近樹約十公尺高', ()
 
 test('下載量：入口一批 5 MB 內，全部 20 MB 內', () => {
   const size = name => readFileSync(new URL(`../public/assets/${name}`, import.meta.url)).length
-  const first = ['ground.glb', 'surfaces.glb', 'entrance.glb', 'garden.glb', 'hand.glb', 'wheel.glb', 'portrait.jpg', 'print.woff2', 'brush.woff2'].reduce((sum, name) => sum + size(name), 0)
+  const first = ['ground.glb', 'surfaces.glb', 'entrance.glb', 'garden.glb', 'torch.glb', 'wheel.glb', 'portrait.jpg', 'print.woff2', 'brush.woff2'].reduce((sum, name) => sum + size(name), 0)
   // The script itself is under one.
   assert.ok(first < 4_000_000, `${first}`)
   const all = readdirSync(new URL('../public/assets/', import.meta.url)).reduce((sum, name) => sum + size(name), 0)

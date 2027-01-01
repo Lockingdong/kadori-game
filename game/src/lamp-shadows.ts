@@ -4,7 +4,7 @@ import { crowd, rooms } from './crowd'
 import { lantern } from './lantern'
 
 // A single depth image from the bulb. Only the figures cast into it, never
-// the park, the mirror, or the flashlight itself.
+// the park or the flashlight itself.
 export class LampShadows {
   private eye = new T.PerspectiveCamera(74, 1, 0.16, 12)
   private scene = new T.Scene()

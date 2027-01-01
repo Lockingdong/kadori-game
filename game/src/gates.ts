@@ -82,7 +82,7 @@ export function createGates(group: T.Group, walls: Wall[]) {
   // From the staff passage, then from the office to the entrance.
   const officeBars = gate(26, 17, 3, 2.5)
   const sideBars = gate(20, 23.5, 2, 2.5, true)
-  // Both doors of the office, until the mirror has been looked into.
+  // Both doors of the office, until what follows the last piece is over.
   let held = false
 
   const leaves = [-1, 1].map(side => {

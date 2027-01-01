@@ -35,6 +35,8 @@ export const glyphs: Glyph[] = [
 ]
 // The middle of the two characters of the name itself.
 export const nameAt = { x: 300, y: 414 }
+// The middle of the day he went missing, which runs down the page.
+export const dateAt = { x: 60, y: 738 }
 export const photo = { x: 102, y: 42, width: 240, height: 312 }
 
 function dice(seed: number) {

@@ -384,17 +384,6 @@ export class ParkSound {
     setTimeout(() => to.disconnect(), 6500)
   }
 
-  // A heavy sheet running down off the frame. The only thing to be heard.
-  slide({ right, ahead }: Heard) {
-    const now = this.context.currentTime, panner = this.place()
-    panner.positionX.value = right
-    panner.positionZ.value = -ahead
-    this.scrape(1500, now, 0.09, 0.5, panner)
-    this.scrape(900, now + 0.35, 0.28, 1.2, panner)
-    this.scrape(260, now + 1.15, 0.42, 0.55, panner)
-    setTimeout(() => panner.disconnect(), 6000)
-  }
-
   // Old rubber on hollow boards. Dull, and never loud.
   bounce({ right, ahead, away }: Heard, hard: number) {
     const now = this.context.currentTime, panner = this.place(), level = 0.34 * hard ** 0.7 * Math.min(1, 3 / away)

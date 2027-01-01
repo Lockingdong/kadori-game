@@ -14,9 +14,8 @@ import { Dummy } from './dummy'
 import { Flashlight } from './flashlight'
 import { House } from './house'
 import { Inspect } from './inspect'
-import { glass, lantern } from './lantern'
+import { lantern } from './lantern'
 import { loadPortrait } from './paper'
-import { Mirror } from './mirror'
 import { Models } from './models'
 import { Octopus } from './octopus'
 import { News } from './news'
@@ -91,8 +90,6 @@ function start() {
   sky.bind(entrance)
   scene.add(entrance.group)
   const house = new House(entrance.group)
-  const mirror = new Mirror(entrance.group)
-  mirror.watch(camera)
   const flashlight = new Flashlight(entrance.group)
   const reeds = new Reeds(entrance.group)
   const gates = createGates(entrance.group, entrance.walls)
@@ -101,7 +98,7 @@ function start() {
   const octopus = new Octopus(entrance.group, camera)
   const dummy = new Dummy(entrance.group, camera)
   const drawer = new Drawer(entrance.group, camera)
-  const models = new Models(renderer, entrance.group, entrance.marks, entrance.areas, { carousel, cups, octopus, house: dummy, office: drawer, hand: flashlight, mirror, wheel })
+  const models = new Models(renderer, entrance.group, entrance.marks, entrance.areas, { carousel, cups, octopus, house: dummy, office: drawer, torch: flashlight, wheel })
   const climb = new Climb(entrance.group, camera)
   const rides = [carousel, cups, octopus, climb, dummy, drawer]
   const player = new Player(camera, entrance.walls, entrance.corner, entrance.notice, rides, gates)
@@ -231,10 +228,12 @@ function start() {
         if (searched(player.progress) === 5) straggler.arm()
         return
       }
+      // The way out opens by itself. Nothing is left to be found in here.
       effects.start([
-        { at: 1.4, text: '［布滑落的聲音］', run() {
-          mirror.reveal()
-          sound?.slide(heardFrom(camera, glass.x, glass.z))
+        { at: 1.2, text: '［側門打開的聲音］', run() {
+          gates.release()
+          sound?.sideGate()
+          say('側門開了。' + player.goal.title, 4)
         } },
       ], 4.5)
       sky.go('dawn', dawnTime)
@@ -271,26 +270,6 @@ function start() {
     camera.fov = fov.valueAsNumber
     camera.updateProjectionMatrix()
     player.place(pose)
-  }
-  // The office stays shut until whoever is in it has looked into the mirror.
-  // Heard from there again every so often, then said outright.
-  const lookTime = 2, takeIn = 1.5, callAfter = 12
-  let since = 0, calls = 0, taken = 0
-  function face(seconds: number) {
-    if (!gates.held) {
-      since = calls = taken = 0
-      return
-    }
-    if (mirror.looked >= lookTime) {
-      if ((taken += seconds) < takeIn) return
-      gates.release()
-      dirty = true
-      return effects.start([{ at: 0, text: '［側門打開的聲音］', run: () => sound?.sideGate() }], 3)
-    }
-    if ((since += seconds) < callAfter) return
-    since = 0
-    effects.start([{ at: 0, text: '［布滑動的聲音］', run: () => sound?.slide(heardFrom(camera, glass.x, glass.z)) }], 3)
-    if (++calls > 1) say('布滑下來了，後面有東西。', 4)
   }
   function showFound(text: string) {
     if (text) foundLine.textContent = text
@@ -354,7 +333,6 @@ function start() {
   function restore() {
     quake.load(player.progress.shaken)
     thin(0)
-    mirror.set(worldOf(player.progress).sideOpen)
     sound?.wake(player.progress.posted, 0)
   }
 
@@ -511,8 +489,6 @@ function start() {
     shelter(seconds)
     if (reeds.step(seconds, camera.position)) dirty = true
     if (house.step(seconds, worldOf(player.progress).sideOpen, camera.position)) dirty = true
-    if (mirror.step(seconds, !player.progress.posted, camera)) dirty = true
-    face(seconds)
     effects.step(seconds)
     if (sky.changing) {
       sky.step(seconds)
@@ -550,7 +526,7 @@ function start() {
     paint()
   }
 
-  // Of the last picture, for ?fps. The hand is not counted.
+  // Of the last picture, for ?fps. The torch is not counted.
   const drawn = { calls: 0, triangles: 0 }
   function paint() {
     const { aside } = player
@@ -560,7 +536,7 @@ function start() {
     camera.position.z -= aside
     const { calls, triangles } = renderer.info.render
     Object.assign(drawn, { calls, triangles })
-    if (entrance.group.visible && !ending.outside && !closeup.active && player.progress.hasLamp) flashlight.draw(renderer, camera)
+    flashlight.draw(renderer)
   }
 
   function renderView() {
@@ -613,7 +589,6 @@ function start() {
     models.sparse(low)
     reeds.sparse(low)
     renderer.setSize(innerWidth, innerHeight, false)
-    mirror.size(canvas.width, canvas.height, low)
     paint()
   }
 

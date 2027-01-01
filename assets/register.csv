@@ -1,5 +1,5 @@
 項目,類別,用途,隨遊戲發布,作者與來源,取得或建立日,AI 使用,授權與署名,可否發布,依據與待辦
-three 0.187.0（含 Reflector）,程式庫,場景、渲染與鏡面,是,three.js authors，npm,2026-12-16 後，見 package-lock.json,否,MIT，須附著作權與授權全文,可,建置時產生 licenses.txt 隨包附上 MIT 全文，check.mjs 缺檔即失敗
+three 0.187.0,程式庫,場景與渲染,是,three.js authors，npm,2026-12-16 後，見 package-lock.json,否,MIT，須附著作權與授權全文,可,建置時產生 licenses.txt 隨包附上 MIT 全文，check.mjs 缺檔即失敗
 vite 8.4.4、typescript 7.1.2、@types/three 0.187.0,開發工具,建置與型別檢查,否,npm,見 package-lock.json,否,MIT、Apache-2.0、MIT,不適用,工具本身不放進發布包
 game/src、game/index.html,程式,遊戲程式與介面,是,專案自製,見 git 紀錄,是，Claude 協作,專案所有，無需署名,可,提交紀錄有 Claude 共同作者標記，較早的提交未逐筆標記
 設施、地形與建築灰盒,模型,全部場景,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有，無需署名,可,執行時由程式建模。H02 換成正式模型時逐件新增
@@ -11,9 +11,9 @@ ground.glb 地面（鋪面、草地與舊漆磨損貼圖）,貼圖,全園地面�
 surfaces.glb 共用表面（水泥、灰泥、木板、鐵皮、地磚、樹葉的貼圖與法線）,貼圖,建築外牆、室內牆地與樹冠,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/surfaces.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
 station.glb 月台（車廂、軌道、欄杆與屋頂）,模型,雲霄飛車月台與斷軌坡頂,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/station.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
 house.glb 鬼屋（怒臉、門面、鐵網、布簾、人偶與防塵布）,模型,鬼屋與通道,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/house.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
-office.glb 辦公室（桌、櫃、抽屜、鏡框與燈具）,模型,員工辦公室,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/office.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
+office.glb 辦公室（桌、櫃、抽屜與燈具）,模型,員工辦公室,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/office.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
 garden.glb 植栽與圍欄,模型,全園植栽與圍欄,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/garden.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
-hand.glb 手與手電筒,模型,第一人稱與鏡中的手電筒,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/hand.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
+torch.glb 手電筒,模型,鬼屋門口地上的手電筒,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/torch.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算，未用照片或 AI 生圖
 wheel.glb 摩天輪（輪圈、支架、車廂與登車平台）,模型,標題畫面與園外遠景,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/wheel.py 以 Blender 5.3.1 與固定種子產生，只用頂點色，未用照片或 AI 生圖
 raceway.glb 賽車場（小車、輪胎牆與候車棚）,模型,園外遠景,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/raceway.py 以 Blender 5.3.1 與固定種子產生，只用頂點色，未用照片或 AI 生圖
 forest.glb 樹林（近樹三種與遠樹圖卡）,模型,園外山坡,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/forest.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算並由同一批樹模型算繪，未用照片或 AI 生圖
@@ -23,7 +23,7 @@ laugh.mp3,音效,讀走失告示時遠處的孩童笑聲,是,OpenAI Sound,2027-0
 portrait.jpg 啟事上的孩子照片,貼圖,尋人啟事,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/portrait.py 以 Blender 5.3.1 與固定種子產生，再做成黑白影印網點。人物為虛構，不參照任何真人，未用照片或 AI 生圖
 paper.ts 啟事與門票,貼圖,尋人啟事、門票、物品冊,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有，無需署名,可,執行時用 Canvas 繪製。孩子照片另列 portrait.jpg，載入失敗時改畫簡圖
 entrance.ts、sign.ts、route.ts、greybox.ts、coaster.ts、signwork.ts、murals.ts 招牌、車頭與門外壁畫,貼圖,招牌、車頭字樣與壁畫,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有,禁止發布,圖樣為自製，園名統一為「卡哆里樂園／KADORI」，門外黃牆的配色與字形參照實景重畫，設施壁畫為自訂構圖。園名仍參照真實樂園，名稱與商標未查。由製作人確認（R01）
-sound.ts、ambience.ts 合成音,音效,遠方車聲、旗繩、鏡布滑落、下坡大震動，以及錄音未載入時的替代,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有，無需署名,可,執行時由 Web Audio 合成，無語音
+sound.ts、ambience.ts 合成音,音效,遠方車聲、旗繩、下坡大震動，以及錄音未載入時的替代,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有，無需署名,可,執行時由 Web Audio 合成，無語音
 frogs.mp3,音效,蛙鳴,是,Joseph Sardin，BigSoundBank 0997,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
 insects.mp3,音效,蟲鳴（放慢播放）,是,Joseph Sardin，BigSoundBank 1470,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
 leaves.mp3,音效,樹葉,是,Joseph Sardin，BigSoundBank 0904,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md

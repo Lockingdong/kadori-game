@@ -2,7 +2,7 @@ import * as T from 'three'
 import { cabinet } from './drawer'
 import { standIns } from './crowd'
 import { armShape, loose } from './octopus'
-import { glass, litByLamp } from './lantern'
+import { litByLamp } from './lantern'
 import { print } from './fonts'
 import { weather } from './signwork'
 import { climbHeight, climbZ, deck, onClimb } from './coaster'
@@ -331,11 +331,7 @@ function office({ box, solid, name, walls, surface, mark }: Greybox) {
   mark('office', () => solid(22.7, 18.4, 2.4, 1.1, 0.8, gold))
   // Its chair, and a rack along the far wall.
   walls.push({ x: 22.8, z: 17.65, width: 0.5, depth: 0.5 }, { x: 28.67, z: 20.1, width: 0.42, depth: 2.5 })
-  // The frame of the mirror. Keeps faces off the glass and feet off the sheet.
-  walls.push({ x: glass.x, z: 24.6, width: glass.width + 0.2, depth: 0.6 })
   mark('office', () => {
-    for (const dx of [-1, 1]) box(glass.x + dx * (glass.width / 2 + 0.04), glass.y, glass.z, 0.09, glass.height + 0.17, 0.1, gold)
-    for (const dy of [-1, 1]) box(glass.x, glass.y + dy * (glass.height / 2 + 0.04), glass.z, glass.width + 0.17, 0.09, 0.1, gold)
     // Filing cabinet with room left in front for the drawer. drawer.ts builds that.
     const { x, z, width, height, depth } = cabinet, steel = 0x5d6862
     walls.push({ x, z: z - 0.17, width, depth: depth + 0.34 })

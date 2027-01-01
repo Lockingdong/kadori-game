@@ -1,10 +1,10 @@
-import { beats, namesake, saying } from './namesake'
+import { beats, namesake, wordsIn } from './namesake'
 import { memory, moments, wordsAt } from './memory'
 import { cutOf, drawParts, scrapOf } from './paper'
 import { rides, wordsOn, type Piece } from './progress'
 import { paintSign } from './sign'
-import { boundsOf, footer, nameAt, type Part } from './sheet'
-import { nameOnBack, paintTicket, ticketSize } from './ticket'
+import { boundsOf, dateAt, footer, nameAt, type Part } from './sheet'
+import { dateOnFront, nameOnBack, paintTicket, ticketSize } from './ticket'
 
 const joinTime = 0.7, turnAt = 3.2, turnTime = 0.6, readTime = 1
 const smooth = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c) }
@@ -105,9 +105,9 @@ export class Inspect {
       this.joined(this.show.add)
     }
     if (this.show.kind === 'notice' && this.show.add === 'office' && this.joining) {
-      // Without a sound, until the sheet comes off the mirror.
-      if (passed(joinTime + beats.ticket)) this.words.textContent = ''
-      if (passed(joinTime + beats.said)) this.words.textContent = saying
+      // Without a sound, until the door opens.
+      const words = this.time < joinTime ? '' : wordsIn(this.time - joinTime, wordsOn('office'))
+      if (this.words.textContent !== words) this.words.textContent = words
       const { shown, over } = namesake(this.time - joinTime)
       this.canvas.style.opacity = this.words.style.opacity = String(shown)
       if (over) {
@@ -180,38 +180,45 @@ export class Inspect {
     ctx.drawImage(cut.canvas, -cut.width / 2, -cut.height / 2, cut.width, cut.height)
   }
 
-  // The printed name, and the written one straight below it.
+  // The printed name and the written one straight below it, then the two dates,
+  // then the face and the age. Whatever is not meant steps back.
   private compare(ctx: CanvasRenderingContext2D, wide: number, high: number, parts: Part[]) {
-    const { near, ticket, turn } = namesake(this.time - joinTime), calm = this.calm()
+    const { near, ticket, turn, date, age } = namesake(this.time - joinTime), calm = this.calm()
     const whole = boundsOf(parts)
-    const far = Math.min(wide * 0.52 / whole.width, high * 0.94 / whole.height)
-    const close = Math.min(wide * 0.36 / (nameAt.x + 20), high * 0.45 / (nameAt.y + 20))
-    const middle = { x: whole.x + whole.width / 2, y: whole.y + whole.height / 2 }
-    const notice = (share: number, alpha: number) => {
-      const fit = far * (close / far) ** share
+    // What is in the middle, how large, how far below the middle, and what is lit.
+    const views: { x: number; y: number; fit: number; down: number; lit: Part[] }[] = [
+      { x: whole.x + whole.width / 2, y: whole.y + whole.height / 2, fit: Math.min(wide * 0.52 / whole.width, high * 0.94 / whole.height), down: 0, lit: parts },
+      { ...nameAt, fit: Math.min(wide * 0.36 / (nameAt.x + 20), high * 0.45 / (nameAt.y + 20)), down: -0.03, lit: ['office'] },
+      { ...dateAt, fit: high * 0.45 / 460, down: -0.24, lit: ['climb'] },
+      { x: 440, y: 400, fit: Math.min(wide * 0.5 / 620, high * 0.9 / 800), down: 0, lit: ['office', 'carousel'] },
+    ]
+    const notice = (at: number, share: number, alpha: number) => {
+      const a = views[at], b = views[Math.min(at + 1, 3)], mix = (from: number, to: number) => from + (to - from) * share
+      const fit = a.fit * (b.fit / a.fit) ** share
       ctx.save()
-      ctx.translate(0, -0.03 * high * share)
+      ctx.translate(0, mix(a.down, b.down) * high)
       ctx.scale(fit, fit)
-      ctx.translate(-middle.x - (nameAt.x - middle.x) * share, -middle.y - (nameAt.y - middle.y) * share)
-      // All but the part with his name steps back.
-      ctx.globalAlpha = alpha * (1 - 0.86 * share)
-      drawParts(ctx, parts.filter(part => part !== 'office'))
-      ctx.globalAlpha = alpha
-      drawParts(ctx, ['office'])
+      ctx.translate(-mix(a.x, b.x), -mix(a.y, b.y))
+      for (const part of parts) {
+        ctx.globalAlpha = alpha * (0.14 + 0.86 * mix(Number(a.lit.includes(part)), Number(b.lit.includes(part))))
+        drawParts(ctx, [part])
+      }
       ctx.restore()
     }
+    const at = age ? 2 : date ? 1 : 0, share = [near, date, age][at]
     if (calm) {
-      if (near < 1) notice(0, 1 - near)
-      if (near > 0) notice(1, near)
-    } else notice(near, 1)
-    if (!ticket) return
+      if (share < 1) notice(at, 0, 1 - share)
+      if (share > 0) notice(at, 1, share)
+    } else notice(at, share, 1)
+    const up = ticket * (1 - age)
+    if (!up) return
     const fit = Math.min(wide * 0.56 / ticketSize.width, high * 0.5 / ticketSize.height)
-    const written = { x: (nameOnBack.x - ticketSize.width / 2) * fit, y: (nameOnBack.y - ticketSize.height / 2) * fit }
-    ctx.translate(-written.x, 0.25 * high - written.y + (calm ? 0 : (1 - ticket) * 0.6 * high))
-    if (calm) ctx.globalAlpha = ticket
-    ctx.scale(fit * Math.max(0.01, Math.abs(Math.cos(turn * Math.PI))), fit)
+    const x = nameOnBack.x + (dateOnFront.x - nameOnBack.x) * date, half = (turn + date) * Math.PI
+    ctx.translate((ticketSize.width / 2 - x) * fit, 0.25 * high - (nameOnBack.y - ticketSize.height / 2) * fit + (calm ? 0 : (1 - up) * 0.6 * high))
+    if (calm) ctx.globalAlpha = up
+    ctx.scale(fit * Math.max(0.01, Math.abs(Math.cos(half))), fit)
     ctx.shadowColor = '#000c'
     ctx.shadowBlur = 0.04 * high
-    ctx.drawImage(paintTicket(turn >= 0.5), -ticketSize.width / 2, -ticketSize.height / 2)
+    ctx.drawImage(paintTicket(Math.cos(half) < 0), -ticketSize.width / 2, -ticketSize.height / 2)
   }
 }

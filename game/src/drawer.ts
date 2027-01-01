@@ -6,7 +6,7 @@ import { torn } from './pieces'
 import { standing, type Ride } from './ride'
 
 // The last piece is in a filing drawer that has rusted shut. It gives a little,
-// jams, and comes open all at once. The mirror stands just to the right of it.
+// jams, and comes open all at once.
 export const cabinet = { x: 23.45, z: 24.6, width: 0.56, height: 0.98, depth: 0.56 }
 const front = cabinet.z - cabinet.depth / 2
 const spot = { x: cabinet.x, z: 23.6 }

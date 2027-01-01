@@ -392,7 +392,7 @@ function words(dated = true) {
   }
   // Put on by hand with a rubber stamp.
   ctx.save()
-  ctx.translate(950, 208)
+  ctx.translate(dateOnFront.x, dateOnFront.y)
   ctx.rotate(-0.035)
   ctx.font = `bold 66px ${serif}`
   ctx.lineWidth = 2
@@ -487,6 +487,7 @@ const handwriting: Point[][] = [
 ]
 // Where the middle of it comes out on the back.
 export const nameOnBack = { x: 832, y: 285 }
+export const dateOnFront = { x: 950, y: 208 }
 function name(ctx: Ctx) {
   ctx.save()
   ctx.strokeStyle = '#3b4668'

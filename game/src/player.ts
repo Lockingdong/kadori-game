@@ -51,7 +51,6 @@ export class Player {
 
   get goal() {
     if (this.ended) return { title: '', detail: '' }
-    if (this.gates.held) return { title: '辦公室的門都關著。', detail: '布滑下來了，後面有東西。' }
     return goalOf(this.progress)
   }
   get items() { return itemsOf(this.progress) }
@@ -81,8 +80,6 @@ export class Player {
     this.ended = false
     this.gates.finish()
     for (const ride of this.rides) ride.load(progress.pieces.includes(ride.piece))
-    // Coming back to the office is coming back to the mirror.
-    if (canRecall(progress)) this.gates.hold()
     this.gates.house(worldOf(progress).houseOpen, progress.hasLamp)
     this.resume()
     this.sync()
@@ -127,7 +124,7 @@ export class Player {
     }
     if (this.gates.lampReady && this.near(dropped.x, dropped.z, 1.65)) return '拿起手電筒'
     if (this.ride) return this.ride.action
-    if (canRecall(this.progress) && !this.gates.held && this.facingSign) return '看告示牌'
+    if (canRecall(this.progress) && this.facingSign) return '看告示牌'
     return canPost(this.progress) && this.facingBoard ? '貼啟事' : ''
   }
 
@@ -144,10 +141,9 @@ export class Player {
     if (said) return said.message
     const world = worldOf(this.progress)
     if (!world.officeOpen && this.near(26, 16, 2)) return '辦公室鎖著。'
-    if ((!world.sideOpen || this.gates.held) && this.near(20, 23.5, this.gates.held ? 1.4 : 2.5)) return '側門鎖著。'
-    if (this.gates.held && this.near(26, 17, 2)) return '門關著。'
+    if (!world.sideOpen && this.near(20, 23.5, 2.5)) return '側門鎖著。'
     if (canRecall(this.progress)) {
-      if (this.gates.held || this.action || !this.near(signAt.x, signAt.z, 5)) return ''
+      if (this.action || !this.near(signAt.x, signAt.z, 5)) return ''
       return this.facingBoard ? '旁邊的柱子上，有一塊告示牌。' : '柱子上有一塊褪色的告示牌。'
     }
     if (!world.exitOpen && !canPost(this.progress) && this.near(-4, 18.5, 2.6)) return '鐵門鎖著。'

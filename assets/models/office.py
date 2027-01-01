@@ -1,10 +1,10 @@
-# The office: `desk` with its chair, `cabinet`, its top `drawer` and the `frame`
-# of the mirror, each round its own origin, and `iron`, everything else painted,
+# The office: `desk` with its chair, `cabinet` and its top `drawer`,
+# each round its own origin, and `iron`, everything else painted,
 # in the park's own places. From the project root:
 #   blender --background --factory-startup --python assets/models/office.py
 # Writes game/public/assets/office.glb. The same seed gives the same file. Add
 # `-- --look <png>` for a picture of the desk, or `cabinet` before the path.
-# The cabinet and the way its drawer runs follow drawer.ts, the frame lantern.ts.
+# The cabinet and the way its drawer runs follow drawer.ts.
 import math
 import sys
 import tempfile
@@ -29,9 +29,8 @@ def round_(at, profile, sides=16):
     return loft([[(x + r * math.cos(t), y + h, z + r * math.sin(t)) for t in np.arange(sides) * 2 * math.pi / sides] for r, h in profile])
 
 
-# ---- A steel cabinet, the drawer that jams, and a gilded frame.
-STEEL, DRAWER, METAL, LINING, FOLDER, GILT, LABEL = range(7)
-WIDE, HIGH = 1.24, 1.94
+# ---- A steel cabinet, the drawer that jams.
+STEEL, DRAWER, METAL, LINING, FOLDER, LABEL = range(6)
 
 
 def cabinet(folder):
@@ -66,19 +65,6 @@ def cabinet(folder):
         points, faces = cushion(0, y, 0, 0.4, 0.011, 0.31, 0.003, 1)
         c, s = math.cos(turn), math.sin(turn)
         parts.add([(3 + dx + x * c - z * s, yy, 0.205 + x * s + z * c) for x, yy, z in points], faces, FOLDER)
-    # The frame, one moulding run round the glass.
-    w, h = WIDE / 2, HIGH / 2
-    profile = [(-0.012, 0.03), (-0.012, -0.02), (0.0, -0.028), (0.012, -0.024), (0.03, -0.046), (0.055, -0.054), (0.072, -0.044), (0.082, -0.05), (0.094, -0.04), (0.096, 0.03)]
-    points, faces, n = [], [], len(profile)
-    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-        points += [(6 + sx * (w + out), sy * (h + out), z) for out, z in profile]
-    for k in range(4):
-        # Cut finely enough along each side for the light in the corners.
-        for j in range(n):
-            a, b = k * n + j, (k + 1) % 4 * n + j
-            c, d = (k + 1) % 4 * n + (j + 1) % n, k * n + (j + 1) % n
-            faces.append((a, b, c, d))
-    parts.add(points, faces, GILT)
     made = parts.build('cabinet', 38, outward=True)
     occlude(made, 0.35, 0.35)
 
@@ -96,22 +82,11 @@ def cabinet(folder):
         # Rust has run out of the drawer that jams.
         jam = np.maximum(smooth(0.03, 0.0, np.abs(np.abs(x - 3 * (x > 1.5)) - 0.25)), smooth(0.03, 0, np.abs(np.where(x > 1.5, y, y - 0.78) - 0.13)))
         edge = edge + 0.42 * jam * ((kind == DRAWER) & (x > 1.5) | (kind == STEEL) & (y > 0.6))
-        # Leaves carved along the frame, thin gold over red clay.
-        gx, gy = np.abs(x - 6), np.abs(y)
-        along = np.where(gx - WIDE / 2 > gy - HIGH / 2, y, x - 6)
-        away = np.maximum(gx - WIDE / 2, gy - HIGH / 2)
-        leaf = np.cos(along * 2 * np.pi / 0.074 + 9 * np.abs(away - 0.045))
-        bead = np.cos(along * 2 * np.pi / 0.0145)
-        gold = np.broadcast_to(paint(0x8d7244), p.shape) * (0.8 + 0.2 * smooth(-0.6, 0.6, np.where(away > 0.068, bead, leaf)))[..., None]
-        gold = blend(gold, paint(0x4f3529), smooth(0.6, 1.2, field3(701, p, 7, 4)) * 0.65)
-        g = kind == GILT
-        c[g] = gold[g]
-        h = np.where(g, 0.004 * smooth(-0.6, 0.6, leaf) * (away < 0.068) + 0.0016 * bead * (away >= 0.068), h)
-        chips = np.where(np.isin(kind, (FOLDER, LABEL)), -9.0, np.where(g, -0.15, np.where(kind == LINING, 0.12, 0.05)))
-        return aged(c, h, p, 710, edge, chips, np.where(g, 0.8, 1.2), PRIMER * 0.7, facing=n)
+        chips = np.where(np.isin(kind, (FOLDER, LABEL)), -9.0, np.where(kind == LINING, 0.12, 0.05))
+        return aged(c, h, p, 710, edge, chips, 1.2, PRIMER * 0.7, facing=n)
     colour, height, metres = bake(made, painter)
     made.data.materials.append(pictured('cabinet', colour, height, metres, metres, folder, 78))
-    split(made, {'cabinet': (-1, 1, (0, 0, 0)), 'drawer': (2, 4, (3, 0, 0)), 'frame': (5, 7, (6, 0, 0))})
+    split(made, {'cabinet': (-1, 1, (0, 0, 0)), 'drawer': (2, 4, (3, 0, 0))})
 
 
 # ---- The desk, its chair and what was not worth taking.
@@ -251,7 +226,6 @@ with tempfile.TemporaryDirectory() as folder:
         if 'cabinet' in sys.argv:
             import bpy
             bpy.data.objects['drawer'].location = (0, 0.55, 0.78)
-            bpy.data.objects['frame'].location = (1.1, -0.1, 1.1)
-            look(sys.argv[-1], eye=(0.1, 2.6, 1.7), to=(0.45, 0, 0.85), only=['cabinet', 'drawer', 'frame'])
+            look(sys.argv[-1], eye=(0.1, 2.6, 1.7), to=(0.45, 0, 0.85), only=['cabinet', 'drawer'])
         else:
             look(sys.argv[-1], eye=(-1.6, 2.6, 1.8), to=(0, 0, 0.6), only=['desk'])

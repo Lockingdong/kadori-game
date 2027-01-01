@@ -10,9 +10,8 @@ import type { Dummy } from './dummy'
 import type { Flashlight } from './flashlight'
 import type { Mark } from './greybox'
 import { cabinet, type Drawer } from './drawer'
-import { glass, litByLamp } from './lantern'
+import { litByLamp } from './lantern'
 import { climbZ, deck } from './coaster'
-import { mirrorOnly, type Mirror } from './mirror'
 import { hang, hub, loose, type Octopus } from './octopus'
 import { cars } from './route'
 import { plant } from './garden'
@@ -23,7 +22,7 @@ import type { Wheel } from './wheel'
 type Made = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
 // ROWS['band'] in cups.py, as a share of the picture.
 const bandShare = 208 / 1024
-const first = ['ground', 'surfaces', 'entrance', 'garden', 'hand', 'wheel'] as const
+const first = ['ground', 'surfaces', 'entrance', 'garden', 'torch', 'wheel'] as const
 // And where the others stand.
 const later = { carousel: [28.4, -17], cups: [52, -19], octopus: [88, 2], station: [28, -65], house: [54, 22], office: [24.5, 21], raceway: [82, -124], forest: [40, -90] }
 type Later = keyof typeof later
@@ -44,7 +43,7 @@ export class Models {
   private version = ''
 
   constructor(private renderer: T.WebGLRenderer, private scene: T.Object3D, private marks: Mark[], private areas: Area[],
-    private rides: { carousel: Carousel; cups: Cups; octopus: Octopus; house: Dummy; office: Drawer; hand: Flashlight; mirror: Mirror; wheel: Wheel }) {}
+    private rides: { carousel: Carousel; cups: Cups; octopus: Octopus; house: Dummy; office: Drawer; torch: Flashlight; wheel: Wheel }) {}
 
   // What is seen from the gate comes first and is waited for. The rest follows
   // while the player walks, whatever stands nearest before the others.
@@ -121,9 +120,9 @@ export class Models {
       const { scene } = await new GLTFLoader().loadAsync(`assets/${name}.glb?v=${this.version}`,
         ({ loaded, total, lengthComputable }) => { if (lengthComputable) progress?.(0.95 * loaded / total) })
       const blocks: T.Object3D[] = []
-      // The hand is drawn over the park, in a scene of its own. The wheel also
+      // The torch is not in the park once it is picked up. The wheel also
       // stands behind the title.
-      for (const root of [this.scene, this.rides.hand.hand, this.rides.wheel.group])
+      for (const root of [this.scene, this.rides.torch.torch, this.rides.wheel.group])
         root.traverse(object => { if (object.name === name) blocks.push(object) })
       const set = {
         plain: this.marks.filter(mark => mark.name === name),
@@ -301,7 +300,7 @@ export class Models {
       thing.position.set(x, y, z)
       return thing
     }
-    const still = [put('desk', 22.7, 0, 18.4), put('cabinet', cabinet.x, 0, cabinet.z), put('frame', glass.x, glass.y, glass.z),
+    const still = [put('desk', 22.7, 0, 18.4), put('cabinet', cabinet.x, 0, cabinet.z),
       new T.Mesh(part('iron').geometry, steel())]
     this.scene.add(...still)
     // Slides with everything else in drawer.ts.
@@ -326,17 +325,11 @@ export class Models {
     return this.rides.wheel.dress(part, steel())
   }
 
-  private hand(part: (name: string) => Made) {
+  private torch(part: (name: string) => Made) {
     const torch = part('torch'), { map, normalMap, normalScale } = torch.material
-    const skin = new T.MeshLambertMaterial({ map, normalMap, normalScale, vertexColors: true })
-    const fingers = new T.Mesh(part('hand').geometry, skin)
-    const barrel = new T.Mesh(torch.geometry, skin)
-    this.rides.hand.fingers.add(fingers)
-    this.rides.hand.torch.add(barrel)
-    const other = new T.Mesh(torch.geometry, painted(torch))
-    other.layers.set(mirrorOnly)
-    this.rides.mirror.torch.add(other)
-    return [fingers, barrel, other]
+    const barrel = new T.Mesh(torch.geometry, new T.MeshLambertMaterial({ map, normalMap, normalScale, vertexColors: true }))
+    this.rides.torch.torch.add(barrel)
+    return [barrel]
   }
 
   // False brings the plain blocks back, to compare the two.

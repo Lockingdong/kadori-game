@@ -2,10 +2,7 @@ import * as T from 'three'
 
 // The flashlight is worked out inside the park's own materials rather than as a
 // scene light, so carrying it never recompiles them. The same patch darkens the
-// park and the inside of the haunted house, and lets the mirror throw the beam
-// back into the room. Anything in the park without it stays bright in the dark.
-// The mirror in the office, facing north.
-export const glass = { x: 22.25, y: 1.1, z: 24.86, width: 1.24, height: 1.94 }
+// park and the inside of the haunted house. Anything in the park without it stays bright in the dark.
 
 // Paint that came off, dirt and rust, as in ground.py. Even dirt until it is here.
 const plain = new T.DataTexture(new Uint8Array([0, 82, 0, 255]), 1, 1)
@@ -37,8 +34,6 @@ export const lantern = {
   shadowStep: { value: 0 },
   shadowView: { value: new T.Matrix4() },
   gloom: { value: 0 },
-  // 1 while the mirror is uncovered and throws the beam back.
-  mirrored: { value: 0 },
   // What is left of it everywhere. Set by daylight.ts, never by hand.
   dusk: { value: 1 },
   // The fog that lies on the ground: its colour, how thick it is, and how much
@@ -121,7 +116,7 @@ const parts = /* glsl */`
               + step(depth, texture2D(shadowMapLamp, q.xy + h.yy).r);
     return 0.1 + 0.225 * lit;
   }
-  uniform float gloom, dusk, mirrored;
+  uniform float gloom, dusk;
   ${mistParts}
   float within(float v, float a, float b) { return step(a, v) * step(v, b); }
   float shadeAt(vec3 p) {
@@ -154,16 +149,6 @@ const parts = /* glsl */`
       light *= 1.0 - smoothstep(0.28, 0.78, p.y);
     }
     if (light > 0.0) light *= shadeOfFigure(p);
-    // Seen from the lamp's own image behind the glass, through its frame.
-    if (mirrored > 0.0 && lampAt.x > 20.0 && lampAt.x < 29.0 && lampAt.z > 17.0 && lampAt.z < ${n(glass.z)} && p.z < ${n(glass.z - 0.02)}
-      && p.z > 16.9 && p.x > 19.9 && p.x < 29.0 && p.y < 3.6) {
-      vec3 image = vec3(lampAt.xy, ${n(glass.z * 2)} - lampAt.z);
-      vec3 cross = mix(image, p, (image.z - ${n(glass.z)}) / (image.z - p.z));
-      vec2 off = abs(cross.xy - vec2(${n(glass.x)}, ${n(glass.y)}));
-      float open = smoothstep(${n(glass.width / 2)}, ${n(glass.width / 2 - 0.12)}, off.x)
-        * smoothstep(${n(glass.height / 2)}, ${n(glass.height / 2 - 0.12)}, off.y);
-      light += open * beam(image, vec3(lampTo.xy, -lampTo.z), p, facing, 48.0);
-    }
     return lampLevel * light * vec3(1.0, 0.73, 0.43);
   }
 `
