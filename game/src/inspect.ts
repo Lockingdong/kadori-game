@@ -3,7 +3,7 @@ import { wordsOn, type Piece } from './progress'
 import { boundsOf, type Part } from './sheet'
 import { paintTicket, ticketSize } from './ticket'
 
-const joinTime = 0.7, turnAt = 1.3, turnTime = 0.6, readTime = 1
+const joinTime = 0.7, turnAt = 3.2, turnTime = 0.6, readTime = 1
 const smooth = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c) }
 
 // Something held up to look at: the notice being put together, or the ticket.
@@ -24,7 +24,7 @@ export class Inspect {
 
   get active() { return !!this.show }
 
-  // The part in hand from the start.
+  // The corner taken from the board.
   first(done?: () => void) { this.open({ kind: 'notice', held: ['first'] }, done) }
   join(add: Piece, pieces: Piece[], done?: () => void) {
     this.open({ kind: 'notice', held: ['first', ...pieces.filter(piece => piece !== add)], add }, done)
@@ -73,7 +73,7 @@ export class Inspect {
     if (this.show.kind === 'ticket') {
       if (passed(turnAt)) this.rustle()
       // Who he is, before he finds out who is missing.
-      if (passed(turnAt + turnTime)) this.words.textContent = '這是我的票，\n上面有我的名字。'
+      if (passed(turnAt + turnTime)) this.words.textContent = '小宇……\n這是我的票。'
     } else if (this.show.add && this.joining && passed(joinTime)) {
       this.rustle()
       this.words.textContent = wordsOn(this.show.add)

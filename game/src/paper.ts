@@ -336,7 +336,7 @@ export function picture(parts: Part[], sharp = false) {
   return canvas
 }
 
-// The scrap as it lies in the hand at the start: one corner turned up, and a
+// The scrap as it lies in the hand after taking it from the board: one corner turned up, and a
 // shadow under it. Painted once. The size includes the room for the shadow.
 let scrap: Cut | undefined
 export function scrapOf(): Cut {

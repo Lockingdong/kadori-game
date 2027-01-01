@@ -8,7 +8,7 @@ import { steady, unsteady, type Sway } from './quake'
 import * as T from 'three'
 import type { Wall } from './greybox'
 import {
-  canPost, canTake, goalOf, itemsOf, newProgress, post, resumePoint, shake, takeLamp, takePiece, takeTicket, worldOf,
+  canPost, canTake, goalOf, itemsOf, newProgress, onBoard, startSearch, post, resumePoint, shake, takeLamp, takePiece, takeTicket, worldOf,
   type Piece, type Progress,
 } from './progress'
 
@@ -18,7 +18,8 @@ const eye = 1.18
 export const gateAfter = 5.2
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight'])
 
-type Action = Ride['action'] | '貼啟事' | '拿起手電筒'
+type EntryAction = Parameters<typeof startSearch>[1]
+type Action = EntryAction | Ride['action'] | '貼啟事' | '拿起手電筒'
 
 export class Player {
   private stick = new T.Vector2()
@@ -34,6 +35,7 @@ export class Player {
   // Called after every event worth saving. Walking out is not one of them.
   saved: (progress: Progress) => void = () => {}
   found: (piece: Piece) => void = () => {}
+  entryChanged: (action: EntryAction) => void = () => {}
   posted: () => void = () => {}
   left: () => void = () => {}
   // Set only in test mode, where running also works on the climb.
@@ -52,6 +54,7 @@ export class Player {
   constructor(
     private camera: T.PerspectiveCamera,
     private walls: Wall[],
+    private corner: T.Object3D,
     private notice: T.Object3D,
     private rides: Ride[],
     private gates: Gates,
@@ -65,6 +68,7 @@ export class Player {
     this.gates.office(!world.officeOpen)
     this.gates.side(!world.sideOpen)
     this.gates.exit(world.exitOpen)
+    this.corner.visible = onBoard(this.progress)
     this.notice.visible = this.progress.posted
   }
 
@@ -103,6 +107,14 @@ export class Player {
 
   get action(): Action {
     if (this.ended) return ''
+    const { entry, ticket } = this.progress
+    if (entry !== 'search') {
+      if (!ticket) return ''
+      if (entry === 'locked') return this.facingBoard ? '取下紙角' : ''
+      if (this.camera.position.x > -6.2 && this.near(-4, 19, 3.15) && Math.cos(this.yaw - Math.PI) > 0.55)
+        return entry === 'exit' ? '試門' : '再試門'
+      return ''
+    }
     if (this.gates.lampReady && this.near(dropped.x, dropped.z, 1.65)) return '拿起手電筒'
     if (this.ride) return this.ride.action
     return canPost(this.progress) && this.facingBoard ? '貼啟事' : ''
@@ -111,6 +123,12 @@ export class Player {
   // Only what matters right here. The goal itself is shown separately.
   get message() {
     if (this.ended) return ''
+    if (this.progress.entry !== 'search') {
+      if (this.progress.entry === 'locked') return '風把紙吹得啪啪響。看看門柱旁的公告欄。'
+      if (this.progress.entry === 'scrap') return '門鎖響了一聲。再試一次。'
+      if (this.near(-4, 19, 4)) return '試試出口的鐵門。'
+      return '沿著售票亭旁的牆找出口。'
+    }
     const said = this.rides.find(({ message }) => message)
     if (said) return said.message
     const world = worldOf(this.progress)
@@ -123,7 +141,12 @@ export class Player {
 
   interact() {
     const { action, progress, ride } = this
-    if (ride) {
+    if (action === '試門' || action === '取下紙角' || action === '再試門') {
+      if (!startSearch(progress, action)) return
+      this.keep()
+      if (action === '再試門') this.gates.tug()
+      this.entryChanged(action)
+    } else if (ride) {
       const locked = !worldOf(progress).houseOpen
       if (!ride.press() || !takePiece(progress, ride.piece)) return
       if (locked && worldOf(progress).houseOpen) this.gates.house(true, progress.hasLamp, true)

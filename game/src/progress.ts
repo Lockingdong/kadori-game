@@ -5,7 +5,9 @@ export const rides = ['carousel', 'cups', 'octopus', 'climb', 'house'] as const
 export type Ride = typeof rides[number]
 export type Piece = Ride | 'office'
 
+export type Entry = 'exit' | 'locked' | 'scrap' | 'search'
 export type Progress = {
+  entry: Entry
   // The ticket with his own name on it, shown once at the start. Nothing
   // depends on it, but whoever comes back without it is shown it then.
   ticket: boolean
@@ -21,7 +23,18 @@ export type Progress = {
   posted: boolean
 }
 
-export const newProgress = (): Progress => ({ ticket: false, pieces: [], shaken: false, hasLamp: false, enteredHouse: false, posted: false })
+export const newProgress = (): Progress => ({ entry: 'exit', ticket: false, pieces: [], shaken: false, hasLamp: false, enteredHouse: false, posted: false })
+
+export const onBoard = ({ entry }: Progress) => entry === 'exit' || entry === 'locked'
+
+export function startSearch(progress: Progress, action: '試門' | '取下紙角' | '再試門') {
+  if (!progress.ticket) return false
+  if (action === '試門' && progress.entry === 'exit') progress.entry = 'locked'
+  else if (action === '取下紙角' && progress.entry === 'locked') progress.entry = 'scrap'
+  else if (action === '再試門' && progress.entry === 'scrap') progress.entry = 'search'
+  else return false
+  return true
+}
 
 export const searched = ({ pieces }: Progress) => rides.filter(ride => pieces.includes(ride)).length
 const complete = ({ pieces }: Progress) => pieces.includes('office')
@@ -35,7 +48,7 @@ export function takeLamp(progress: Progress) {
 }
 
 export function canTake(progress: Progress, piece: Piece) {
-  if (progress.pieces.includes(piece)) return false
+  if (progress.entry !== 'search' || progress.pieces.includes(piece)) return false
   if (piece === 'house') return unlocked(progress) && progress.hasLamp
   return piece !== 'office' || searched(progress) === rides.length
 }
@@ -68,7 +81,7 @@ export function post(progress: Progress) {
 export function migrate(saved: any): Progress | undefined {
   if (!Array.isArray(saved?.pieces)) return
   const house = saved.pieces.indexOf('house')
-  const progress = { ...newProgress(), ...saved, hasLamp: house >= 0, enteredHouse: false }
+  const progress = { ...newProgress(), ...saved, entry: 'search', hasLamp: house >= 0, enteredHouse: false }
   delete progress.earlyHouse
   if (house >= 0 && house < outdoors.length) progress.earlyHouse = true
   if (possible(progress)) return progress
@@ -78,12 +91,15 @@ export function possible(saved: any): saved is Progress {
   if (!Array.isArray(saved?.pieces)) return false
   for (const field of ['ticket', 'posted', 'shaken', 'hasLamp', 'enteredHouse'])
     if (typeof saved[field] !== 'boolean') return false
+  if (!['exit', 'locked', 'scrap', 'search'].includes(saved.entry)) return false
+  if (saved.entry !== 'search' && (saved.pieces.length || (!saved.ticket && saved.entry !== 'exit'))) return false
   if (saved.shaken && !saved.pieces.includes('climb')) return false
   const early = saved.pieces.indexOf('house')
   if ((saved.earlyHouse ?? false) !== (early >= 0 && early < outdoors.length)) return false
   if (saved.hasLamp && !saved.earlyHouse && !unlocked(saved)) return false
   if (saved.enteredHouse && !(saved.hasLamp && unlocked(saved))) return false
   const again = newProgress()
+  again.entry = saved.entry
   again.hasLamp = saved.hasLamp
   for (const piece of saved.pieces) {
     if (piece !== 'office' && !rides.includes(piece)) return false
@@ -113,7 +129,7 @@ export const resumeAt = {
 
 export function resumePoint(progress: Progress) {
   const { pieces, posted } = progress
-  if (posted) return '出口'
+  if (posted || progress.entry === 'locked' || progress.entry === 'scrap') return '出口'
   if (!complete(progress) && unlocked(progress) && progress.hasLamp)
     return pieces.includes('house') ? '失物招領' : '鬼屋門內'
   const last = pieces.filter(p => p !== 'house').at(-1)
@@ -127,6 +143,9 @@ export const rideNames: Record<Ride, string> = {
 
 // Placeholder wording. It never says what the notice still lacks.
 export function goalOf(progress: Progress): Goal {
+  if (progress.entry === 'exit') return { title: '離開樂園。', detail: '去出口試試鐵門。' }
+  if (progress.entry === 'locked') return { title: '看看公告欄。', detail: '出口旁有紙張拍打木板的聲音。' }
+  if (progress.entry === 'scrap') return { title: '再試一次鐵門。', detail: '取下紙角時，門鎖響了一聲。' }
   if (progress.posted) return { title: '門開了。', detail: '穿過出口的鐵門。' }
   if (complete(progress)) return { title: '回出口去。', detail: '辦公室的側門開了。鐵門旁的公告欄，空著一塊。' }
   const found = rides.filter(ride => progress.pieces.includes(ride))
@@ -136,7 +155,7 @@ export function goalOf(progress: Progress): Goal {
     ? { title: '進鬼屋找找。', detail: '往失物招領處走。' }
     : { title: '去鬼屋看看。', detail: '門口有一支亮著的手電筒。' }
   const left = outdoors.filter(r => !progress.pieces.includes(r)).length
-  if (!found.length) return { title: '找找戶外的遊樂設施。', detail: '啟事被撕碎了，其他部分應該還在園裡。先找戶外的四座設施。' }
+  if (!found.length) return { title: '尋找散落在園區內的尋人啟事。', detail: '啟事被撕碎了，其他部分應該還在園裡。先找戶外的四座設施。' }
   return {
     title: `還有${['', '一', '兩', '三', '四'][left]}座戶外設施沒找。`,
     detail: '找過了：' + found.map(ride => rideNames[ride]).join('、') + '。',
@@ -152,6 +171,7 @@ export const wordsOn = (piece: Piece) => words.find(([name]) => name === piece)!
 
 // What can be read so far. The torn last line only makes sense with all five.
 export function noticeOf(progress: Progress) {
+  if (onBoard(progress)) return []
   const lines = ['尋人', '在本園遊玩時走失', ...words.filter(([piece]) => progress.pieces.includes(piece)).map(([, text]) => text)]
   if (searched(progress) === rides.length) lines.push('如有消息，請洽員工辦公室。')
   return lines
@@ -159,7 +179,7 @@ export function noticeOf(progress: Progress) {
 
 export type Item = 'notice' | 'ticket'
 export function itemsOf(progress: Progress) {
-  const items: Item[] = progress.posted ? [] : ['notice']
+  const items: Item[] = progress.posted || onBoard(progress) ? [] : ['notice']
   if (progress.ticket) items.push('ticket')
   return items
 }

@@ -31,7 +31,7 @@ const open = (storage, game = '1.0.0') => new Save(() => storage, game)
 
 // A game with this many pieces found, in the usual order.
 function at(count, posted = false) {
-  const progress = newProgress()
+  const progress = { ...newProgress(), entry: 'search' }
   for (const piece of [...rides, 'office'].slice(0, count)) {
     if (piece === 'house') assert.ok(takeLamp(progress))
     assert.ok(takePiece(progress, piece))
@@ -39,7 +39,7 @@ function at(count, posted = false) {
   if (posted) assert.ok(post(progress))
   return progress
 }
-const text = (progress, format = 3, game = '1.0.0') => JSON.stringify({ format, game, progress })
+const text = (progress, format = 4, game = '1.0.0') => JSON.stringify({ format, game, progress })
 const first = JSON.stringify({ format: 1, game: '0.1.0-alpha.27', progress: {
   stage: 'loop', hour: '02:00', clues: { poster_confirmed: false, photo_aligned: false, letter_read: false }, at_exit: false, retry_seen: false,
 } })
@@ -50,7 +50,7 @@ test('每個可存的進度都能原樣讀回，備份是上一份', () => {
   assert.equal(save.find().kind, 'none')
   const holding = newProgress()
   takeTicket(holding)
-  const backwards = newProgress()
+  const backwards = { ...newProgress(), entry: 'search' }
   for (const ride of [...rides].reverse()) takePiece(backwards, ride)
   let previous = null
   for (const progress of [newProgress(), holding, ...[1, 2, 3, 4, 5, 6].map(count => at(count)), backwards, at(6, true)]) {
@@ -125,7 +125,7 @@ test('新局清除主檔與備份，壞檔先留原文', () => {
 })
 
 test('較新格式擋下，同格式的未知欄位保留', () => {
-  const newer = '{"format":4,"game":"0.2.0"}'
+  const newer = '{"format":5,"game":"0.2.0"}'
   for (const files of [{ [main]: newer, [backup]: text(at(2)) }, { [main]: '{', [backup]: newer }, { [backup]: newer }])
     assert.deepEqual(open(disk(files)).find(), { kind: 'newer', game: '0.2.0' })
 
@@ -179,7 +179,7 @@ test('其他分頁存檔後不再寫入，清除網站資料則照常存', () =>
   assert.deepEqual(open(storage).find().progress, at(4))
 })
 
-test('格式 2 的 120 種順序與每個中途存檔都保留，格式 3 擋下跳關', () => {
+test('格式 2 的 120 種順序與每個中途存檔都保留，格式 4 擋下跳關', () => {
   const orders = left => left.length ? left.flatMap(r => orders(left.filter(x => x !== r)).map(rest => [r, ...rest])) : [[]]
   for (const order of orders(rides)) for (let i = 0; i <= 6; i++) {
     const pieces = [...order, 'office'].slice(0, i)
@@ -198,4 +198,26 @@ test('格式 2 的 120 種順序與每個中途存檔都保留，格式 3 擋下
   }
   for (const bad of [{ hasLamp: true }, { enteredHouse: true }, { pieces: ['house'], hasLamp: true }])
     assert.equal(open(disk({ [main]: text({ ...newProgress(), ...bad }) })).find().kind, 'lost')
+})
+
+test('格式 3 已有紙角，保留收票、持燈、落門、震動及通關', () => {
+  for (const progress of [at(0), at(1), at(4), { ...at(4), hasLamp: true }, at(5), at(6), at(6, true)]) {
+    for (const ticket of [false, true]) {
+      const { entry, ...old } = progress
+      old.ticket = ticket
+      old.enteredHouse = old.pieces.includes('house')
+      old.shaken = old.pieces.includes('climb')
+      const storage = disk({ [main]: text(old, 3) })
+      const save = open(storage), read = save.find()
+      assert.deepEqual(read, { kind: 'ok', progress: { ...old, entry: 'search' } })
+      save.write(read.progress)
+      assert.deepEqual(open(storage).find(), read)
+    }
+  }
+})
+
+test('格式 4 不接受跳過試門的碎片、無票取紙或未知階段', () => {
+  for (const bad of [{ ...at(1), entry: 'scrap', ticket: true }, { ...newProgress(), entry: 'locked' },
+    { ...newProgress(), entry: 'unknown' }, { ...newProgress(), entry: undefined }])
+    assert.equal(open(disk({ [main]: text(bad) })).find().kind, 'lost')
 })

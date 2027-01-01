@@ -14,11 +14,12 @@ const places: Place[] = [...checkpoints, { name: '坡頂', x: climbEnd - 0.8, z:
 
 const stages: [string, () => Progress][] = [
   ['剛開始', () => ({ ...newProgress(), ticket: true })],
-  ['四片齊全', () => ({ ...newProgress(), ticket: true, pieces: [...outdoors] })],
-  ['拿起手電筒', () => ({ ...newProgress(), ticket: true, hasLamp: true, pieces: [...outdoors] })],
-  ['五片齊全', () => ({ ...newProgress(), hasLamp: true, ticket: true, pieces: [...rides], shaken: false, posted: false })],
-  ['啟事拼完', () => ({ ...newProgress(), hasLamp: true, ticket: true, pieces: [...rides, 'office'], shaken: true, posted: false })],
-  ['已貼啟事', () => ({ ...newProgress(), hasLamp: true, ticket: true, pieces: [...rides, 'office'], shaken: true, posted: true })],
+  ['再試門後', () => ({ ...newProgress(), entry: 'search', ticket: true })],
+  ['四片齊全', () => ({ ...newProgress(), entry: 'search', ticket: true, pieces: [...outdoors] })],
+  ['拿起手電筒', () => ({ ...newProgress(), entry: 'search', ticket: true, hasLamp: true, pieces: [...outdoors] })],
+  ['五片齊全', () => ({ ...newProgress(), entry: 'search', hasLamp: true, ticket: true, pieces: [...rides], shaken: false, posted: false })],
+  ['啟事拼完', () => ({ ...newProgress(), entry: 'search', hasLamp: true, ticket: true, pieces: [...rides, 'office'], shaken: true, posted: false })],
+  ['已貼啟事', () => ({ ...newProgress(), entry: 'search', hasLamp: true, ticket: true, pieces: [...rides, 'office'], shaken: true, posted: true })],
 ]
 
 export function bindTesting(actions: {
@@ -77,7 +78,7 @@ export function bindTesting(actions: {
     const pieces = now.pieces.filter(piece => piece !== ride && piece !== 'office' && piece !== 'house')
     if (!now.pieces.includes(ride)) pieces.push(ride)
     const hasLamp = pieces.includes('house') || pieces.length === outdoors.length && now.hasLamp
-    leave(() => actions.load({ ...newProgress(), ticket: now.ticket, pieces, hasLamp, shaken: now.shaken && pieces.includes('climb') }))
+    leave(() => actions.load({ ...newProgress(), entry: 'search', ticket: now.ticket, pieces, hasLamp, shaken: now.shaken && pieces.includes('climb') }))
   })))
   // A preview only. The next piece or jump puts back what progress says.
   let searched = 0

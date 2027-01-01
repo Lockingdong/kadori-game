@@ -3,7 +3,7 @@ import places from './clips.json'
 // The recordings, cut by assets/audio/cut.py. Each is on its own, so that the
 // park can be heard before all of them are here. Whatever is missing is made up
 // for by sound.ts.
-const names = ['effects', 'wind', 'frogs', 'insects', 'leaves', 'swing', 'birds'] as const
+const names = ['effects', 'wind', 'fair', 'frogs', 'insects', 'leaves', 'swing', 'birds'] as const
 export type Tape = typeof names[number]
 export type Clip = Exclude<keyof typeof places, Tape>
 // Where it starts and how long it is, in seconds.

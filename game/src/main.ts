@@ -19,6 +19,7 @@ import { loadPortrait } from './paper'
 import { Mirror } from './mirror'
 import { Models } from './models'
 import { Octopus } from './octopus'
+import { News } from './news'
 import { Opening } from './opening'
 import { grassAt, Reeds } from './reeds'
 import { heardFrom } from './ride'
@@ -102,15 +103,16 @@ function start() {
   const models = new Models(renderer, entrance.group, entrance.marks, entrance.areas, { carousel, cups, octopus, house: dummy, office: drawer, hand: flashlight, mirror, wheel })
   const climb = new Climb(entrance.group, camera)
   const rides = [carousel, cups, octopus, climb, dummy, drawer]
-  const player = new Player(camera, entrance.walls, entrance.notice, rides, gates)
+  const player = new Player(camera, entrance.walls, entrance.corner, entrance.notice, rides, gates)
   const quake = new Quake(entrance.span)
   const steps = new Steps()
   const straggler = new Straggler()
   const inspect = new Inspect()
+  const news = new News()
   const opening = new Opening()
   const ending = new Ending()
   // Nothing can be done or looked at but what is shown.
-  const held = () => opening.active || inspect.active || flashlight.lifting || ending.holding
+  const held = () => news.active || opening.active || inspect.active || flashlight.lifting || ending.holding
   const effects = new Cues()
   if (testing) player.testSpeed = testSpeed
   const hud = document.querySelector<HTMLElement>('#hud')!
@@ -146,12 +148,58 @@ function start() {
   inspect.rustle = () => sound?.paper()
   // With his name on it everything falls silent, there and then.
   inspect.joined = piece => { if (piece === 'office') thin(0.4) }
-  opening.done = () => inspect.first(showTicket)
+  news.dark = () => { header.hidden = footer.hidden = true }
+  news.change = () => {
+    news.caption(subtitles.checked)
+    sound?.news(news.level)
+    sound?.paper()
+  }
+  news.leave = () => {
+    sound?.news(0)
+    if (!touch) lockMouse()
+  }
+  news.done = () => {
+    sound?.news()
+    player.stop()
+    hud.hidden = false
+    pauseButton.hidden = !touch
+    if (travel) travel.opener.hidden = !touch
+    opening.start()
+    dirty = true
+  }
+  opening.done = showTicket
+  let flutterLeft = 0
+  player.entryChanged = action => {
+    if (action === '試門') {
+      say('鎖住了……', 1.6)
+      effects.start([
+        { at: 0, text: '［鐵門哐啷一聲，紋絲不動］', run: () => sound?.tryGate() },
+        { at: 1.2, text: '［門柱旁的紙拍打著公告欄］', run: () => {
+          sound?.paper()
+          if (!calm.matches) flutterLeft = 1.4
+        } },
+      ], 4)
+    } else if (action === '取下紙角') {
+      effects.stop()
+      sound?.paper()
+      inspect.first(() => {
+        say('喀。身後的門鎖響了一聲。', 3)
+        sound?.bolt()
+      })
+    } else {
+      say('鐵門鬆了一點，還是打不開。', 2)
+      effects.start([
+        { at: 0, text: '［鐵門稍微晃動］', run: () => sound?.tryGate() },
+        { at: 2, text: '', run: () => say('剛剛的聲音……是因為這張紙嗎？', 3.3) },
+        { at: 5.3, run: () => say('說不定，把它拼回去就能出去了。', 4) },
+      ], 9.3)
+    }
+  }
   function showTicket() {
     sound?.paper()
     inspect.ticket(() => {
       player.pocketTicket()
-      say('收進物品冊了。', 3)
+      say(player.goal.title, 3)
       showHint()
     })
   }
@@ -385,10 +433,14 @@ function start() {
 
   // Everything that moves by itself while playing.
   function tick(seconds: number) {
+    if (news.active) return news.step(seconds)
     if (opening.active || inspect.active) {
+      // The wake-up text fades in the DOM over a stationary view.
       opening.step(seconds)
-      inspect.step(seconds)
-      dirty = true
+      if (inspect.active) {
+        inspect.step(seconds)
+        dirty = true
+      }
       return updateCaption()
     }
     if (ending.active) {
@@ -411,6 +463,11 @@ function start() {
     if (moved) dirty = true
     if (rattled || gave) sound?.rattle(gave)
     if (note.left > 0 && (note.left -= seconds) <= 0) dirty = true
+    if (flutterLeft > 0) {
+      flutterLeft = Math.max(0, flutterLeft - seconds)
+      entrance.corner.rotation.x = -0.16 * flutterLeft * Math.sin(flutterLeft * Math.PI / 0.35) ** 2
+      dirty = true
+    }
     if (gates.opening) {
       gates.step(seconds)
       dirty = true
@@ -471,6 +528,7 @@ function start() {
   }
 
   function renderView() {
+    if (news.active) return
     const verb = opening.active ? '' : inspect.active ? inspect.action : player.action
     action.hidden = !verb
     const text = touch ? verb : 'E　' + verb
@@ -586,7 +644,7 @@ function start() {
   let state: 'title' | 'locking' | 'playing' | 'paused' | 'reading' | 'over' | 'failed' = 'title'
   const drop = () => rides.forEach(ride => ride.release())
   function interact() {
-    if (flashlight.lifting) return
+    if (news.active || flashlight.lifting) return
     if (opening.active) opening.skip()
     else if (inspect.active) inspect.press()
     else player.interact()
@@ -617,6 +675,8 @@ function start() {
 
   function suspend(next: 'paused' | 'reading' | 'over') {
     state = next
+    news.pause(true)
+    header.hidden = footer.hidden = true
     clearTouch?.()
     player.stop()
     drop()
@@ -636,7 +696,7 @@ function start() {
     document.querySelector('#saveState')!.textContent = save.failed && !save.stale ? notSaved : ''
     resume.textContent = save.stale ? '重新整理' : '繼續'
     resume.disabled = portrait && !save.stale
-    reset.disabled = portrait || save.stale || !entrance.group.visible || player.ended
+    reset.disabled = news.active || portrait || save.stale || !entrance.group.visible || player.ended
   }
 
   function pause(reason = '') {
@@ -693,6 +753,7 @@ function start() {
     camera.updateProjectionMatrix()
     straggler.disarm()
     restore()
+    flutterLeft = entrance.corner.rotation.x = 0
     note.left = 0
     // The deck never stays half way through turning by itself.
     if (carousel.table.state === 'alone') carousel.load(true)
@@ -743,6 +804,7 @@ function start() {
     if (document.hidden || (touch && innerHeight > innerWidth) || save.check()) return pause()
     const entering = !entrance.group.visible
     state = 'playing'
+    news.pause(false)
     if (entering) {
       entrance.group.visible = true
       enterPark()
@@ -755,20 +817,22 @@ function start() {
       // Continuing an intact save has nothing to write yet.
       last.set(camera.position.x, camera.position.z)
       // Left before the ticket had been seen, or from when it could be missed.
-      if (next.fresh || !next.progress.ticket && !next.progress.pieces.length) opening.start()
+      if (next.fresh) news.start()
+      else if (!next.progress.ticket && next.progress.entry === 'exit') opening.start()
       else if (!next.progress.ticket) showTicket()
       if (next.fresh || found.kind !== 'ok') store(next.progress, next.fresh)
     }
-    hud.hidden = false
+    hud.hidden = news.active
+    if (news.active) news.caption(subtitles.checked)
     if (!ending.outside) flashlight.step(camera, player.progress.hasLamp, gates.lampReady, 0, calm.matches, quality.value === 'low')
     shelter()
     reeds.step(0, camera.position)
     renderView()
     previous = performance.now()
     animation = requestAnimationFrame(frame)
-    pauseButton.hidden = !touch
-    if (travel) travel.opener.hidden = !touch
-    if (entering && !opening.active && !inspect.active) showHint()
+    pauseButton.hidden = !touch && !news.active
+    if (travel) travel.opener.hidden = !touch || news.active
+    if (entering && !news.active && !opening.active && !inspect.active) showHint()
     const silent = () => {
       if (timer !== session) return
       clearInterval(timer)
@@ -776,8 +840,8 @@ function start() {
     }
     const session = window.setInterval(() => {
       const elapsed = performance.now() - hinted
-      // The first paper comes before the hint does.
-      if (opening.active || inspect.active || elapsed <= 4500) return
+      // The ticket comes before the hint does.
+      if (news.active || opening.active || inspect.active || elapsed <= 4500) return
       hint.textContent = ''
       clearInterval(timer)
     }, 100)
@@ -786,11 +850,12 @@ function start() {
       sound ??= new ParkSound(tapes, () => pause('音訊已中斷，請點「繼續」恢復。'))
       sound.volume(volume.valueAsNumber)
       if (entering) {
+        if (news.active) sound.news(news.level, news.hush)
         sound.thin(player.progress.pieces.length, 0)
         sound.wake(player.progress.posted, 0)
       }
       void sound.play().then(() => {
-        if (state === 'playing' && timer === session) updateCaption()
+        if (state === 'playing' && !news.active && timer === session) updateCaption()
       }).catch(silent)
     } catch {
       silent()
@@ -801,14 +866,23 @@ function start() {
     if (state !== 'paused' && state !== 'title') return
     if (save.check()) return showStale()
     state = 'locking'
-    header.hidden = footer.hidden = menu.hidden = true
-    if (touch) {
+    // A new game lets the title fade by itself.
+    const fading = next.fresh && !entrance.group.visible
+    header.inert = true
+    header.hidden = footer.hidden = !fading
+    menu.hidden = true
+    // The newspaper uses a free cursor. Its last click grants pointer lock.
+    if (touch || news.reading || fading) {
       play()
       return
     }
+    lockMouse()
+  }
+
+  function lockMouse() {
     try {
       canvas.requestPointerLock()?.catch(() => {
-        if (state === 'locking') pause(lockError)
+        if (state === 'locking' || news.active && !news.reading) pause(lockError)
       })
     } catch {
       pause(lockError)
@@ -822,7 +896,7 @@ function start() {
     else if (state !== 'playing') document.exitPointerLock()
   })
   document.addEventListener('pointerlockerror', () => {
-    if (state === 'locking') pause(lockError)
+    if (state === 'locking' || news.active && !news.reading) pause(lockError)
   })
   document.addEventListener('mousemove', event => {
     if (state !== 'playing' || document.pointerLockElement !== canvas || held()) return
@@ -833,6 +907,7 @@ function start() {
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') return pause()
     if (event.code === 'KeyT' && travel?.dialog.open && !event.repeat) return travel.leave()
+    if (state === 'playing' && news.active) return news.key(event)
     if (state !== 'playing' || document.pointerLockElement !== canvas) return
     if (event.code === 'Tab' && !player.ended) {
       event.preventDefault()

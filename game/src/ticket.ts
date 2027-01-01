@@ -378,6 +378,8 @@ function words(dated = true) {
     ctx.strokeText(letter, 62 + i * 122, 172)
   })
   ctx.textAlign = 'center'
+  ctx.font = `bold 44px ${serif}`
+  ctx.fillText('給孩子一個難忘的童年。', 312, 226)
   ctx.font = `bold 74px ${serif}`
   ctx.lineWidth = 2
   ctx.fillText('兒童票', 950, 128)

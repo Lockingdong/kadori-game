@@ -105,6 +105,7 @@ export function createGates(group: T.Group, walls: Wall[]) {
     sideBars(false)
   }
 
+  let tugLeft = 0
   let time = swingTime
   return {
     house,
@@ -115,7 +116,8 @@ export function createGates(group: T.Group, walls: Wall[]) {
     hold() { held = true },
     get held() { return held },
     release,
-    get opening() { return time < swingTime || lift !== target },
+    tug() { tugLeft = 0.72 },
+    get opening() { return tugLeft > 0 || time < swingTime || lift !== target },
     // `after` some seconds.
     open(after = 0) {
       time = -after
@@ -124,12 +126,18 @@ export function createGates(group: T.Group, walls: Wall[]) {
     // Follows progress, except while it is swinging there by itself.
     exit(open: boolean) { if (time >= swingTime) swing(Number(open)) },
     step(seconds: number) {
+      if (tugLeft > 0) {
+        tugLeft = Math.max(0, tugLeft - seconds)
+        // A few centimetres of play in the latch. The collider stays in place.
+        swing(0.026 * Math.sin(Math.PI * (tugLeft / 0.72) ** 3))
+      }
       if (lift !== target) position(T.MathUtils.clamp(target, lift - seconds / 5, lift + seconds / 5))
       if (time >= swingTime) return
       time = Math.min(swingTime, time + seconds)
       swing(T.MathUtils.smoothstep(time / swingTime, 0, 1))
     },
     finish() {
+      tugLeft = 0
       position(target)
       time = swingTime
       if (held) release()

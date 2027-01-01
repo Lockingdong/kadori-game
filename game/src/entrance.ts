@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { print } from './fonts'
 import { drawParts } from './paper'
 import { rides } from './progress'
 import { sheet, sheetSize } from './sheet'
@@ -132,6 +133,21 @@ function ticketPlaza(layout: Greybox) {
     for (let y = 0.2; y < 3.4; y += 0.3) box(-9.5, y, 19.2, 5.1, 0.05, 0.06, iron)
     for (const x of [-6.3, -1.7]) solid(x, 18.8, 0.24, 3.5, 1.05, teal)
   })
+  // Demolition notice on the closed bay between the booth and the exit.
+  panel(-9.4, 1.52, 18.72, 1.44, 1.02, Math.PI, 540, (ctx, w, h) => {
+    ctx.fillStyle = '#e1d7b8'
+    ctx.fillRect(0, 0, w, h)
+    ctx.strokeStyle = ctx.fillStyle = '#832e24'
+    ctx.lineWidth = 6
+    ctx.strokeRect(20, 20, w - 40, h - 40)
+    ctx.textAlign = 'center'
+    ctx.font = `bold 84px ${print}`
+    ctx.fillText('拆除工程公告', w / 2, 145)
+    ctx.fillStyle = '#221b15'
+    ctx.font = `52px ${print}`
+    ;['本園區將於明日上午', '進行拆除作業。', '為維護安全，禁止擅自進入。'].forEach((line, i) =>
+      ctx.fillText(line, w / 2, 250 + 86 * i, w - 76))
+  })
   // The only way out, seen from inside the park. High enough that its back
   // stays out of the last view from the street.
   name('出口', -4, 3.62, 17.16, Math.PI, 2.4)
@@ -142,7 +158,13 @@ function ticketPlaza(layout: Greybox) {
   panel(bx, by, bz, 1.2, 1.15, Math.PI / 2, 420, (ctx, w, h) => {
     ctx.fillStyle = '#8a6a48'
     ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#977852'
+    for (let i = 0; i < 36; i++) {
+      const x = i % 2 ? 28 + i * 7 % 45 : w - 28 - i * 11 % 45
+      const y = 20 + i * 83 % 380
+      ctx.fillStyle = i % 3 ? '#543523' : '#b4a17b'
+      ctx.fillRect(x, y, i % 3 ? 5 : 22, i % 3 ? 5 : 15)
+    }
+    ctx.fillStyle = '#ab885e'
     ctx.fillRect(w / 2 - 125, h / 2 - 175, 250, 350)
     ctx.fillStyle = '#cdbf94'
     for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
@@ -153,16 +175,26 @@ function ticketPlaza(layout: Greybox) {
       ctx.restore()
     }
   })
+  const corner = panel(bx + 0.012, by, bz, sheetSize.width, sheetSize.height, Math.PI / 2, 768, (ctx, w) => {
+    ctx.scale(w / sheet.width, w / sheet.width)
+    drawParts(ctx, ['first'])
+  })
   const notice = panel(bx + 0.012, by, bz, sheetSize.width, sheetSize.height, Math.PI / 2, 1024, (ctx, w) => {
     ctx.scale(w / sheet.width, w / sheet.width)
     drawParts(ctx, ['first', ...rides, 'office'])
   })
+  // Hinge the torn paper at the top tape, with its loose edge toward the gate.
+  corner.geometry.translate(0, -sheetSize.height / 2, 0)
+  corner.position.y += sheetSize.height / 2
+  corner.rotation.order = 'YXZ'
+  corner.material.alphaTest = 0.5
+  notice.material.alphaTest = 0.5
   notice.visible = false
   exitWall(layout)
   surface('concrete', () => solid(-1.25, 28.5, 0.2, 19, 0.65, stone))
   for (let z = 20; z <= 38; z++) box(-1.25, 1, z, 0.08, 1, 0.08, iron)
   box(-1.25, 1.46, 29, 0.09, 0.09, 18, iron)
-  return notice
+  return { notice, corner }
 }
 
 export function createEntrance() {
@@ -174,7 +206,7 @@ export function createEntrance() {
   const ambient = new T.HemisphereLight()
   group.add(beam, ambient)
   box(58, -0.13, -58, 236, 0.1, 196, 0x465744)
-  const notice = ticketPlaza(layout)
+  const { notice, corner } = ticketPlaza(layout)
   buildRoute(layout)
   const span = buildHillside(layout)
   buildLeftovers(group, layout.walls)
@@ -185,5 +217,5 @@ export function createEntrance() {
   buildDoorcloth(group, layout.walls)
   const sway = buildRag(group)
 
-  return { ...layout.finish(), notice, beam, ambient, flutter, sway, span }
+  return { ...layout.finish(), notice, corner, beam, ambient, flutter, sway, span }
 }

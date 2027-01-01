@@ -3,7 +3,7 @@ import { migrate, newProgress, possible, type Progress } from './progress'
 // Raise only when a field is renamed, removed or changes meaning. New fields
 // just need a default in `parse`. Format 1 is the first story, whose events do
 // not exist any more. It is kept aside, never converted.
-const format = 3
+const format = 4
 const key = 'kadori.save'
 const backupKey = key + '.backup'
 const brokenKey = key + '.broken'
@@ -34,7 +34,9 @@ function parse(text: string): Parsed {
     const progress = migrate(file.progress)
     return progress ? { kind: 'ok', progress } : damaged
   }
-  if (file.format < format) return { kind: 'old' }
+  // Both older versions gave everyone the first scrap at the start.
+  if (file.format === 3) file.progress = { ...file.progress, entry: 'search' }
+  if (file.format === 1) return { kind: 'old' }
   if (!possible(file.progress)) return damaged
   // Unknown fields stay, so a rollback does not drop what a later build added.
   return { kind: 'ok', progress: { ...newProgress(), ...file.progress } }

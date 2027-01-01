@@ -128,7 +128,7 @@
     #take.hold {background-size:100% var(--held,0%);padding:0 14px}
     #stick i {position:absolute;inset:30%;background:#fff1d699;border:1px solid #fff1d6;border-radius:50%}
     #stick.fast {border-color:#ffce69;background:#cc7d2944}
-    #take {position:absolute;pointer-events:auto;right:max(9%,var(--right));bottom:max(15%,var(--bottom));border-radius:50%;width:76px;height:76px;padding:0;background:#ffe2a2;color:#222936;font-weight:bold;box-shadow:0 0 0 5px #10172266}
+    #take {position:absolute;pointer-events:auto;text-wrap:balance;right:max(9%,var(--right));bottom:max(15%,var(--bottom));border-radius:50%;width:76px;height:76px;padding:0;background:#ffe2a2;color:#222936;font-weight:bold;box-shadow:0 0 0 5px #10172266}
     .touch #hint {white-space:pre-line;top:calc(var(--top) + 92px);left:var(--left);transform:none;font-size:12px;max-width:29%;letter-spacing:0;padding:6px 10px}
     .touch #hud:not([hidden]) ~ #caption {top:var(--top);max-width:calc(100% - 2 * max(var(--left),var(--right)) - 194px);font-size:14px;padding:7px 8px;letter-spacing:0}
     /* Clear of the paper, above what it says. */
@@ -159,6 +159,57 @@
     #page.large .ticket canvas {width:680px;max-width:none}
     #page p {font:inherit;letter-spacing:.05em;margin:12px 0}
     @media (max-width:400px) {#tools {gap:4px;padding:6px} #tools button {padding:0 6px}}
+    #news {position:fixed;inset:0;background:#06090b;z-index:1;display:grid;grid-template:minmax(0,1fr) / minmax(0,1fr);place-items:center;overflow:hidden}
+    #news[hidden],#news [hidden] {display:none}
+    #news article {box-sizing:border-box;display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:min(1130px,100%);height:min(760px,100%);padding:max(14px,var(--top)) max(26px,var(--right)) var(--bottom) max(26px,var(--left));color:#291f17;
+      background:linear-gradient(91deg,#70451922,transparent 12%),repeating-linear-gradient(34deg,#65472105 0 1px,transparent 1px 3px),#e6d8b8}
+    #news .mast {display:flex;align-items:center;gap:1.3em;border-bottom:4px double currentColor;padding-bottom:7px;font-size:clamp(14px,1.5vw,18px);letter-spacing:.14em}
+    #news .mast b {font-size:1.35em;color:#842f1f;letter-spacing:.28em}
+    #folio {margin-left:auto;margin-right:60px;font-variant-numeric:tabular-nums}
+    #columns {display:grid;grid-template-columns:42% minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-items:center;gap:3%;min-height:0;padding:2.5% 0}
+    #news figure {margin:auto;min-width:0;width:min(100%,max(120px,calc(120vh - 230px)))}
+    #printPhoto,#past,#today {background-image:url(/assets/news.jpg);background-repeat:no-repeat}
+    #printPhoto {aspect-ratio:1.5;background-size:200% 300%;filter:sepia(.34);mix-blend-mode:multiply}
+    #news figcaption {border-top:1px solid;margin-top:7px;padding-top:6px;font-size:clamp(13px,1.55vw,17px);line-height:1.5;letter-spacing:.07em}
+    #report {min-height:0;max-height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-color:#78644788 transparent;scrollbar-width:thin;padding-right:1.2%;font-size:calc(clamp(16px,1.85vw,22px) * var(--letters,1));line-height:1.78;text-align:justify}
+    #headline {font-size:.86em;color:#802d1f;letter-spacing:.12em}
+    #news h2 {font-size:1.55em;line-height:1.35;margin:.14em 0 .5em;text-align:left;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;letter-spacing:.04em}
+    #news p,#news blockquote {font-size:inherit;letter-spacing:.025em;margin:0 0 .72em}
+    #news p:last-child {margin-bottom:0}
+    #news blockquote,#news strong {display:block;border-left:3px solid #863422;padding-left:.75em;margin:0;font-weight:bold}
+    #news nav {display:flex;gap:10px;align-items:center;border-top:1px solid;padding-top:6px;font-size:16px}
+    #news button {color:inherit;background:transparent;border:1px solid currentColor;padding:0 15px;letter-spacing:.06em;touch-action:manipulation}
+    #news #nextNews,#news button:focus-visible,#news button:hover {color:#fff5df;background:#3a2d22}
+    #news button:disabled {opacity:.36;pointer-events:none}
+    #news #skipNews {padding:0 4px;border-color:transparent}
+    #lead {position:absolute;bottom:14%;color:#efe5cc;font-size:clamp(16px,2vw,22px);letter-spacing:.08em;zoom:var(--letters,1)}
+    #newsSound {flex:1;text-align:center;font-size:14px}
+    #still {position:fixed;aspect-ratio:3;background:#090a0a}
+    #past,#today {position:absolute;inset:0;background-size:100% 300%;background-position:center}
+    #past {filter:sepia(.28)}
+    #today {background-position:center bottom;opacity:0}
+    #turning {position:absolute;left:75%;top:0;width:20%}
+    #filmTitle {position:absolute;color:#efe5cc;font: bold clamp(56px,8vw,112px) var(--print);letter-spacing:.36em;text-indent:.36em}
+    body:has(#news:not([hidden])) #pause {z-index:1;background:#31261b;color:#fff2d8}
+    .contrast #news article {background:#fff;color:#000}
+    .contrast #report {font-family:sans-serif}
+    @media(max-height:520px),(max-width:760px) {
+      #news article {padding:var(--top) var(--right) var(--bottom) var(--left)}
+      #news .mast {height:41px;padding-bottom:4px}
+      #columns {grid-template-columns:36% minmax(0,1fr);gap:2.6%;padding:9px 0}
+      #report {line-height:1.48}
+      #news p:not(:last-child) {margin-bottom:.45em}
+      #news h2 {font-size:1.25em}
+      [data-letters=huge] #news h2 {font-size:1.12em}
+      #news nav {gap:6px;padding-top:3px;font-size:15px}
+      #news button {padding:0 10px}
+      #newsSound {font-size:12px}
+      #news figcaption {font-size:13px}
+    }
+    @media(max-aspect-ratio:1/1) {
+      #columns {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+      #news figure {width:min(100%,36vh);margin:auto}
+    }
   </style>
   <script>
     window.addEventListener('error', event => {
@@ -192,7 +243,49 @@
     <button id="take" hidden>拿票</button>
     <div id="action" hidden>Ｅ　拿票</div>
   </div>
-  <div id="opening" hidden><p>有人不見了。</p><p>我要找到他。</p></div>
+  <div id="news" hidden>
+    <article aria-label="地方新聞">
+      <div class="mast"><b>地方新聞</b><span>民國九十四年</span><span id="folio"></span></div>
+      <div id="columns">
+        <figure>
+          <div id="printPhoto" role="img"></div>
+          <figcaption></figcaption>
+        </figure>
+        <div id="report" tabindex="0">
+          <div id="headline">昔日遊樂勝地走入歷史</div>
+          <h2>卡哆里樂園明日拆除，<wbr>繁華盛景成追憶</h2>
+        <section hidden>
+          <p>曾經陪伴無數孩童度過童年的卡哆里樂園，將於明日上午正式展開拆除作業，為這座承載一代人共同回憶的遊樂園畫下句點。</p>
+          <p>民國七十年代，卡哆里樂園曾是中部最受歡迎的遊樂勝地之一。每逢假日，山下停滿來自各地的遊覽車，入園人潮甚至一路綿延至山腳下。</p>
+        </section>
+        <section hidden>
+          <p>高聳入雲的摩天輪、驚險刺激的雲霄飛車，以及令人又愛又怕的鬼屋，都是當年孩童心中最期待的回憶。</p>
+          <p>一名曾在園區任職的售票員回憶當年的盛況。</p>
+          <blockquote>「以前一到假日，光是撕票就撕到手痠。到了打烊時間，還有好多小朋友哭著不肯回家。」</blockquote>
+        </section>
+        <section hidden>
+          <p>然而，隨著各地大型主題樂園相繼開幕，卡哆里逐漸失去競爭優勢。加上設備日漸老舊、維護經費不足，園區內接連發生多起意外事故，遊客人數逐年下滑。</p>
+          <p>民國七十九年夏天，園區內更發生一起兒童失蹤事件。</p>
+          <p>儘管警方與園方動員大批人力，徹夜搜索園區及周邊山區，仍未能尋獲失蹤孩童。</p>
+          <p>其後，卡哆里樂園因不堪長期虧損，正式宣布歇業。</p>
+        </section>
+        <section hidden>
+          <p>如今，昔日充滿歡笑的樂園早已雜草叢生，只剩下鏽蝕的遊樂設施，以及山頭上那座早已停止轉動的摩天輪。</p>
+          <p>據附近居民表示，多年來，偶爾仍能看見一名婦人來到樂園門口，在公告欄上重新貼上一張尋人啟事。</p>
+          <strong>距離孩子失蹤，至今已經十五年。</strong>
+        </section>
+        </div>
+      </div>
+      <nav><button id="skipNews">略過新聞</button><span id="newsSound"></span><button id="prevNews">上頁</button><button id="nextNews">下頁</button></nav>
+    </article>
+    <div id="still" hidden>
+      <div id="past"></div><div id="today"></div>
+      <canvas id="turning" width="520" height="560" aria-hidden="true"></canvas>
+    </div>
+    <div id="lead"></div>
+    <div id="filmTitle" hidden>卡哆里</div>
+  </div>
+  <div id="opening" hidden><p>……這裡是哪裡？</p><p>我怎麼會在這裡？</p></div>
   <div id="ending" hidden></div>
   <div id="end" hidden>
     <h2>卡哆里</h2>
@@ -215,7 +308,7 @@
     <article id="page" aria-live="polite">
       <div id="list" hidden></div>
       <div id="sheet" tabindex="0" hidden><div id="paper"></div></div>
-      <div id="front" class="ticket" tabindex="0" role="img" aria-label="門票正面：卡哆里樂園　入園券，兒童票，79.8.12"></div>
+      <div id="front" class="ticket" tabindex="0" role="img" aria-label="門票正面：卡哆里樂園　入園券，給孩子一個難忘的童年。兒童票，79.8.12"></div>
       <div id="back" class="ticket" tabindex="0" role="img" aria-label="門票背面，手寫：小宇"></div>
     </article>
   </dialog>
@@ -255,6 +348,7 @@
     <dl>
       <dt>製作</dt><dd>卡哆里製作組</dd>
       <dt>繪圖程式庫</dt><dd>three.js（MIT 授權）</dd>
+      <dt>新聞影像與人群聲</dt><dd>OpenAI ImageGen、Sound</dd>
       <dt>錄音素材（CC0）</dt><dd>BigSoundBank：Joseph Sardin<br>OpenGameArt：rubberduck</dd>
       <dt>字型（SIL OFL 1.1）</dt><dd>霞鶩文楷 TC、仙人掌明體</dd>
       <dt>製作工具</dt><dd>Blender、Vite、TypeScript。程式與模型在 AI 協作下完成。</dd>

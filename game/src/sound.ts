@@ -33,6 +33,7 @@ export class ParkSound {
       } catch (error) {
         return console.warn(`音效 ${name} 無法解碼，改用合成音。`, error)
       }
+      if (name === 'fair' && this.newsLevel !== undefined) this.mixNews()
       this.standins.get(name)?.()
       this.standins.delete(name)
     })
@@ -132,6 +133,16 @@ export class ParkSound {
     this.scrape(1800, t, 0.5 * level, 0.06)
     this.ring(this.output, 170, t, 0.2 * level, 0.16, 'square')
     this.ring(this.output, 1240, t, 0.05 * level, 0.3)
+  }
+
+  tryGate() {
+    const now = this.context.currentTime
+    if (!this.clip('slam', now, 0.3, { rate: 1.18 })) this.clack(now)
+  }
+
+  bolt() {
+    const now = this.context.currentTime
+    if (!this.clip('bolt', now, 0.5)) this.clack(now)
   }
 
   // The bolt, then old hinges, in step with the gate.
@@ -495,9 +506,41 @@ export class ParkSound {
     birds.gain.value = 0
     this.feed('birds', birds, () => drawn('birds', birds))
     this.night = { life, air, wind, gains, birds }
+    this.mixNews()
     this.wake(this.awake, 0)
     this.thin(this.found, 0)
-    this.surround(this.open)
+  }
+
+  private crowd?: GainNode
+  private visitors?: AudioBufferSourceNode
+  private newsLevel?: number
+  private newsFrom = 0
+
+  // Silence the night insects while the old park is on screen. Zero leaves
+  // just the wind. Undefined hands the mix back to the player's surroundings.
+  news(level?: number, wait = 0) {
+    this.newsLevel = level
+    this.newsFrom = this.context.currentTime + wait
+    this.mixNews()
+  }
+  private mixNews() {
+    if (!this.night || !this.bed) return
+    const level = this.newsLevel, now = this.context.currentTime
+    if (level === undefined) {
+      this.visitors?.stop()
+      this.visitors = undefined
+      this.surround(this.open)
+      return
+    }
+    this.night.life.gain.value = 0
+    this.night.air.gain.setTargetAtTime(1 - 0.86 * level, now, 0.65)
+    if (!this.crowd) {
+      this.crowd = this.context.createGain()
+      this.crowd.gain.value = 0
+      this.crowd.connect(this.bed)
+    }
+    if (level) this.visitors ??= this.round('fair', this.crowd)
+    this.crowd.gain.setTargetAtTime(level * 0.83, Math.max(now, this.newsFrom), 0.75)
   }
 
   private night?: { life: GainNode; air: GainNode; wind: GainNode; birds: GainNode; gains: Record<Layer, GainNode> }

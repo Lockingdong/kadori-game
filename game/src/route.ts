@@ -17,7 +17,7 @@ const east = -Math.PI / 2, west = Math.PI / 2, south = Math.PI
 // The train stands in the station, nose to the climb.
 export const cars = [23.9, 27.25, 30.6]
 export const checkpoints = [
-  { name: '售票亭', x: -15, z: 16, yaw: 0, pitch: -0.23, reach: 2.8 },
+  { name: '售票亭', x: -15, z: 14, yaw: -1.95, pitch: 0.06, reach: 2.8 },
   { name: '旋轉木馬', x: 19, z: -5, yaw: -0.4, pitch: 0.1, reach: 5.5 },
   { name: '咖啡杯', x: 52, z: -9, yaw: 0, pitch: -0.1, reach: 4 },
   { name: '八爪章魚', x: 77, z: 2, yaw: -Math.PI / 2, pitch: -0.1, reach: 4 },

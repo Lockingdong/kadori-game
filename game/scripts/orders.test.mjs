@@ -48,13 +48,13 @@ const spots = {
 
 function park() {
   const camera = new PerspectiveCamera(70, 16 / 9, 0.1, 320)
-  const { group, walls, marks, notice } = createEntrance()
+  const { group, walls, marks, notice, corner } = createEntrance()
   const gates = createGates(group, walls)
   const machines = [
     new Carousel(group, walls, marks.filter(mark => mark.name === 'carousel'), camera),
     ...[Cups, Octopus, Climb, Dummy, Drawer].map(Ride => new Ride(group, camera)),
   ]
-  const player = new Player(camera, walls, notice, machines, gates)
+  const player = new Player(camera, walls, corner, notice, machines, gates)
   const at = name => {
     const { pitch = 0, ...spot } = spots[name]
     player.place({ ...spot, pitch })
@@ -65,7 +65,7 @@ function park() {
       for (const machine of machines) machine.step(0.05)
     }
   }
-  return { camera, walls, notice, gates, machines, player, at, run }
+  return { camera, walls, corner, notice, gates, machines, player, at, run }
 }
 
 function disk() {
@@ -112,7 +112,7 @@ function expected({ pieces, ticket, posted, hasLamp }, held) {
     offered: { ...offered, board: whole && !posted ? '貼啟事' : '' },
     title: held ? '辦公室的門都關著。' : posted ? '門開了。' : whole ? '回出口去。' : found === 5 ? '去員工辦公室。'
       : found === 4 ? hasLamp ? '進鬼屋找找。' : '去鬼屋看看。'
-      : found ? `還有${'三兩一'[found - 1]}座戶外設施沒找。` : '找找戶外的遊樂設施。',
+      : found ? `還有${'三兩一'[found - 1]}座戶外設施沒找。` : '尋找散落在園區內的尋人啟事。',
     items: [...posted ? [] : ['notice'], ...ticket ? ['ticket'] : []],
     notice: posted,
   }
@@ -181,9 +181,9 @@ test('24 種順序：每一步的門、碎片與目標都對，重載後也一�
     const storage = disk(), save = new Save(() => storage, 'test'), { player } = playing
     let saves = 0
     player.saved = progress => { saves++; save.write(progress) }
-    player.load(newProgress())
+    player.load(searching())
     save.write(player.progress, true)
-    const want = newProgress()
+    const want = searching()
     const settled = when => {
       const label = `${order.join(' → ')}，${when}`
       check(playing, want, label)
@@ -264,7 +264,7 @@ function reach({ walls }) {
 
 test('每個階段該去的地方都走得到，鎖著的地方走不到', () => {
   const street = { x: -4, z: 23 }
-  const progress = newProgress()
+  const progress = searching()
   const look = () => {
     rebuilt.player.load(structuredClone(progress))
     if (rebuilt.gates.held) {
@@ -309,7 +309,7 @@ test('方向鍵與 WASD 走得一樣，同時按不會更快', () => {
 test('踩出來的小路：每條都能順著走完，沒有東西擋住，路上也沒有草', () => {
   const { player, camera } = park()
   // With the side door of the office open.
-  player.load({ ...newProgress(), hasLamp: true, ticket: true, pieces: [...rides, 'office'], shaken: true, posted: false })
+  player.load({ ...searching(), hasLamp: true, ticket: true, pieces: [...rides, 'office'], shaken: true, posted: false })
   player.gates.release()
   for (const points of trails) for (const way of [points, [...points].reverse()]) {
     const [first, ...rest] = way
@@ -415,7 +415,7 @@ test('24 種順序：每一段都只走小路就到得了，玩家實際走完',
     assert.ok(Math.hypot(to.x - camera.position.x, to.z - camera.position.z) < 1.1, name)
     legs.set(name, long)
   }
-  const none = newProgress(), four = { ...none, hasLamp: true, pieces: rides.slice(0, 4) }
+  const none = searching(), four = { ...none, hasLamp: true, pieces: rides.slice(0, 4) }
   const five = { ...four, pieces: [...rides] }, six = { ...five, pieces: [...rides, 'office'] }
   for (const ride of rides.slice(0, 4)) {
     walk(`start ${ride}`, none, booth, spots[ride])
@@ -440,7 +440,7 @@ test('無臉人偶：互不重疊，走廊、失物招領與員工通道中間�
   for (const [i, a] of all.entries()) for (const b of all.slice(i + 1))
     assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.7, `${a.x}, ${a.z} 與 ${b.x}, ${b.z}`)
   const { player, camera } = park()
-  player.load({ ...newProgress(), hasLamp: true, pieces: rides.slice(0, 4) })
+  player.load({ ...searching(), hasLamp: true, pieces: rides.slice(0, 4) })
   const way = [[52, 29], [52, 18.2], [60.3, 17.9], [66.1, 17.8], [66.1, 14], [40, 14], [30, 14]]
   for (const points of [way, [...way.slice(1).reverse(), [52, 26.5]]]) {
     player.place({ x: points[0][0], z: points[0][1], yaw: 0, pitch: 0 })
@@ -630,7 +630,7 @@ test('下坡的大震動：拿到碎片才有，只有一次，停步到懸住�
   const world = park(), { player, camera } = world, storage = disk(), save = new Save(() => storage, 'test')
   const quake = new Quake(createEntrance().span)
   player.saved = progress => save.write(progress)
-  player.load(newProgress())
+  player.load(searching())
   quake.load(false)
   assert.equal(descend(world, quake).blows.length, 0, '沒拿碎片')
   take(world, 'climb', () => {})
@@ -675,7 +675,7 @@ test('大震動：前後坡道都在原位，震動中才移動', () => {
 
 test('大震動：中途回到檢查點就停止，走上坡不會觸發', () => {
   const world = park(), { player, camera } = world, quake = new Quake(createEntrance().span)
-  player.load({ ...newProgress(), pieces: ['climb'] })
+  player.load({ ...searching(), pieces: ['climb'] })
   for (let x = 34.1; x < quakeAt + 0.9; x += 0.1) assert.equal(quake.arrived({ x }, true), false)
   assert.equal(quake.arrived({ x: quakeAt - 0.1 }, true), false)
   assert.ok(player.jolt())
@@ -694,7 +694,7 @@ test('大震動：中途回到檢查點就停止，走上坡不會觸發', () =>
 
 test('鬼屋門口：升到頂才可拿燈，無燈擋在門內，途中重載直接開門', () => {
   const world = park(), { player, camera, gates } = world
-  const progress = { ...newProgress(), pieces: rides.slice(0, 3) }
+  const progress = { ...searching(), pieces: rides.slice(0, 3) }
   player.load(progress)
   const atDoor = () => player.place({ x: 52, z: 27.6, yaw: 0, pitch: 0 })
   const advance = () => {
@@ -728,7 +728,7 @@ test('拿燈轉過彎就落門，重載或回安全點都在門內', () => {
   const world = park(), { player, gates, camera } = world
   let closedTimes = 0
   player.closedBehind = () => closedTimes++
-  const progress = { ...newProgress(), pieces: rides.slice(0, 4), hasLamp: true }
+  const progress = { ...searching(), pieces: rides.slice(0, 4), hasLamp: true }
   player.load(progress)
   player.place({ x: 53.8, z: 18.3, yaw: -Math.PI / 2, pitch: 0 })
   player.key('KeyW', true)
@@ -776,4 +776,63 @@ test('手電筒：同一支從地上拿起，掃過腳邊再抬高，減少動�
   const still = lamp.hand.position.clone()
   lamp.step(view, true, false, 0.1, true)
   assert.ok(still.equals(lamp.hand.position))
+})
+
+function searching() { return { ...newProgress(), entry: 'search' } }
+
+test('出口兩次試門與原位取紙，逐步存讀、碰撞、重試與設施順序', () => {
+  const world = park(), { player, corner, at, gates, camera } = world
+  const storage = disk(), save = new Save(() => storage, 'test')
+  const events = []
+  player.saved = p => save.write(p)
+  player.entryChanged = action => events.push(action)
+  const faceGate = () => player.place({ x: -4, z: 17.6, yaw: south, pitch: 0 })
+  const checkStage = (entry, onBoard, title, checkpoint) => {
+    const read = new Save(() => storage, 'test').find()
+    assert.equal(read.kind, 'ok')
+    player.load(read.progress)
+    assert.equal(player.progress.entry, entry)
+    assert.equal(player.checkpoint.name, checkpoint)
+    assert.equal(player.goal.title, title)
+    assert.equal(corner.visible, onBoard)
+    assert.deepEqual(player.items, onBoard ? ['ticket'] : ['notice', 'ticket'])
+    assert.deepEqual(player.progress.pieces, [])
+    assert.equal(worldOf(player.progress).houseOpen, false)
+    assert.equal(doors(world).exit, false)
+    at('climb')
+    assert.equal(player.action, entry === 'search' ? '拿碎片' : '')
+    if (entry !== 'search') player.interact()
+  }
+  player.load(newProgress())
+  assert.deepEqual(player.items, [])
+  player.pocketTicket()
+  checkStage('exit', true, '離開樂園。', '售票亭')
+  at('board')
+  player.interact()
+  assert.equal(player.progress.entry, 'exit')
+  faceGate()
+  player.interact()
+  assert.equal(gates.opening, false)
+  checkStage('locked', true, '看看公告欄。', '出口')
+  faceGate()
+  player.interact()
+  at('board')
+  player.interact()
+  player.interact()
+  checkStage('scrap', false, '再試一次鐵門。', '出口')
+  faceGate()
+  player.interact()
+  assert.equal(gates.opening, true)
+  player.key('KeyW', true)
+  for (let i = 0; i < 32; i++) {
+    gates.step(0.05)
+    player.step(0.05)
+    assert.equal(doors(world).exit, false)
+    assert.ok(camera.position.z < 19)
+  }
+  assert.equal(gates.opening, false)
+  checkStage('search', false, '尋找散落在園區內的尋人啟事。', '售票亭')
+  at('board')
+  player.interact()
+  assert.deepEqual(events, ['試門', '取下紙角', '再試門'])
 })

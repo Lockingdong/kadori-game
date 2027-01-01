@@ -19,7 +19,7 @@ const secret = /姓名|小宇|照片|名字/
 test('戶外四座任意順序，拿燈才能拿鬼屋碎片，第五片才開辦公室，最後一片才開側門', () => {
   const points = { carousel: '旋轉木馬', cups: '咖啡杯', octopus: '八爪章魚', climb: '月台', house: '失物招領' }
   for (const order of orders(rides.slice(0, 4)).map(order => [...order, 'house'])) {
-    const progress = newProgress()
+    const progress = searching()
     order.forEach((ride, i) => {
       assert.deepEqual(doors(progress), [false, false, false, 'night'])
       assert.equal(canTake(progress, 'office'), false)
@@ -55,7 +55,7 @@ test('戶外四座任意順序，拿燈才能拿鬼屋碎片，第五片才開�
 
 test('門票只收一次，不影響門、目標與續玩位置', () => {
   for (let count = 0; count <= 6; count++) {
-    const progress = newProgress()
+    const progress = searching()
     for (const piece of [...rides, 'office'].slice(0, count)) {
       if (piece === 'house') takeLamp(progress)
       assert.ok(takePiece(progress, piece))
@@ -69,9 +69,9 @@ test('門票只收一次，不影響門、目標與續玩位置', () => {
 })
 
 test('目標說出還剩幾座與找過哪些', () => {
-  const progress = newProgress()
+  const progress = searching()
   assert.equal(resumePoint(progress), '售票亭')
-  assert.equal(goalOf(progress).title, '找找戶外的遊樂設施。')
+  assert.equal(goalOf(progress).title, '尋找散落在園區內的尋人啟事。')
   const titles = ['還有三座戶外設施沒找。', '還有兩座戶外設施沒找。', '還有一座戶外設施沒找。', '去鬼屋看看。', '去員工辦公室。']
   for (const [i, ride] of ['climb', 'octopus', 'cups', 'carousel', 'house'].entries()) {
     if (ride === 'house') takeLamp(progress)
@@ -79,4 +79,16 @@ test('目標說出還剩幾座與找過哪些', () => {
     assert.equal(goalOf(progress).title, titles[i])
     if (i === 1) assert.equal(goalOf(progress).detail, '找過了：八爪章魚、雲霄飛車。')
   }
+})
+
+function searching() { return { ...newProgress(), entry: 'search' } }
+
+test('開場報導依正式大綱逐字呈現，不提前揭露身分', () => {
+  const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
+  const draft = read('../../docs/story-outline.md').split('### 民國九十四年｜地方新聞')[1].split('---')[0]
+  const printed = read('../index.html').split('<div id="report"')[1].split('</section>\n        </div>')[0]
+  const paragraphs = [...printed.matchAll(/<(?:h2|p|blockquote|strong|div id="headline")>(.*?)<\/(?:h2|p|blockquote|strong|div)>/g)]
+    .map(match => match[1].replace('<wbr>', ''))
+  assert.deepEqual(paragraphs, draft.trim().split(/\n+/).map(line => line.replace(/^(#### |>|\*\*)|\*\*$/g, '').trim()))
+  assert.doesNotMatch(printed, /小宇|死亡|死因|portrait/)
 })
