@@ -16,6 +16,7 @@ import { House } from './house'
 import { Inspect } from './inspect'
 import { lantern } from './lantern'
 import { loadPortrait } from './paper'
+import { fovFor } from './view'
 import { Models } from './models'
 import { Octopus } from './octopus'
 import { News } from './news'
@@ -84,6 +85,7 @@ function start() {
   // A new game replaces the old files only once the park is actually entered.
   let next = { progress: newProgress(), fresh: true }
   const camera = new THREE.PerspectiveCamera(46, 1, 0.1, 420)
+  const sight = () => fovFor(fov.valueAsNumber, innerWidth / innerHeight)
 
   const entrance = createEntrance()
   entrance.group.visible = false
@@ -267,7 +269,7 @@ function start() {
     sky.go('morning', dawnTime)
   }
   closeup.done = pose => {
-    camera.fov = fov.valueAsNumber
+    camera.fov = sight()
     camera.updateProjectionMatrix()
     player.place(pose)
   }
@@ -302,7 +304,6 @@ function start() {
 
   settings.changed = () => {
     sound?.volume(volume.valueAsNumber)
-    if (entrance.group.visible && !ending.outside) camera.fov = fov.valueAsNumber
     draw()
   }
   // From the title or the pause menu, and back to it. The menu makes way so
@@ -374,7 +375,7 @@ function start() {
     if (!quake.step(seconds, calm.matches)) return
     if (!calm.matches) {
       player.toss(quake.sway)
-      camera.fov = fov.valueAsNumber + quake.sway.wide
+      camera.fov = sight() + quake.sway.wide
       camera.updateProjectionMatrix()
     }
     dirty = true
@@ -481,7 +482,7 @@ function start() {
     }
     if (flashlight.step(camera, player.progress.hasLamp, gates.lampReady, seconds, calm.matches, quality.value === 'low')) dirty = true
     if (closeup.active) {
-      closeup.step(seconds, camera, calm.matches)
+      closeup.step(seconds, camera, calm.matches, sight())
       // Or the paper this close would be nothing but white.
       lantern.lampLevel.value = 1 - 0.75 * closeup.near
       dirty = true
@@ -580,7 +581,7 @@ function start() {
     if (!entrance.group.visible) {
       camera.position.set(x, portrait ? 11 : 7, distance)
       frameTitle(camera)
-    }
+    } else if (!ending.outside && !closeup.active) camera.fov = sight()
     camera.updateProjectionMatrix()
     const low = quality.value === 'low'
     lantern.variedMist.value = !low
@@ -667,7 +668,8 @@ function start() {
     playing: () => state === 'playing',
     look(dx, dy) {
       if (held()) return
-      const scale = speed.valueAsNumber * 0.32 / innerHeight
+      // The same for a finger whichever way the phone is held.
+      const scale = speed.valueAsNumber * 0.32 / Math.min(innerWidth, innerHeight)
       player.look(dx * scale, dy * scale)
       dirty = true
     },
@@ -703,12 +705,10 @@ function start() {
   }
 
   function updateMenu(reason = '') {
-    const portrait = touch && innerHeight > innerWidth
-    notice.textContent = save.stale ? takenOver : portrait ? '請將手機轉至橫向，再點「繼續」。' : reason
+    notice.textContent = save.stale ? takenOver : reason
     document.querySelector('#saveState')!.textContent = save.failed && !save.stale ? notSaved : ''
     resume.textContent = save.stale ? '重新整理' : '繼續'
-    resume.disabled = portrait && !save.stale
-    reset.disabled = news.active || portrait || save.stale || !entrance.group.visible || player.ended
+    reset.disabled = news.active || save.stale || !entrance.group.visible || player.ended
   }
 
   function pause(reason = '') {
@@ -762,7 +762,7 @@ function start() {
     showFound('')
     ending.stop()
     closeup.stop()
-    camera.fov = fov.valueAsNumber
+    camera.fov = sight()
     camera.updateProjectionMatrix()
     straggler.disarm()
     restore()
@@ -808,13 +808,13 @@ function start() {
 
   let hinted = 0
   function showHint() {
-    hint.textContent = touch ? '左側移動，外圈快走\n右側滑動環視' : 'WASD 或方向鍵移動　Shift 快走　滑鼠環視　Tab 物品冊　Esc 暫停' + (testing ? '　T 測試' : '')
+    hint.textContent = touch ? `${innerHeight > innerWidth ? '左下' : '左側'}移動，外圈快走\n${innerHeight > innerWidth ? '其他地方' : '右側'}滑動環視` : 'WASD 或方向鍵移動　Shift 快走　滑鼠環視　Tab 物品冊　Esc 暫停' + (testing ? '　T 測試' : '')
     hinted = performance.now()
   }
 
   function play() {
     if (state !== 'locking') return
-    if (document.hidden || (touch && innerHeight > innerWidth) || save.check()) return pause()
+    if (document.hidden || save.check()) return pause()
     const entering = !entrance.group.visible
     state = 'playing'
     news.pause(false)
@@ -822,7 +822,7 @@ function start() {
       entrance.group.visible = true
       enterPark()
       camera.far = 420
-      camera.fov = fov.valueAsNumber
+      camera.fov = sight()
       camera.updateProjectionMatrix()
       player.load(next.progress)
       restore()
@@ -942,7 +942,6 @@ function start() {
     flashlight.finish()
     player.reset()
     quake.load(player.progress.shaken)
-    camera.fov = fov.valueAsNumber
     draw()
     updateMenu(`已回到${player.checkpoint.name}。`)
     resume.focus()
@@ -973,9 +972,14 @@ function start() {
     status.textContent = (testing ? '測試模式 / ' : '') + 'v' + version
     void tapes.load(version)
   })
+  let upright = innerHeight > innerWidth
   window.addEventListener('resize', () => {
-    if (touch && innerHeight > innerWidth) pause()
-    if (state === 'paused' && touch) updateMenu()
+    // Turning the phone lets go of everything, and play goes on.
+    if (upright !== innerHeight > innerWidth) {
+      upright = !upright
+      clearTouch?.()
+      drop()
+    }
     draw()
     inspect.draw()
     dirty = true

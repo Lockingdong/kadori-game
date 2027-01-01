@@ -119,7 +119,7 @@
     .contrast #page > div {background:#fff;color:#000;font-family:sans-serif}
     .contrast :is(#reader,.panel,#menu section,#confirm) {background:#000;color:#fff;border-color:#fff}
     .contrast #page #list {background:#000}
-    @media (max-aspect-ratio: 1/1) {header {top:6%}}
+    @media (max-aspect-ratio: 1/1) {header {top:6%;right:max(6%,var(--right))}}
     @media (max-height:340px) {#saveNote {margin-top:6px} #content {margin-top:0} footer {padding:4px 8px}}
     @media (max-height:540px) {header {top:5%} h1 {font-size:36px} p {margin:6px 0}}
     body.touch > canvas, #take, #book, #pause {touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -136,6 +136,17 @@
     .touch #hud:not([hidden]) ~ #caption {top:var(--top);max-width:calc(100% - 2 * max(var(--left),var(--right)) - 194px);font-size:14px;padding:7px 8px;letter-spacing:0}
     /* Clear of the paper, above what it says. */
     body #hud.inspecting:not([hidden]) ~ #caption {left:85%;top:20%;max-width:22%;box-sizing:border-box}
+    /* A phone held upright: controls within reach of both thumbs, and what there is to read below the paper. */
+    @media (max-aspect-ratio: 1/1) {
+      #stick {top:70%}
+      #take {bottom:max(20%,var(--bottom))}
+      .touch #prompt {max-width:88%}
+      .touch #hint {top:calc(var(--top) + 116px);max-width:60%}
+      .touch #hud:not([hidden]) ~ #caption {top:calc(var(--top) + 60px);max-width:88%}
+      body #hud.inspecting:not([hidden]) ~ #caption {left:50%;top:var(--top);max-width:calc(100% - 136px / var(--letters,1))}
+      #words,.remembering #words {left:6%;right:6%;top:75%}
+      .inspecting #take,#hud.inspecting #action {top:auto;left:50%;right:auto;bottom:max(4%,var(--bottom));transform:translateX(-50%)}
+    }
     #reader {position:fixed;inset:var(--top) var(--right) var(--bottom) var(--left);padding:0;
       width:min(620px,100% - var(--left) - var(--right) - 2px);max-width:none;
       max-height:calc(100% - var(--top) - var(--bottom) - 2px);color:inherit;background:#172834;border:1px solid #bc9a68}
@@ -210,8 +221,14 @@
       #news figcaption {font-size:13px}
     }
     @media(max-aspect-ratio:1/1) {
-      #columns {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+      #news article {height:100%}
+      #columns {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);align-items:start;gap:16px}
       #news figure {width:min(100%,36vh);margin:auto}
+    }
+    @media(max-width:350px) {
+      #news .mast {gap:.6em;letter-spacing:0;white-space:nowrap}
+      #news .mast b {letter-spacing:.1em}
+      [data-letters=huge] #news h2 {font-size:1em}
     }
   </style>
   <script>

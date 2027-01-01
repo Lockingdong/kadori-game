@@ -30,7 +30,8 @@ export function bindTouch(canvas: HTMLCanvasElement, player: Player, controls: {
     if (!controls.playing() || event.pointerType === 'mouse') return
     const contact = { id: event.pointerId, x: event.clientX, y: event.clientY }
     // Keep ownership even when a finger crosses the middle of the screen.
-    if (contact.x < innerWidth / 2) {
+    // Held upright there is little width to turn in, so the upper half turns too.
+    if (contact.x < innerWidth / 2 && (innerWidth >= innerHeight || contact.y > innerHeight / 2)) {
       if (move) return
       move = contact
       stick.style.left = contact.x + 'px'

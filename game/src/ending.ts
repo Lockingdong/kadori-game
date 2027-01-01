@@ -13,27 +13,29 @@ const dip = 0.45
 const ramp = (t: number, from: number, to: number) => Math.min(1, Math.max(0, (t - from) / (to - from)))
 
 // Each moves slowly forward in a straight line, looking one way. `turn` is how
-// far it comes round to the left meanwhile.
-type View = { from: number; at: [number, number, number]; to: [number, number, number]; yaw: number; pitch: number; turn?: number }
+// far it comes round to the left meanwhile. `upright` is for a phone held that way.
+type View = { from: number; at: [number, number, number]; to: [number, number, number]; yaw: number; pitch: number; turn?: number; upright?: Partial<View> }
 // From the side of the broken track, where hill.ts keeps the trees away.
 const apart = (metres: number): [number, number, number] => [wheelAt.x + 0.5 * metres, terrace + 11, wheelAt.z + 0.866 * metres]
 export const views: View[] = [
   { from: cutAt, at: [55, 15, -62], to: [54.4, 14.6, -58], yaw: Math.PI - 0.1, pitch: -0.13 },
   // From the street, with both leaves open, up to the board between them.
-  { from: 9.2, at: [-3, 1.9, 24.8], to: [-2.9, 1.75, 21.3], yaw: 0.14, pitch: -0.02, turn: 0.52 },
+  { from: 9.2, at: [-3, 1.9, 24.8], to: [-2.9, 1.75, 21.3], yaw: 0.14, pitch: -0.02, turn: 0.52,
+    upright: { at: [-3, 1.9, 28], yaw: 0.12, turn: 0.54 } },
   // As behind the title: as large, and as far to the right.
-  { from: 14.8, at: apart(44), to: apart(41), yaw: Math.PI / 6 + 0.26, pitch: 0.15 },
+  { from: 14.8, at: apart(44), to: apart(41), yaw: Math.PI / 6 + 0.26, pitch: 0.15, upright: { yaw: Math.PI / 6 + 0.02 } },
 ]
 
 export function viewAt(t: number, aspect: number, calm = false) {
-  const i = Math.max(0, views.filter(({ from }) => t >= from).length - 1), { from, at, to, yaw, pitch, turn = 0 } = views[i]
+  const i = Math.max(0, views.filter(({ from }) => t >= from).length - 1)
+  const { from, at, to, yaw, pitch, turn = 0 } = { ...views[i], ...aspect < 1 ? views[i].upright : {} }
   // Standing still where it would have ended up, for whoever asked for that.
   const share = calm ? 1 : ramp(t, from, views[i + 1]?.from ?? end)
   return {
     at: at.map((from, k) => from + (to[k] - from) * share) as [number, number, number],
     yaw: yaw + turn * T.MathUtils.smoothstep(share, 0, 1), pitch,
-    // Narrow screens see higher instead of losing what is at the sides.
-    fov: Math.max(46, 2 * T.MathUtils.radToDeg(Math.atan(0.82 / aspect))),
+    // Narrow screens see higher instead of losing what is at the sides, until it would bend.
+    fov: Math.min(78, Math.max(46, 2 * T.MathUtils.radToDeg(Math.atan(0.82 / aspect)))),
   }
 }
 

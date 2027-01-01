@@ -59,8 +59,10 @@ export class Closeup {
     this.cover.hidden = true
   }
 
-  step(seconds: number, camera: T.PerspectiveCamera, calm: boolean) {
+  step(seconds: number, camera: T.PerspectiveCamera, calm: boolean, usual = this.from.fov) {
     if (!this.active) return
+    // The phone may have been turned meanwhile.
+    this.from.fov = usual
     this.time = Math.min(beats.over, this.time + seconds)
     const { x, y, z, yaw, pitch, fov, near, dark } = poseAt(this.time, this.from, calm)
     camera.position.set(x, y, z)

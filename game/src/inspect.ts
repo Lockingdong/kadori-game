@@ -129,27 +129,31 @@ export class Inspect {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, wide, high)
     ctx.imageSmoothingQuality = 'high'
+    // Beside the words, or above them on an upright phone. In shares of the screen.
+    const upright = high > wide
+    const mid = upright ? { x: 0.5, y: 0.37 } : { x: 0.42, y: 0.5 }
+    const room = upright ? { x: 0.88, y: 0.54 } : { x: 0.52, y: 0.94 }
+    const flat = upright ? { x: 0.9, y: 0.5 } : { x: 0.56, y: 0.5 }
     if (show.kind === 'memory') {
       const { sign, ticket } = memory(this.time), { width, height } = paintSign()
-      ctx.translate(wide * 0.33, high / 2)
+      ctx.translate(wide * (upright ? 0.5 : 0.33), high * mid.y)
       if (sign) {
-        const fit = Math.min(wide * 0.5 / width, high * 0.92 / height)
+        const fit = Math.min(wide * (upright ? 0.88 : 0.5) / width, high * (upright ? room.y : 0.92) / height)
         ctx.globalAlpha = sign
         ctx.drawImage(paintSign(), -width * fit / 2, -height * fit / 2, width * fit, height * fit)
       }
       if (!ticket) return
-      const fit = Math.min(wide * 0.54 / ticketSize.width, high * 0.5 / ticketSize.height)
+      const fit = Math.min(wide * (upright ? flat.x : 0.54) / ticketSize.width, high * 0.5 / ticketSize.height)
       ctx.globalAlpha = ticket
       if (!this.calm()) ctx.translate(0, 0.3 * high * (1 - ticket))
       ctx.scale(fit, fit)
       ctx.drawImage(paintTicket(true), -ticketSize.width / 2, -ticketSize.height / 2)
       return
     }
-    // Left of the middle, clear of the button and the words.
-    ctx.translate(wide * 0.42, high / 2)
+    ctx.translate(wide * mid.x, high * mid.y)
     if (show.kind === 'ticket') {
       const turn = smooth((this.time - turnAt) / turnTime)
-      const fit = Math.min(wide * 0.56 / ticketSize.width, high * 0.5 / ticketSize.height)
+      const fit = Math.min(wide * flat.x / ticketSize.width, high * flat.y / ticketSize.height)
       ctx.scale(fit * Math.max(0.01, Math.abs(Math.cos(turn * Math.PI))), fit)
       ctx.drawImage(show.faces[turn < 0.5 ? 0 : 1], -ticketSize.width / 2, -ticketSize.height / 2)
       return
@@ -158,7 +162,7 @@ export class Inspect {
     // A scrap in the hand. It lies flat once there is something to put it to.
     if (!add) {
       const { canvas, x, y, width, height } = scrapOf(), paper = boundsOf(held)
-      const fit = Math.min(wide * 0.46 / paper.width, high * 0.52 / paper.height)
+      const fit = Math.min(wide * (upright ? 0.8 : 0.46) / paper.width, high * 0.52 / paper.height)
       ctx.scale(fit, fit)
       ctx.rotate(-0.07)
       ctx.drawImage(canvas, x - paper.x - paper.width / 2, y - paper.y - paper.height / 2, width, height)
@@ -166,7 +170,7 @@ export class Inspect {
     }
     if (add === 'office' && this.joining && this.time > joinTime + beats.near) return this.compare(ctx, wide, high, [...held, add])
     const { x, y, width, height } = boundsOf([...held, add])
-    const fit = Math.min(wide * 0.52 / width, high * 0.94 / height)
+    const fit = Math.min(wide * room.x / width, high * room.y / height)
     ctx.scale(fit, fit)
     ctx.translate(-x - width / 2, -y - height / 2)
     drawParts(ctx, held)
@@ -174,9 +178,15 @@ export class Inspect {
     const cut = cutOf(add)
     ctx.translate(cut.x + cut.width / 2, cut.y + cut.height / 2)
     // Waiting beside the others, whichever side it belongs to.
-    const beside = x + width + cut.width * 0.62 + 40 - (cut.x + cut.width / 2)
-    ctx.translate(beside * away, (y + height / 2 - cut.y - cut.height / 2) * away)
+    // Below them on an upright phone, where the words come later, and no larger than fits there.
+    const beside = (upright ? x + width / 2 : x + width + cut.width * 0.62 + 40) - (cut.x + cut.width / 2)
+    const below = y + height / 2 - cut.y - cut.height / 2 + (upright ? high * 0.38 / fit : 0)
+    ctx.translate(beside * away, below * away)
     ctx.rotate(0.12 * away)
+    if (upright) {
+      const small = Math.min(1, high * 0.19 / fit / cut.height)
+      ctx.scale(1 + (small - 1) * away, 1 + (small - 1) * away)
+    }
     ctx.drawImage(cut.canvas, -cut.width / 2, -cut.height / 2, cut.width, cut.height)
   }
 
@@ -184,13 +194,13 @@ export class Inspect {
   // then the face and the age. Whatever is not meant steps back.
   private compare(ctx: CanvasRenderingContext2D, wide: number, high: number, parts: Part[]) {
     const { near, ticket, turn, date, age } = namesake(this.time - joinTime), calm = this.calm()
-    const whole = boundsOf(parts)
+    const whole = boundsOf(parts), upright = high > wide
     // What is in the middle, how large, how far below the middle, and what is lit.
     const views: { x: number; y: number; fit: number; down: number; lit: Part[] }[] = [
-      { x: whole.x + whole.width / 2, y: whole.y + whole.height / 2, fit: Math.min(wide * 0.52 / whole.width, high * 0.94 / whole.height), down: 0, lit: parts },
-      { ...nameAt, fit: Math.min(wide * 0.36 / (nameAt.x + 20), high * 0.45 / (nameAt.y + 20)), down: -0.03, lit: ['office'] },
-      { ...dateAt, fit: high * 0.45 / 460, down: -0.24, lit: ['climb'] },
-      { x: 440, y: 400, fit: Math.min(wide * 0.5 / 620, high * 0.9 / 800), down: 0, lit: ['office', 'carousel'] },
+      { x: whole.x + whole.width / 2, y: whole.y + whole.height / 2, fit: Math.min(wide * (upright ? 0.88 : 0.52) / whole.width, high * (upright ? 0.54 : 0.94) / whole.height), down: 0, lit: parts },
+      { ...nameAt, fit: Math.min(wide * (upright ? 0.47 : 0.36) / (nameAt.x + 20), high * 0.45 / (nameAt.y + 20)), down: -0.03, lit: ['office'] },
+      { ...dateAt, fit: high * (upright ? 0.3 : 0.45) / 460, down: upright ? -0.17 : -0.24, lit: ['climb'] },
+      { x: 440, y: 400, fit: Math.min(wide * (upright ? 0.88 : 0.5) / 620, high * (upright ? 0.54 : 0.9) / 800), down: 0, lit: ['office', 'carousel'] },
     ]
     const notice = (at: number, share: number, alpha: number) => {
       const a = views[at], b = views[Math.min(at + 1, 3)], mix = (from: number, to: number) => from + (to - from) * share
@@ -210,11 +220,22 @@ export class Inspect {
       if (share < 1) notice(at, 0, 1 - share)
       if (share > 0) notice(at, 1, share)
     } else notice(at, share, 1)
+    if (upright) {
+      // Nothing of the paper shows through the words under it.
+      const edge = ctx.createLinearGradient(0, 0.64 * high - ctx.getTransform().f, 0, 0.7 * high - ctx.getTransform().f)
+      edge.addColorStop(0, '#0000')
+      edge.addColorStop(1, '#000')
+      ctx.save()
+      ctx.globalCompositeOperation = 'destination-out'
+      ctx.fillStyle = edge
+      ctx.fillRect(-wide, 0, 2 * wide, high)
+      ctx.restore()
+    }
     const up = ticket * (1 - age)
     if (!up) return
-    const fit = Math.min(wide * 0.56 / ticketSize.width, high * 0.5 / ticketSize.height)
+    const fit = Math.min(wide * (upright ? 0.9 : 0.56) / ticketSize.width, high * 0.5 / ticketSize.height)
     const x = nameOnBack.x + (dateOnFront.x - nameOnBack.x) * date, half = (turn + date) * Math.PI
-    ctx.translate((ticketSize.width / 2 - x) * fit, 0.25 * high - (nameOnBack.y - ticketSize.height / 2) * fit + (calm ? 0 : (1 - up) * 0.6 * high))
+    ctx.translate((ticketSize.width / 2 - x) * fit, (upright ? 0.16 : 0.25) * high - (nameOnBack.y - ticketSize.height / 2) * fit + (calm ? 0 : (1 - up) * 0.6 * high))
     if (calm) ctx.globalAlpha = up
     ctx.scale(fit * Math.max(0.01, Math.abs(Math.cos(half))), fit)
     ctx.shadowColor = '#000c'

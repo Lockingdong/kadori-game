@@ -35,7 +35,7 @@ export function bindTesting(actions: {
   const style = document.createElement('style')
   style.textContent = `
     #test {position:fixed;top:var(--top);right:calc(var(--right) + 84px);padding:0 12px;touch-action:none}
-    .testing.touch #hud:not([hidden]) ~ #caption {max-width:calc(100% - 2 * max(var(--left),var(--right)) - 340px)}
+    @media (min-aspect-ratio: 1/1) {.testing.touch #hud:not([hidden]) ~ #caption {max-width:calc(100% - 2 * max(var(--left),var(--right)) - 340px)}}
     #travel {width:min(560px,100% - 24px);max-height:calc(100% - 16px);box-sizing:border-box;padding:12px 16px;color:inherit;background:#13232c;border:1px solid #bc9a68;overflow:auto}
     #travel::backdrop {background:#070f19cc}
     #travel h2 {font:bold 15px sans-serif;margin:10px 0 6px;color:#ffda99}

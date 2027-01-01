@@ -25,13 +25,14 @@ const [{ output }] = await build({
       ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'ball', 'octopus', 'climb', 'coaster', 'quake', 'dummy', 'drawer', 'ground', 'reeds', 'crowd', 'flashlight', 'lantern', 'litter', 'redcloth', 'doorcloth', 'lost', 'memory', 'hill', 'sheet']
         .map(name => `export * from ${src(name)}`).join('\n')}
       export { beats as posting, poseAt, onBoardAt, facingGate } from ${src('closeup')}
+      export { fovFor } from ${src('view')}
       export { viewAt, views } from ${src('ending')}` : undefined,
   }],
 })
 const {
   Group, Flashlight, lantern, dropped, Box3, PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter,
   Carousel, Cups, Octopus, Climb, Dummy, Drawer, pavedAt, trails, deepAt, lostTickets, spill, crowd, climbEnd, climbZ, rides, newProgress, worldOf, fall, settled, cloth, hole, doorway,
-  lostThings, signAt, boardAt, posting, poseAt, onBoardAt, viewAt, views, photo, sheetSize, wheelAt, terrace, Quake, quakeAt, unsteady, shaking, hushed, swayAt, onClimb,
+  lostThings, signAt, boardAt, posting, poseAt, onBoardAt, viewAt, views, fovFor, photo, sheetSize, wheelAt, terrace, Quake, quakeAt, unsteady, shaking, hushed, swayAt, onClimb,
 } = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'))
 
 const orders = (left, done = []) => left.length ? left.flatMap(one => orders(left.filter(x => x !== one), [...done, one])) : [done]
@@ -898,8 +899,8 @@ test('貼回啟事：停在照片與姓名上，聽見門鎖才回頭，正對�
   assert.ok(posting.found - posting.near > 2, '先只看照片')
   assert.ok(gateAfter >= posting.over && gateAfter < posting.over + 1)
   // From all over the place the notice can be put up from, however narrow.
-  for (const [x, z] of [[-4, 17.6], [-5.7, 18.1], [-4.4, 16.2], [-5.6, 15.5]]) for (const aspect of [16 / 9, 844 / 390, 4 / 3]) for (const calm of [false, true]) {
-    const from = { x, y: 1.18, z, yaw: Math.PI / 2, pitch: 0.1, fov: 70 }
+  for (const [x, z] of [[-4, 17.6], [-5.7, 18.1], [-4.4, 16.2], [-5.6, 15.5]]) for (const aspect of [16 / 9, 844 / 390, 4 / 3, 390 / 844, 360 / 800]) for (const calm of [false, true]) {
+    const from = { x, y: 1.18, z, yaw: Math.PI / 2, pitch: 0.1, fov: fovFor(70, aspect) }
     for (const time of [posting.near, posting.found, posting.lock]) {
       const pose = poseAt(time, from, calm)
       for (const [px, py] of [[photo.x, photo.y], [photo.x + photo.width, photo.y + photo.height], [96, 440], [352, 440]])
@@ -907,7 +908,7 @@ test('貼回啟事：停在照片與姓名上，聽見門鎖才回頭，正對�
     }
     const after = poseAt(posting.over, from, calm)
     assert.ok(Math.hypot(after.x - x, after.z - z) < 1e-6, '回到原地')
-    assert.ok(Math.abs(framed(after, [-4, 1.5, 19], aspect).x) < 0.35, '看得到門')
+    assert.ok(Math.abs(framed(after, [-4, 1.5, 19], aspect).x) < (aspect < 1 ? 0.6 : 0.35), '看得到門')
   }
 })
 
@@ -915,13 +916,14 @@ test('三段空景：入口看得到兩扇開著的門與整張啟事，摩天�
   assert.equal(views.length, 3)
   const [, gate, wheel] = views, last = gate.from + 5
   const notice = [-1, 1].flatMap(a => [-1, 1].map(b => [boardAt.x, boardAt.y + a * sheetSize.height / 2, boardAt.z + b * sheetSize.width / 2]))
-  for (const aspect of [16 / 9, 844 / 390, 4 / 3]) for (const t of [gate.from + 0.5, last]) for (const calm of [false, true])
+  for (const aspect of [16 / 9, 844 / 390, 4 / 3, 390 / 844, 360 / 800]) for (const t of [gate.from + 0.5, last]) for (const calm of [false, true])
     for (const corner of notice) assert.ok(inside(framed(viewAt(t, aspect, calm), corner, aspect)), `${aspect} ${t}`)
   // The far ends of both leaves, as they stand open.
   const wide = 78 * Math.PI / 180
   for (const side of [-1, 1]) {
     const leaf = [-4 + side * 2.3 - side * 2.29 * Math.cos(wide), 1.4, 19 + 2.29 * Math.sin(wide)]
-    assert.ok(inside(framed(viewAt(gate.from + 0.5, 16 / 9), leaf, 16 / 9)), `門 ${side}`)
+    for (const aspect of [16 / 9, 390 / 844, 360 / 800])
+      assert.ok(inside(framed(viewAt(gate.from + 0.5, aspect), leaf, aspect)), `門 ${side} ${aspect}`)
   }
   // Large enough to see that it is whole.
   const tall = (top, foot) => (top.y - foot.y) / 2
@@ -930,4 +932,19 @@ test('三段空景：入口看得到兩扇開著的門與整張啟事，摩天�
   const hub = [wheelAt.x, terrace + 19.2, wheelAt.z], rim = [wheelAt.x, terrace + 19.2 + 13.2, wheelAt.z]
   const view = viewAt(wheel.from + 2, 16 / 9), middle = framed(view, hub, 16 / 9)
   assert.ok(middle.x > 0.25 && middle.x < 0.5 && inside(framed(view, rim, 16 / 9)))
+  // Held upright the whole of it is in the middle.
+  for (const aspect of [390 / 844, 360 / 800]) for (const t of [wheel.from, 22]) for (const [across, up] of [[0, 13.2], [0, -13.2], [13.2, 0], [-13.2, 0]]) {
+    const edge = [wheelAt.x + across * Math.cos(Math.PI / 6), hub[1] + up, wheelAt.z - across * Math.sin(Math.PI / 6)]
+    assert.ok(inside(framed(viewAt(t, aspect), edge, aspect)), `摩天輪 ${across},${up} ${aspect} ${t}`)
+  }
+})
+
+test('視野：橫向照設定，直向看得更高，左右也不會窄成一條縫', () => {
+  for (const setting of [55, 70, 90]) {
+    assert.equal(fovFor(setting, 16 / 9), setting)
+    assert.ok(Math.abs(fovFor(setting, 0.999) - setting) < 0.1, '轉過去沒有跳一下')
+  }
+  const across = aspect => 2 * Math.atan(Math.tan(fovFor(70, aspect) * Math.PI / 360) * aspect) * 180 / Math.PI
+  assert.ok(across(390 / 844) > 50 && across(360 / 800) > 50)
+  assert.ok(fovFor(90, 390 / 844) <= 105)
 })
