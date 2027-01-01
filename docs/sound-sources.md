@@ -37,6 +37,10 @@ python3 assets/audio/cut.py
 | [100-CC0-wood-metal-SFX.zip](https://opengameart.org/sites/default/files/100-CC0-wood-metal-SFX.zip) | [100 CC0 metal and wood SFX](https://opengameart.org/content/100-cc0-metal-and-wood-sfx) | 1.99 MB | 鋼網與木板腳步、門閂、停下時的撞擊聲、人偶碰撞聲 |
 | [Fantozzi-footsteps.7z](https://opengameart.org/sites/default/files/Fantozzi-footsteps.7z) | [Fantozzi's Footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) | 0.48 MB | 單步腳步，備用 |
 
+## 生成素材
+
+`laugh.mp3`（alpha.92）取自製作 `fair.mp3` 時用 OpenAI Sound 生成的孩子笑聲，濾去低頻與高頻、加一點回音、頭尾淡化，約 8 秒、48 kbps 單聲道，沒有人試聽過。原始檔不入庫。
+
 ## 維持合成音
 
 鬼屋鐵捲門（alpha.86）沿用鐵門與停止聲，疊上合成的金屬摩擦聲，從鬼屋方向播放。

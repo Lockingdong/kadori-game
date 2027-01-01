@@ -12,6 +12,8 @@ import { buildRedCloth } from './redcloth'
 import { buildStandee } from './standee'
 import { buildTarp } from './tarp'
 import { buildRoute } from './route'
+import { paintSign } from './sign'
+import { signAt, signSize } from './memory'
 import { tile } from './signwork'
 import { buildStreet } from './street'
 import { buildHillside } from './park'
@@ -190,11 +192,30 @@ function ticketPlaza(layout: Greybox) {
   corner.material.alphaTest = 0.5
   notice.material.alphaTest = 0.5
   notice.visible = false
+  // Held at the top. The rest of it lifts off the board a little in the wind.
+  const { width, height } = sheetSize, paper = new T.PlaneGeometry(width, height, 6, 16), flat = paper.attributes.position
+  notice.geometry.dispose()
+  notice.geometry = paper
+  let blown = 0
+  function breeze(seconds: number, seen: T.Vector3) {
+    if (!notice.visible || notice.position.distanceTo(seen) > 14) return false
+    blown += seconds
+    const gust = 0.55 + 0.45 * Math.sin(blown * 0.53)
+    for (let i = 0; i < flat.count; i++) {
+      const down = 0.5 - flat.getY(i) / height, across = flat.getX(i) / width
+      flat.setZ(i, 0.055 * gust * down ** 1.6 * (1 + Math.sin(blown * 2.3 - 3.4 * down + 1.1 * across)))
+    }
+    flat.needsUpdate = true
+    return true
+  }
+  // For children who have lost their parents.
+  box(signAt.x, signAt.y, signAt.z + 0.03, signSize.width + 0.03, signSize.height + 0.03, 0.05, iron)
+  panel(signAt.x, signAt.y, signAt.z, signSize.width, signSize.height, Math.PI, 1024, (ctx, w, h) => ctx.drawImage(paintSign(), 0, 0, w, h))
   exitWall(layout)
   surface('concrete', () => solid(-1.25, 28.5, 0.2, 19, 0.65, stone))
   for (let z = 20; z <= 38; z++) box(-1.25, 1, z, 0.08, 1, 0.08, iron)
   box(-1.25, 1.46, 29, 0.09, 0.09, 18, iron)
-  return { notice, corner }
+  return { notice, corner, breeze }
 }
 
 export function createEntrance() {
@@ -206,7 +227,7 @@ export function createEntrance() {
   const ambient = new T.HemisphereLight()
   group.add(beam, ambient)
   box(58, -0.13, -58, 236, 0.1, 196, 0x465744)
-  const { notice, corner } = ticketPlaza(layout)
+  const { notice, corner, breeze } = ticketPlaza(layout)
   buildRoute(layout)
   const span = buildHillside(layout)
   buildLeftovers(group, layout.walls)
@@ -217,5 +238,5 @@ export function createEntrance() {
   buildDoorcloth(group, layout.walls)
   const sway = buildRag(group)
 
-  return { ...layout.finish(), notice, corner, beam, ambient, flutter, sway, span }
+  return { ...layout.finish(), notice, corner, breeze, beam, ambient, flutter, sway, span }
 }

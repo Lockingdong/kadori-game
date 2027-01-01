@@ -9,7 +9,7 @@ async function load(name, replace = code => code) {
   return 'data:text/javascript,' + encodeURIComponent(replace(code))
 }
 const progressUrl = await load('progress')
-const { newProgress, post, rides, takeLamp, takePiece, takeTicket } = await import(progressUrl)
+const { newProgress, post, recall, rides, takeLamp, takePiece, takeTicket } = await import(progressUrl)
 const { Save } = await import(await load('save', code => code.replace(/(["'])\.\/progress\1/, JSON.stringify(progressUrl))))
 
 const main = 'kadori.save', backup = main + '.backup', broken = main + '.broken', old = main + '.v1'
@@ -36,7 +36,7 @@ function at(count, posted = false) {
     if (piece === 'house') assert.ok(takeLamp(progress))
     assert.ok(takePiece(progress, piece))
   }
-  if (posted) assert.ok(post(progress))
+  if (posted) assert.ok(recall(progress) && post(progress))
   return progress
 }
 const text = (progress, format = 4, game = '1.0.0') => JSON.stringify({ format, game, progress })
@@ -203,13 +203,14 @@ test('格式 2 的 120 種順序與每個中途存檔都保留，格式 4 擋下
 test('格式 3 已有紙角，保留收票、持燈、落門、震動及通關', () => {
   for (const progress of [at(0), at(1), at(4), { ...at(4), hasLamp: true }, at(5), at(6), at(6, true)]) {
     for (const ticket of [false, true]) {
-      const { entry, ...old } = progress
+      // Nor was there a sign to read then.
+      const { entry, remembered, ...old } = progress
       old.ticket = ticket
       old.enteredHouse = old.pieces.includes('house')
       old.shaken = old.pieces.includes('climb')
       const storage = disk({ [main]: text(old, 3) })
       const save = open(storage), read = save.find()
-      assert.deepEqual(read, { kind: 'ok', progress: { ...old, entry: 'search' } })
+      assert.deepEqual(read, { kind: 'ok', progress: { ...old, entry: 'search', remembered: false } })
       save.write(read.progress)
       assert.deepEqual(open(storage).find(), read)
     }

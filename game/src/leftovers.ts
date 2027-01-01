@@ -8,20 +8,21 @@ import { carouselYard, octopusYard, ringYard } from './reeds'
 // What was left behind. All of it is old and rusty, and all of it stands far
 // too neatly. Nothing here moves, says anything or can be picked up.
 type P = [number, number, number]
-type Part = { shape: T.BufferGeometry; color: number }
+// Without a colour it keeps the ones it has.
+export type Part = { shape: T.BufferGeometry; color?: number }
 
 const at = (p: P) => new T.Vector3(...p)
-function tube(points: P[], radius: number, color: number): Part {
+export function tube(points: P[], radius: number, color: number): Part {
   const curve = points.length > 2 ? new T.CatmullRomCurve3(points.map(at)) : new T.LineCurve3(at(points[0]), at(points[1]))
   return { shape: new T.TubeGeometry(curve, points.length > 2 ? points.length * 4 : 1, radius, 6), color }
 }
-function slab(size: P, place: P, color: number, tilt = 0): Part {
+export function slab(size: P, place: P, color: number, tilt = 0): Part {
   return { shape: new T.BoxGeometry(...size).rotateX(tilt).translate(...place), color }
 }
-function join(parts: Part[]) {
+export function join(parts: Part[]) {
   return mergeGeometries(parts.map(({ shape, color }) => {
     const { r, g, b } = new T.Color(color), count = shape.getAttribute('position').count
-    shape.setAttribute('color', new T.Float32BufferAttribute(Array.from({ length: count }, () => [r, g, b]).flat(), 3))
+    if (color !== undefined) shape.setAttribute('color', new T.Float32BufferAttribute(Array.from({ length: count }, () => [r, g, b]).flat(), 3))
     return shape.index ? shape.toNonIndexed() : shape
   }))
 }

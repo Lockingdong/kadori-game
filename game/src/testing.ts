@@ -19,6 +19,7 @@ const stages: [string, () => Progress][] = [
   ['拿起手電筒', () => ({ ...newProgress(), entry: 'search', ticket: true, hasLamp: true, pieces: [...outdoors] })],
   ['五片齊全', () => ({ ...newProgress(), entry: 'search', hasLamp: true, ticket: true, pieces: [...rides], shaken: false, posted: false })],
   ['啟事拼完', () => ({ ...newProgress(), entry: 'search', hasLamp: true, ticket: true, pieces: [...rides, 'office'], shaken: true, posted: false })],
+  ['想起來後', () => ({ ...newProgress(), entry: 'search', hasLamp: true, ticket: true, pieces: [...rides, 'office'], shaken: true, remembered: true, posted: false })],
   ['已貼啟事', () => ({ ...newProgress(), entry: 'search', hasLamp: true, ticket: true, pieces: [...rides, 'office'], shaken: true, posted: true })],
 ]
 

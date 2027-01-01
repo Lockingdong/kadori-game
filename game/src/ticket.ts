@@ -485,6 +485,8 @@ const handwriting: Point[][] = [
   [[166, 2], [172, 13]], [[131, 21], [126, 40]], [[131, 23], [168, 20], [205, 22], [196, 38]],
   [[146, 44], [188, 41]], [[132, 63], [168, 60], [206, 61]], [[167, 43], [170, 70], [168, 95], [153, 85]],
 ]
+// Where the middle of it comes out on the back.
+export const nameOnBack = { x: 832, y: 285 }
 function name(ctx: Ctx) {
   ctx.save()
   ctx.strokeStyle = '#3b4668'

@@ -33,6 +33,8 @@ export const glyphs: Glyph[] = [
   })))),
   ...across(footer, 450, 1172, 56, 62),
 ]
+// The middle of the two characters of the name itself.
+export const nameAt = { x: 300, y: 414 }
 export const photo = { x: 102, y: 42, width: 240, height: 312 }
 
 function dice(seed: number) {

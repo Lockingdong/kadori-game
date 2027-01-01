@@ -22,14 +22,16 @@ const [{ output }] = await build({
     resolveId: id => id.endsWith(entry) ? '\0' + entry : undefined,
     load: id => id === '\0' + entry ? `
       export { Box3, PerspectiveCamera, Group } from 'three'
-      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'ball', 'octopus', 'climb', 'coaster', 'quake', 'dummy', 'drawer', 'ground', 'reeds', 'crowd', 'glimpse', 'flashlight', 'lantern', 'litter', 'redcloth', 'doorcloth']
-        .map(name => `export * from ${src(name)}`).join('\n')}` : undefined,
+      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'ball', 'octopus', 'climb', 'coaster', 'quake', 'dummy', 'drawer', 'ground', 'reeds', 'crowd', 'glimpse', 'flashlight', 'lantern', 'litter', 'redcloth', 'doorcloth', 'lost', 'memory', 'hill', 'sheet']
+        .map(name => `export * from ${src(name)}`).join('\n')}
+      export { beats as posting, poseAt, onBoardAt, facingGate } from ${src('closeup')}
+      export { viewAt, views } from ${src('ending')}` : undefined,
   }],
 })
 const {
   Group, Flashlight, lantern, dropped, Box3, PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter, glimpse, glass,
   Carousel, Cups, Octopus, Climb, Dummy, Drawer, pavedAt, trails, deepAt, lostTickets, spill, crowd, climbEnd, climbZ, rides, newProgress, worldOf, fall, settled, cloth, hole, doorway,
-  Quake, quakeAt, unsteady, shaking, hushed, swayAt, onClimb,
+  lostThings, signAt, boardAt, posting, poseAt, onBoardAt, viewAt, views, photo, sheetSize, wheelAt, terrace, Quake, quakeAt, unsteady, shaking, hushed, swayAt, onClimb,
 } = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'))
 
 const orders = (left, done = []) => left.length ? left.flatMap(one => orders(left.filter(x => x !== one), [...done, one])) : [done]
@@ -44,6 +46,7 @@ const spots = {
   house: { x: 60.3, z: 17.6, yaw: 0 },
   office: { x: 23.45, z: 23.6, yaw: south },
   board: { x: -4, z: 17.6, yaw: Math.PI / 2 },
+  sign: { x: -6.4, z: 15.6, yaw: south },
 }
 
 function park() {
@@ -99,7 +102,7 @@ function observe(world) {
 }
 
 // What the documents ask for at this point. `held` until the mirror is seen.
-function expected({ pieces, ticket, posted, hasLamp }, held) {
+function expected({ pieces, ticket, posted, hasLamp, remembered }, held) {
   const found = rides.filter(ride => pieces.includes(ride)).length, whole = pieces.includes('office')
   const verbs = {
     carousel: '按住推轉台', cups: '按住轉開杯子', octopus: '按住拉低座艙', climb: '拿碎片', house: '按住抽出碎片', office: '按住拉開抽屜',
@@ -109,8 +112,8 @@ function expected({ pieces, ticket, posted, hasLamp }, held) {
     offered[piece] = pieces.includes(piece) || (piece === 'house' && !hasLamp) || (piece === 'office' && found < 5) ? '' : verbs[piece]
   return {
     doors: { office: found === 5 && !held, side: whole && !held, exit: posted },
-    offered: { ...offered, board: whole && !posted ? '貼啟事' : '' },
-    title: held ? '辦公室的門都關著。' : posted ? '門開了。' : whole ? '回出口去。' : found === 5 ? '去員工辦公室。'
+    offered: { ...offered, board: remembered && !posted ? '貼啟事' : '', sign: whole && !remembered && !held ? '看告示牌' : '' },
+    title: held ? '辦公室的門都關著。' : posted ? '門開了。' : remembered ? '把啟事貼回去。' : whole ? '回出口去。' : found === 5 ? '去員工辦公室。'
       : found === 4 ? hasLamp ? '進鬼屋找找。' : '去鬼屋看看。'
       : found ? `還有${'三兩一'[found - 1]}座戶外設施沒找。` : '尋找散落在園區內的尋人啟事。',
     items: [...posted ? [] : ['notice'], ...ticket ? ['ticket'] : []],
@@ -131,8 +134,8 @@ function check(world, progress, when, held = false) {
 const playing = park(), rebuilt = park()
 
 const resumes = { carousel: '旋轉木馬', cups: '咖啡杯', octopus: '八爪章魚', climb: '月台', house: '失物招領', office: '辦公室' }
-const pointAfter = ({ pieces, posted, hasLamp }) => {
-  const name = posted ? '出口' : hasLamp && pieces.length === 4 ? '鬼屋門內' : resumes[pieces.at(-1)] ?? '售票亭'
+const pointAfter = ({ pieces, posted, hasLamp, remembered }) => {
+  const name = posted || remembered ? '出口' : hasLamp && pieces.length === 4 ? '鬼屋門內' : resumes[pieces.at(-1)] ?? '售票亭'
   return checkpoints.find(point => point.name === name)
 }
 
@@ -147,7 +150,7 @@ function reload(storage, progress, when) {
   const { x, z } = pointAfter(progress)
   assert.deepEqual([rebuilt.camera.position.x, rebuilt.camera.position.z], [x, z], `${when}：續玩位置`)
   // Back in the office, the mirror comes first again.
-  check(rebuilt, progress, when + '，重載後', progress.pieces.includes('office') && !progress.posted)
+  check(rebuilt, progress, when + '，重載後', progress.pieces.includes('office') && !progress.remembered && !progress.posted)
 }
 
 function take(world, piece, halfway) {
@@ -190,14 +193,31 @@ test('24 種順序：每一步的門、碎片與目標都對，重載後也一�
       reload(storage, want, label)
     }
     settled('開始')
-    ;[...order, 'office', 'post'].forEach((event, step) => {
+    ;[...order, 'office', 'recall', 'post'].forEach((event, step) => {
       // Looked at when the game begins, or on coming back with an older save.
       if (turn % 8 === step) {
         player.pocketTicket()
         want.ticket = true
         settled('收票')
       }
-      if (event === 'post') {
+      if (event === 'recall') {
+        let heard = 0
+        player.reading = () => heard++
+        // Nothing to put up yet, only something to read first.
+        playing.at('board')
+        assert.match(player.message, /告示牌/)
+        playing.at('sign')
+        player.interact()
+        assert.equal(heard, 1)
+        // Left before the end, it starts over from the mirror.
+        reload(storage, want, order.join(' → ') + '，還沒聽完')
+        player.remember()
+        want.remembered = true
+        // Only once.
+        playing.at('sign')
+        player.interact()
+        assert.equal(heard, 1)
+      } else if (event === 'post') {
         playing.at('board')
         player.interact()
         want.posted = true
@@ -219,7 +239,7 @@ test('24 種順序：每一步的門、碎片與目標都對，重載後也一�
       }
       settled(event)
     })
-    assert.equal(saves, want.pieces.length + 2 + Number(want.ticket))
+    assert.equal(saves, want.pieces.length + 3 + Number(want.ticket))
 
     // Out through the gate. That is not saved.
     const before = storage.getItem('kadori.save')
@@ -285,6 +305,8 @@ test('每個階段該去的地方都走得到，鎖著的地方走不到', () =>
     for (const ride of rides.slice(0, 4)) assert.ok(reaches(pointAfter({ pieces: [ride] })), ride)
     progress.pieces.push(piece)
   }
+  look()
+  progress.remembered = true
   look()
   progress.posted = true
   look()
@@ -457,6 +479,25 @@ test('無臉人偶：互不重疊，走廊、失物招領與員工通道中間�
   player.setStick(0, 1)
   for (let i = 0; i < 30; i++) player.step(0.05)
   assert.ok(camera.position.z < 27 && player.progress.enteredHouse)
+})
+
+test('遺失的東西：都在鐵網內或櫃台上，不擋住人偶手裡的碎片，也不會太重', () => {
+  const place = lostThings().getAttribute('position'), seen = { wire: 0, counter: 0 }
+  for (let i = 0; i < place.count; i++) {
+    const x = place.getX(i), y = place.getY(i), z = place.getZ(i), where = `${x.toFixed(3)}, ${y.toFixed(3)}, ${z.toFixed(3)}`
+    if (z < 17.5) {
+      seen.wire++
+      assert.ok(x > 57.02 && x < 60.98 && z > 16.1 && z < 16.99 && y > 0.01, where)
+      assert.ok(y < 0.9, '伸手處要空著 ' + where)
+    } else {
+      seen.counter++
+      assert.ok(x > 57.4 && x < 60.6 && z > 18.85 && z < 19.9 && y > 0.9 && y < 1.2, where)
+      // The notice hangs over the other half of the counter.
+      assert.ok(x > 59.6, '告示前要空著 ' + where)
+    }
+  }
+  assert.ok(seen.wire && seen.counter)
+  assert.ok(place.count / 3 < 20000, `${place.count / 3} 面`)
 })
 
 test('腳步：主要設施前是水泥地，草地上不是', () => {
@@ -835,4 +876,81 @@ test('出口兩次試門與原位取紙，逐步存讀、碰撞、重試與設�
   at('board')
   player.interact()
   assert.deepEqual(events, ['試門', '取下紙角', '再試門'])
+})
+
+test('走失告示：回程從哪個方向來都讀得到，去程、背面與已貼回的舊檔都不觸發', () => {
+  const { player, camera } = park()
+  const facing = (x, z) => {
+    player.place({ x, z, yaw: Math.atan2(x - signAt.x, z - signAt.z), pitch: 0 })
+    return player.action
+  }
+  const whole = { ...searching(), hasLamp: true, ticket: true, pieces: [...rides, 'office'], shaken: true }
+  // Along the wall from the booth, straight on, and across the plaza from the office.
+  const ways = [[-8.6, 16.2], [-6.75, 15.2], [-4.9, 15.9], [-7.8, 15.6], [-5.6, 15.4]]
+  player.load(searching())
+  for (const way of ways) assert.equal(facing(...way), '', '去程')
+  player.load(structuredClone(whole))
+  for (const way of ways) assert.equal(facing(...way), '', '還沒看鏡子')
+  player.gates.release()
+  for (const way of ways) assert.equal(facing(...way), '看告示牌', way.join())
+  // Looking away, and round at the side of the post.
+  player.place({ x: -6.75, z: 15.2, yaw: 0, pitch: 0 })
+  assert.equal(player.action, '')
+  assert.equal(facing(-5.2, 18), '')
+  // Beside the board, so nobody who comes to put the notice up walks past it.
+  assert.ok(Math.hypot(signAt.x - boardAt.x, signAt.z - boardAt.z) < 1)
+  player.load({ ...structuredClone(whole), posted: true })
+  for (const way of ways) assert.equal(facing(...way), '', '已貼回')
+  assert.ok(camera)
+})
+
+// Where a point comes out in the picture: both from -1 to 1 when it is inside.
+function framed({ at, x, y, z, yaw, pitch, fov }, point, aspect) {
+  const camera = new PerspectiveCamera(fov, aspect, 0.1, 400)
+  camera.position.set(...at ?? [x, y, z])
+  camera.rotation.set(pitch, yaw, 0, 'YXZ')
+  camera.updateMatrixWorld()
+  const seen = camera.position.clone().set(...point).project(camera)
+  return seen.z < 1 ? seen : { x: 9, y: 9 }
+}
+const inside = ({ x, y }, edge = 1) => Math.abs(x) < edge && Math.abs(y) < edge
+
+test('貼回啟事：停在照片與姓名上，聽見門鎖才回頭，正對鐵門時門才開', () => {
+  const near = ['near', 'found', 'gone', 'lock', 'back', 'over'].map(name => posting[name])
+  assert.deepEqual(near, [...near].sort((a, b) => a - b))
+  assert.ok(posting.found - posting.near > 2, '先只看照片')
+  assert.ok(gateAfter >= posting.over && gateAfter < posting.over + 1)
+  // From all over the place the notice can be put up from, however narrow.
+  for (const [x, z] of [[-4, 17.6], [-5.7, 18.1], [-4.4, 16.2], [-5.6, 15.5]]) for (const aspect of [16 / 9, 844 / 390, 4 / 3]) for (const calm of [false, true]) {
+    const from = { x, y: 1.18, z, yaw: Math.PI / 2, pitch: 0.1, fov: 70 }
+    for (const time of [posting.near, posting.found, posting.lock]) {
+      const pose = poseAt(time, from, calm)
+      for (const [px, py] of [[photo.x, photo.y], [photo.x + photo.width, photo.y + photo.height], [96, 440], [352, 440]])
+        assert.ok(inside(framed(pose, onBoardAt(px, py).toArray(), aspect)), `${x},${z} ${aspect} ${time}`)
+    }
+    const after = poseAt(posting.over, from, calm)
+    assert.ok(Math.hypot(after.x - x, after.z - z) < 1e-6, '回到原地')
+    assert.ok(Math.abs(framed(after, [-4, 1.5, 19], aspect).x) < 0.35, '看得到門')
+  }
+})
+
+test('三段空景：入口看得到兩扇開著的門與整張啟事，摩天輪像標題那樣大、在右側', () => {
+  assert.equal(views.length, 3)
+  const [, gate, wheel] = views, last = gate.from + 5
+  const notice = [-1, 1].flatMap(a => [-1, 1].map(b => [boardAt.x, boardAt.y + a * sheetSize.height / 2, boardAt.z + b * sheetSize.width / 2]))
+  for (const aspect of [16 / 9, 844 / 390, 4 / 3]) for (const t of [gate.from + 0.5, last]) for (const calm of [false, true])
+    for (const corner of notice) assert.ok(inside(framed(viewAt(t, aspect, calm), corner, aspect)), `${aspect} ${t}`)
+  // The far ends of both leaves, as they stand open.
+  const wide = 78 * Math.PI / 180
+  for (const side of [-1, 1]) {
+    const leaf = [-4 + side * 2.3 - side * 2.29 * Math.cos(wide), 1.4, 19 + 2.29 * Math.sin(wide)]
+    assert.ok(inside(framed(viewAt(gate.from + 0.5, 16 / 9), leaf, 16 / 9)), `門 ${side}`)
+  }
+  // Large enough to see that it is whole.
+  const tall = (top, foot) => (top.y - foot.y) / 2
+  const at = viewAt(last, 16 / 9)
+  assert.ok(tall(framed(at, notice[2], 16 / 9), framed(at, notice[0], 16 / 9)) > 0.2)
+  const hub = [wheelAt.x, terrace + 19.2, wheelAt.z], rim = [wheelAt.x, terrace + 19.2 + 13.2, wheelAt.z]
+  const view = viewAt(wheel.from + 2, 16 / 9), middle = framed(view, hub, 16 / 9)
+  assert.ok(middle.x > 0.25 && middle.x < 0.5 && inside(framed(view, rim, 16 / 9)))
 })

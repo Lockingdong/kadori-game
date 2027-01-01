@@ -19,9 +19,10 @@ raceway.glb 賽車場（小車、輪胎牆與候車棚）,模型,園外遠景,�
 forest.glb 樹林（近樹三種與遠樹圖卡）,模型,園外山坡,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/forest.py 以 Blender 5.3.1 與固定種子產生，貼圖由程式計算並由同一批樹模型算繪，未用照片或 AI 生圖
 news.jpg,影像,地方新聞四頁配圖與入口今昔,是,OpenAI ImageGen 依專案設定生成,2027-01-01,是，原創虛構新聞影像,專案用生成素材,可,同張圖含遊覽車、木馬及兩張同角度入口影像。轉成 JPEG 由 news.ts 加上獨立繪製的摩天輪。不作史料使用
 fair.mp3,音效,開場報紙的樂園環境聲,是,OpenAI Sound,2027-01-01,是，兩段原創環境音,專案用生成素材,可,剪接人群機械聲與孩子笑聲，交叉淡化為 12.5 秒循環，前後各留 0.25 秒。由 sound.ts 依頁次淡出至風聲
+laugh.mp3,音效,讀走失告示時遠處的孩童笑聲,是,OpenAI Sound,2027-01-01,是，原創環境音,專案用生成素材,可,取自 fair.mp3 的同批孩子笑聲。濾波、加回音與淡化，約 8 秒，播放一次。做法見 docs/sound-sources.md
 portrait.jpg 啟事上的孩子照片,貼圖,尋人啟事,是,專案自製，無外部檔案,2026-12-25,是，Claude 協作程式,專案所有，無需署名,可,由 assets/models/portrait.py 以 Blender 5.3.1 與固定種子產生，再做成黑白影印網點。人物為虛構，不參照任何真人，未用照片或 AI 生圖
 paper.ts 啟事與門票,貼圖,尋人啟事、門票、物品冊,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有，無需署名,可,執行時用 Canvas 繪製。孩子照片另列 portrait.jpg，載入失敗時改畫簡圖
-entrance.ts、route.ts、greybox.ts、coaster.ts、signwork.ts、murals.ts 招牌、車頭與門外壁畫,貼圖,招牌、車頭字樣與壁畫,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有,禁止發布,圖樣為自製，園名統一為「卡哆里樂園／KADORI」，門外黃牆的配色與字形參照實景重畫，設施壁畫為自訂構圖。園名仍參照真實樂園，名稱與商標未查。由製作人確認（R01）
+entrance.ts、sign.ts、route.ts、greybox.ts、coaster.ts、signwork.ts、murals.ts 招牌、車頭與門外壁畫,貼圖,招牌、車頭字樣與壁畫,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有,禁止發布,圖樣為自製，園名統一為「卡哆里樂園／KADORI」，門外黃牆的配色與字形參照實景重畫，設施壁畫為自訂構圖。園名仍參照真實樂園，名稱與商標未查。由製作人確認（R01）
 sound.ts、ambience.ts 合成音,音效,遠方車聲、旗繩、鏡布滑落、下坡大震動，以及錄音未載入時的替代,是,專案自製，無外部檔案,見 git 紀錄,是，Claude 協作程式,專案所有，無需署名,可,執行時由 Web Audio 合成，無語音
 frogs.mp3,音效,蛙鳴,是,Joseph Sardin，BigSoundBank 0997,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
 insects.mp3,音效,蟲鳴（放慢播放）,是,Joseph Sardin，BigSoundBank 1470,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
@@ -32,7 +33,7 @@ swing.mp3,音效,設施轉動的吱嘎聲,是,Joseph Sardin，BigSoundBank 1094,
 effects.mp3,音效,腳步、紙張、抽屜、鐵門、停止與敲擊聲,是,Joseph Sardin，BigSoundBank 1318、0854、0785、0792、2355、2357、1094；rubberduck，OpenGameArt「100 CC0 metal and wood SFX」,2026-12-25,否,CC0，無需署名，名單仍列出,可,來源頁標示 CC0，由 assets/audio/cut.py 剪輯、濾波與壓縮。原始檔不入庫，網址見 docs/sound-sources.md
 print.woff2（Cactus Classical Serif）,字體,介面、啟事、門票與告示,是,The Cactus Classical Serif Project Authors，Google Fonts,2026-12-25,否,SIL OFL 1.1，須附版權與授權全文,可,由 assets/fonts/cut.py 裁成只含遊戲用字，改名為 Kadori Print。授權隨包附於 assets/fonts.txt，名單有連結。原始檔不入庫
 brush.woff2（LXGW WenKai TC Bold）,字體,手寫招牌,是,The LXGW WenKai Project Authors，Google Fonts,2026-12-25,否,SIL OFL 1.1，須附版權與授權全文,可,由 assets/fonts/cut.py 裁成只含招牌用字，改名為 Kadori Brush。授權隨包附於 assets/fonts.txt，名單有連結。原始檔不入庫
-芒草、嬰兒車、小椅子、雨傘、三輪車、帆布、書包、皮球與鐵桶、紅布與森林布景、帆布門簾（game/src/reeds.ts、leftovers.ts、tarp.ts、ball.ts、redcloth.ts、doorcloth.ts）,程式造型,全園的空地與遺留物,是,卡哆里製作組,2026-12-25,是,專案自有,可,執行時由程式產生，沒有外部素材
+芒草、嬰兒車、小椅子、雨傘、三輪車、帆布、書包、皮球與鐵桶、紅布與森林布景、帆布門簾、失物招領的童用物品（game/src/reeds.ts、leftovers.ts、tarp.ts、ball.ts、redcloth.ts、doorcloth.ts、lost.ts）,程式造型,全園的空地與遺留物,是,卡哆里製作組,2026-12-25,是,專案自有,可,執行時由程式產生，沒有外部素材
 系統字型（Songti TC、Noto Serif TC、PMingLiU 與 serif、sans-serif、monospace）,字體,內附字型載入失敗時的備用字,否，只引用名稱,玩家裝置內建,不適用,否,不散布字型檔,可,各裝置字形不同。若改為內嵌字型、輸出成圖片或製作商店圖，須另查該字型授權
 concept-art/archive/bench-storyboard-v1.png,概念圖,開發參考,否,OpenAI 生成工具,2026-12-18（首次提交）,是,未確認,禁止發布,檔內有 OpenAI 的 C2PA 標記（未驗簽章），提示詞與參考圖未記錄
 concept-art/archive/coaster-v1.png,概念圖,開發參考,否,未記錄,2026-12-16（首次提交）,未確認,未確認,禁止發布,檔內無生成標記，製作人補來源，參考照片見 sources.csv，照片權利未確認

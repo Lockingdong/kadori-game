@@ -6,7 +6,7 @@ import { transformWithOxc } from 'vite'
 const file = new URL('../src/progress.ts', import.meta.url)
 const { code } = await transformWithOxc(readFileSync(file, 'utf8'), 'progress.ts', { sourcemap: false })
 const {
-  canPost, canTake, goalOf, itemsOf, newProgress, noticeOf, possible, post, resumePoint, rides, searched, takeLamp, takePiece, takeTicket, worldOf,
+  canPost, canTake, goalOf, itemsOf, newProgress, noticeOf, possible, post, recall, resumePoint, rides, searched, takeLamp, takePiece, takeTicket, worldOf,
 } = await import('data:text/javascript,' + encodeURIComponent(code))
 
 const orders = (left, done = []) => left.length ? left.flatMap(one => orders(left.filter(x => x !== one), [...done, one])) : [done]
@@ -43,6 +43,12 @@ test('戶外四座任意順序，拿燈才能拿鬼屋碎片，第五片才開�
     assert.deepEqual(doors(progress), [true, true, false, 'dawn'])
     assert.equal(resumePoint(progress), '辦公室')
     assert.ok(noticeOf(progress).includes('姓名：小宇'))
+    // The sign by the exit comes before the board.
+    assert.equal(post(progress), false)
+    assert.ok(recall(progress))
+    assert.equal(recall(progress), false)
+    assert.equal(resumePoint(progress), '出口')
+    assert.ok(possible(structuredClone(progress)))
     assert.ok(canPost(progress))
     assert.ok(post(progress))
     assert.equal(post(progress), false)
@@ -91,4 +97,19 @@ test('開場報導依正式大綱逐字呈現，不提前揭露身分', () => {
     .map(match => match[1].replace('<wbr>', ''))
   assert.deepEqual(paragraphs, draft.trim().split(/\n+/).map(line => line.replace(/^(#### |>|\*\*)|\*\*$/g, '').trim()))
   assert.doesNotMatch(printed, /小宇|死亡|死因|portrait/)
+})
+
+test('舊檔沒有回憶欄位：拼完的回頭讀牌，已貼回的照樣開門，沒拼完就不可能想起來', () => {
+  const whole = { ...newProgress(), entry: 'search', ticket: true, hasLamp: true, pieces: [...rides, 'office'] }
+  delete whole.remembered
+  assert.ok(possible(structuredClone(whole)))
+  assert.equal(canPost(whole), false)
+  assert.ok(recall(structuredClone(whole)))
+  const posted = { ...whole, posted: true }
+  assert.ok(possible(structuredClone(posted)))
+  assert.equal(recall(posted), false)
+  assert.equal(worldOf(posted).exitOpen, true)
+  assert.equal(possible({ ...whole, remembered: 1 }), false)
+  assert.equal(possible({ ...whole, pieces: [...rides], remembered: true }), false)
+  assert.equal(recall({ ...whole, pieces: [...rides] }), false)
 })

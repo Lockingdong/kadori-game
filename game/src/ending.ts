@@ -2,26 +2,40 @@ import * as T from 'three'
 import { terrace, wheelAt } from './hill'
 
 // Out through the gate the light turns white. Then three views of the morning,
-// with nobody in any of them: the whole park, both of its names at the gate,
-// and the big wheel, which was also the first thing seen, at night, behind the
-// title. All of it has to be understood without sound.
+// with nobody in any of them: the whole park as the mist lifts, the gate that
+// stands open with the notice beside it, and the big wheel, which was also the
+// first thing seen, at night, behind the title. All of it has to be understood without sound.
 // On the clock of play, so a pause holds it.
 const whiteBy = 2.4, cutAt = 2.8, clearBy = 4.6
-const darkFrom = 14.8, darkBy = 17.2, end = 17.8
+const darkFrom = 19.2, darkBy = 21.6, end = 22.2
 // Half of the fade from one view to the next.
 const dip = 0.45
 const ramp = (t: number, from: number, to: number) => Math.min(1, Math.max(0, (t - from) / (to - from)))
 
-// Each moves slowly forward in a straight line, looking one way.
-type View = { from: number; at: [number, number, number]; to: [number, number, number]; yaw: number; pitch: number }
-const west = Math.PI / 2
+// Each moves slowly forward in a straight line, looking one way. `turn` is how
+// far it comes round to the left meanwhile.
+type View = { from: number; at: [number, number, number]; to: [number, number, number]; yaw: number; pitch: number; turn?: number }
 // From the side of the broken track, where hill.ts keeps the trees away.
 const apart = (metres: number): [number, number, number] => [wheelAt.x + 0.5 * metres, terrace + 11, wheelAt.z + 0.866 * metres]
-const views: View[] = [
+export const views: View[] = [
   { from: cutAt, at: [55, 15, -62], to: [54.4, 14.6, -58], yaw: Math.PI - 0.1, pitch: -0.13 },
-  { from: 7.2, at: [10.8, 5.1, 27.5], to: [8.8, 4.9, 27.5], yaw: west, pitch: -0.04 },
-  { from: 11.2, at: apart(44), to: apart(40), yaw: Math.PI / 6, pitch: 0.17 },
+  // From the street, with both leaves open, up to the board between them.
+  { from: 9.2, at: [-3, 1.9, 24.8], to: [-2.9, 1.75, 21.3], yaw: 0.14, pitch: -0.02, turn: 0.52 },
+  // As behind the title: as large, and as far to the right.
+  { from: 14.8, at: apart(44), to: apart(41), yaw: Math.PI / 6 + 0.26, pitch: 0.15 },
 ]
+
+export function viewAt(t: number, aspect: number, calm = false) {
+  const i = Math.max(0, views.filter(({ from }) => t >= from).length - 1), { from, at, to, yaw, pitch, turn = 0 } = views[i]
+  // Standing still where it would have ended up, for whoever asked for that.
+  const share = calm ? 1 : ramp(t, from, views[i + 1]?.from ?? end)
+  return {
+    at: at.map((from, k) => from + (to[k] - from) * share) as [number, number, number],
+    yaw: yaw + turn * T.MathUtils.smoothstep(share, 0, 1), pitch,
+    // Narrow screens see higher instead of losing what is at the sides.
+    fov: Math.max(46, 2 * T.MathUtils.radToDeg(Math.atan(0.82 / aspect))),
+  }
+}
 
 export class Ending {
   private cover = document.querySelector<HTMLElement>('#ending')!
@@ -44,26 +58,24 @@ export class Ending {
     this.cover.hidden = true
   }
 
-  step(seconds: number, camera: T.PerspectiveCamera) {
+  step(seconds: number, camera: T.PerspectiveCamera, calm: boolean) {
     if (!this.active || this.time >= end) return
     const before = this.time
     this.time += seconds
     const t = this.time
     if (before < cutAt && t >= cutAt) this.cut()
     if (before < darkFrom && t >= darkFrom) this.fade(darkBy - darkFrom)
-    if (t >= cutAt) this.look(t, camera)
+    if (t >= cutAt) this.look(t, camera, calm)
     this.cover.hidden = false
     this.shade(t)
     if (t >= end) this.done()
   }
 
-  private look(t: number, camera: T.PerspectiveCamera) {
-    const i = views.filter(({ from }) => t >= from).length - 1, { from, at, to, yaw, pitch } = views[i]
-    const share = ramp(t, from, views[i + 1]?.from ?? end)
-    camera.position.fromArray(at.map((from, k) => from + (to[k] - from) * share))
+  private look(t: number, camera: T.PerspectiveCamera, calm: boolean) {
+    const { at, yaw, pitch, fov } = viewAt(t, camera.aspect, calm)
+    camera.position.fromArray(at)
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
-    // Narrow screens see higher instead of losing what is at the sides.
-    camera.fov = Math.max(46, 2 * T.MathUtils.radToDeg(Math.atan(0.82 / camera.aspect)))
+    camera.fov = fov
     camera.updateProjectionMatrix()
   }
 

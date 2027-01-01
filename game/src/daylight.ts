@@ -32,14 +32,17 @@ const looks = {
     beam: 0xd5dce6, above: 0xc9d2de, below: 0x6f7787, paint: 0xcad0d8,
     moon: 0, sun: 0, beamLevel: 1.4, ambientLevel: 2.2, mist: mistFor(60),
   },
-  // Only past the gate.
+  // Only past the gate. The mist still lies on everything as the first view of
+  // the morning opens, and then lifts.
   sunrise: {
     zenith: 0x6f93b8, middle: 0xb0bcc2, horizon: 0xeac9a0, glow: 0x9a6236, fog: 0xc9b49c,
     beam: 0xffdfb4, above: 0xfff0dc, below: 0x8f8a90, paint: 0xffffff,
     moon: 0, sun: 1, beamLevel: 2.1, ambientLevel: 2, mist: mistFor(160),
   },
 } satisfies Record<string, Look>
-export type LookName = keyof typeof looks
+const thick = { ...looks.sunrise, mist: mistFor(22) }
+const all = { ...looks, misty: thick }
+export type LookName = keyof typeof all
 
 const colours = ['zenith', 'middle', 'horizon', 'glow', 'fog', 'beam', 'above', 'below', 'paint'] as const
 const levels = ['moon', 'sun', 'beamLevel', 'ambientLevel', 'mist', 'dusk', 'air'] as const
@@ -103,7 +106,7 @@ export class Daylight {
   go(look: LookName, seconds: number) {
     this.blend(this.from, this.now, this.now, 0)
     this.look = look
-    this.to = stateOf(look === 'night' ? this.night : looks[look])
+    this.to = stateOf(look === 'night' ? this.night : all[look])
     this.time = 0
     this.length = seconds
     if (!seconds) this.apply(1)

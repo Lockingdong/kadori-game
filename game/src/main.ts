@@ -31,6 +31,7 @@ import { bindSettings } from './settings'
 import { bindTesting, testing, testSpeed } from './testing'
 import { bindTouch } from './touch'
 import { Ending } from './ending'
+import { beats as posting, Closeup } from './closeup'
 import { createEntrance } from './entrance'
 import { gateAfter, Player } from './player'
 import { ParkSound, type Floor } from './sound'
@@ -111,8 +112,9 @@ function start() {
   const news = new News()
   const opening = new Opening()
   const ending = new Ending()
+  const closeup = new Closeup()
   // Nothing can be done or looked at but what is shown.
-  const held = () => news.active || opening.active || inspect.active || flashlight.lifting || ending.holding
+  const held = () => news.active || opening.active || inspect.active || flashlight.lifting || ending.holding || closeup.active
   const effects = new Cues()
   if (testing) player.testSpeed = testSpeed
   const hud = document.querySelector<HTMLElement>('#hud')!
@@ -147,6 +149,7 @@ function start() {
 
   inspect.rustle = () => sound?.paper()
   // With his name on it everything falls silent, there and then.
+  inspect.calm = () => calm.matches
   inspect.joined = piece => { if (piece === 'office') thin(0.4) }
   news.dark = () => { header.hidden = footer.hidden = true }
   news.change = () => {
@@ -221,6 +224,7 @@ function start() {
   player.found = piece => {
     sound?.paper()
     inspect.join(piece, player.progress.pieces, () => {
+      if (piece === 'climb') say('十五年前……？', 3.5)
       if (piece !== 'office') {
         thin(thinning)
         if (piece !== 'house' && worldOf(player.progress).houseOpen) shutter(true)
@@ -236,15 +240,37 @@ function start() {
       sky.go('dawn', dawnTime)
     })
   }
+  // Read, heard and then known. Only after that can the notice go up.
+  inspect.laugh = () => {
+    effects.start([{ at: 0, text: '［遠處傳來孩童的嬉笑聲］', run: () => sound?.laugh() }], 4)
+  }
+  player.reading = () => {
+    sound?.paper()
+    inspect.sign(() => {
+      player.remember()
+      say(player.goal.title, 3)
+    })
+  }
   player.posted = () => {
     sound?.paper()
+    closeup.start(camera)
     effects.start([
-      { at: 1.2, run: () => { showFound('找到了。') } },
-      { at: 4.4, run: () => { showFound('') } },
+      { at: posting.found, run: () => { showFound('找到了。') } },
+      { at: posting.gone, run: () => { showFound('') } },
+      // The same as when the first piece came off this board.
+      { at: posting.lock, text: '［門鎖響了一聲］', run() {
+        sound?.bolt()
+        say('喀。', 2.4)
+      } },
       { at: gateAfter, text: '［鐵門打開］', run: () => sound?.gate() },
       { at: gateAfter + swingTime + 1, text: '［清晨的鳥鳴］', run: () => sound?.wake(true, 6) },
     ], gateAfter + swingTime + 5)
     sky.go('morning', dawnTime)
+  }
+  closeup.done = pose => {
+    camera.fov = fov.valueAsNumber
+    camera.updateProjectionMatrix()
+    player.place(pose)
   }
   // The office stays shut until whoever is in it has looked into the mirror.
   // Heard from there again every so often, then said outright.
@@ -276,13 +302,14 @@ function start() {
     showFound('')
     sound?.wake(true, 3)
     ending.start()
-    sky.go('sunrise', 2.4)
+    sky.go('misty', 2.4)
   }
   // The park, with nobody there to hold the light.
   ending.cut = () => {
     player.stop()
     lantern.lampLevel.value = 0
     sound?.surround({ life: 1, wind: 1 })
+    sky.go('sunrise', 6)
   }
   ending.fade = seconds => sound?.wake(false, seconds)
   ending.done = () => {
@@ -439,16 +466,18 @@ function start() {
       opening.step(seconds)
       if (inspect.active) {
         inspect.step(seconds)
+        if (inspect.remembering) effects.step(seconds)
         dirty = true
       }
       return updateCaption()
     }
     if (ending.active) {
       dirty = true
-      ending.step(seconds, camera)
+      ending.step(seconds, camera, calm.matches)
       if (ending.holding) {
         sky.step(seconds)
         reeds.step(seconds, camera.position)
+        if (!calm.matches) entrance.breeze(seconds, camera.position)
         if (stirring()) wheel.step(seconds, camera)
         return updateCaption()
       }
@@ -473,6 +502,12 @@ function start() {
       dirty = true
     }
     if (flashlight.step(camera, player.progress.hasLamp, gates.lampReady, seconds, calm.matches, quality.value === 'low')) dirty = true
+    if (closeup.active) {
+      closeup.step(seconds, camera, calm.matches)
+      // Or the paper this close would be nothing but white.
+      lantern.lampLevel.value = 1 - 0.75 * closeup.near
+      dirty = true
+    }
     shelter(seconds)
     if (reeds.step(seconds, camera.position)) dirty = true
     if (house.step(seconds, worldOf(player.progress).sideOpen, camera.position)) dirty = true
@@ -494,6 +529,7 @@ function start() {
     }
     // The cabins in the wind, only while they are looked at.
     if (stirring() && wheel.step(seconds, camera)) dirty = true
+    if (!calm.matches && (stirring() || closeup.active) && entrance.breeze(seconds, camera.position)) dirty = true
     if (stirring() && entrance.flutter(seconds, camera.position)) dirty = true
     // Close by, the piece in the wind is drawn all the time anyway.
     if (!calm.matches && entrance.sway(seconds, camera, stirring())) dirty = true
@@ -524,12 +560,12 @@ function start() {
     camera.position.z -= aside
     const { calls, triangles } = renderer.info.render
     Object.assign(drawn, { calls, triangles })
-    if (entrance.group.visible && !ending.outside && player.progress.hasLamp) flashlight.draw(renderer, camera)
+    if (entrance.group.visible && !ending.outside && !closeup.active && player.progress.hasLamp) flashlight.draw(renderer, camera)
   }
 
   function renderView() {
     if (news.active) return
-    const verb = opening.active ? '' : inspect.active ? inspect.action : player.action
+    const verb = opening.active || closeup.active ? '' : inspect.active ? inspect.action : player.action
     action.hidden = !verb
     const text = touch ? verb : 'E　' + verb
     if (action.textContent !== text) action.textContent = text
@@ -537,10 +573,11 @@ function start() {
     action.style.setProperty('--held', Math.round((player.ride?.share ?? 0) * 100) + '%')
     const message = note.left > 0 ? note.text : player.message
     if (prompt.textContent !== message) prompt.textContent = message
-    book.hidden = player.ended || inspect.active || opening.active
+    book.hidden = closeup.active || player.ended || inspect.active || opening.active
     stick.classList.toggle('fast', player.running)
     hud.classList.toggle('active', !action.hidden)
     hud.classList.toggle('watching', ending.holding)
+    hud.classList.toggle('close', closeup.active)
     paint()
     dirty = false
   }
@@ -749,6 +786,7 @@ function start() {
     inspect.close()
     showFound('')
     ending.stop()
+    closeup.stop()
     camera.fov = fov.valueAsNumber
     camera.updateProjectionMatrix()
     straggler.disarm()
@@ -925,6 +963,7 @@ function start() {
     if (event.code === 'KeyE') drop()
   })
   reset.onclick = () => {
+    closeup.stop()
     flashlight.finish()
     player.reset()
     quake.load(player.progress.shaken)

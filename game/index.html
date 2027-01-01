@@ -52,14 +52,17 @@
     #inspect[hidden] {display:none}
     #hud.inspecting::before,.inspecting #prompt,.inspecting #stick {display:none}
     #hud.inspecting #action {top:auto;bottom:12%;left:82%;transform:translateX(-50%)}
-    #words {white-space:pre-line;position:absolute;left:74%;right:max(4%,var(--right));top:42%;transform:translateY(-50%);font:bold clamp(18px,2.4vw,30px)/1.6 var(--print);letter-spacing:.08em;text-align:center}
+    #words {white-space:pre-line;text-wrap:balance;position:absolute;left:74%;right:max(4%,var(--right));top:42%;transform:translateY(-50%);font:bold clamp(18px,2.4vw,30px)/1.6 var(--print);letter-spacing:.08em;text-align:center}
     #hud.inspecting ~ #hint {display:none}
+    .remembering #words {left:62%}
     #opening {position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:center;gap:1.4em;background:#05080c;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none}
     #opening[hidden] {display:none}
     #opening p {margin:0;font:clamp(22px,3vw,34px) var(--print);letter-spacing:.3em;text-indent:.3em;opacity:0}
     #ending {position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0}
     #found {position:absolute;left:50%;top:34%;transform:translateX(-50%);font:bold clamp(30px,4.4vw,56px) var(--print);letter-spacing:.3em;text-indent:.3em;white-space:nowrap;text-shadow:0 2px 18px #0b131a,0 0 4px #0b131a;opacity:0;transition:opacity .9s}
     #found.shown {opacity:1}
+    .close #found {left:0;right:0;top:auto;bottom:0;transform:none;padding:1.6em 0 .7em;text-align:center;background:linear-gradient(#05080c00,#05080cd9 55%)}
+    #hud.close::before,.close #stick {display:none}
     #hud.watching::before,.watching #stick,.watching #prompt {display:none}
     #end {position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#05080c;animation:rise 2.4s}
     #end[hidden] {display:none}
@@ -348,7 +351,7 @@
     <dl>
       <dt>製作</dt><dd>卡哆里製作組</dd>
       <dt>繪圖程式庫</dt><dd>three.js（MIT 授權）</dd>
-      <dt>新聞影像與人群聲</dt><dd>OpenAI ImageGen、Sound</dd>
+      <dt>新聞影像、人群與笑聲</dt><dd>OpenAI ImageGen、Sound</dd>
       <dt>錄音素材（CC0）</dt><dd>BigSoundBank：Joseph Sardin<br>OpenGameArt：rubberduck</dd>
       <dt>字型（SIL OFL 1.1）</dt><dd>霞鶩文楷 TC、仙人掌明體</dd>
       <dt>製作工具</dt><dd>Blender、Vite、TypeScript。程式與模型在 AI 協作下完成。</dd>

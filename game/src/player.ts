@@ -2,24 +2,26 @@ import { dropped } from './flashlight'
 import type { Gates } from './gates'
 import { onClimb } from './coaster'
 import { boardAt } from './entrance'
+import { signAt } from './memory'
 import { checkpoints, floorHeight } from './route'
 import type { Ride } from './ride'
 import { steady, unsteady, type Sway } from './quake'
 import * as T from 'three'
 import type { Wall } from './greybox'
 import {
-  canPost, canTake, goalOf, itemsOf, newProgress, onBoard, startSearch, post, resumePoint, shake, takeLamp, takePiece, takeTicket, worldOf,
+  canPost, canRecall, canTake, goalOf, itemsOf, newProgress, onBoard, startSearch, post, recall, resumePoint, shake, takeLamp, takePiece, takeTicket, worldOf,
   type Piece, type Progress,
 } from './progress'
 
 const radius = 0.24
 const eye = 1.18
 // Seconds between putting the notice up and the gate starting to move.
-export const gateAfter = 5.2
+// closeup.ts is over just before.
+export const gateAfter = 10.4
 const keys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight'])
 
 type EntryAction = Parameters<typeof startSearch>[1]
-type Action = EntryAction | Ride['action'] | '貼啟事' | '拿起手電筒'
+type Action = EntryAction | Ride['action'] | '看告示牌' | '貼啟事' | '拿起手電筒'
 
 export class Player {
   private stick = new T.Vector2()
@@ -36,6 +38,8 @@ export class Player {
   saved: (progress: Progress) => void = () => {}
   found: (piece: Piece) => void = () => {}
   entryChanged: (action: EntryAction) => void = () => {}
+  // Looks at the sign. `remember` is for when that is over.
+  reading: () => void = () => {}
   posted: () => void = () => {}
   left: () => void = () => {}
   // Set only in test mode, where running also works on the climb.
@@ -78,7 +82,7 @@ export class Player {
     this.gates.finish()
     for (const ride of this.rides) ride.load(progress.pieces.includes(ride.piece))
     // Coming back to the office is coming back to the mirror.
-    if (canPost(progress)) this.gates.hold()
+    if (canRecall(progress)) this.gates.hold()
     this.gates.house(worldOf(progress).houseOpen, progress.hasLamp)
     this.resume()
     this.sync()
@@ -102,6 +106,12 @@ export class Player {
 
   private get facingBoard() { return this.near(boardAt.x, boardAt.z, 2.9) && Math.cos(this.yaw - Math.PI / 2) > 0.5 }
 
+  // From anywhere in front of it, whichever way he came.
+  private get facingSign() {
+    const p = this.camera.position, x = signAt.x - p.x, z = signAt.z - p.z, far = Math.hypot(x, z)
+    return far < 2.6 && z > 0.3 * far && -Math.sin(this.yaw) * x - Math.cos(this.yaw) * z > 0.6 * far
+  }
+
   // The ride within reach, if it still has something to do.
   get ride() { return this.rides.find(({ piece, action }) => action && canTake(this.progress, piece)) }
 
@@ -117,6 +127,7 @@ export class Player {
     }
     if (this.gates.lampReady && this.near(dropped.x, dropped.z, 1.65)) return '拿起手電筒'
     if (this.ride) return this.ride.action
+    if (canRecall(this.progress) && !this.gates.held && this.facingSign) return '看告示牌'
     return canPost(this.progress) && this.facingBoard ? '貼啟事' : ''
   }
 
@@ -135,6 +146,10 @@ export class Player {
     if (!world.officeOpen && this.near(26, 16, 2)) return '辦公室鎖著。'
     if ((!world.sideOpen || this.gates.held) && this.near(20, 23.5, this.gates.held ? 1.4 : 2.5)) return '側門鎖著。'
     if (this.gates.held && this.near(26, 17, 2)) return '門關著。'
+    if (canRecall(this.progress)) {
+      if (this.gates.held || this.action || !this.near(signAt.x, signAt.z, 5)) return ''
+      return this.facingBoard ? '旁邊的柱子上，有一塊告示牌。' : '柱子上有一塊褪色的告示牌。'
+    }
     if (!world.exitOpen && !canPost(this.progress) && this.near(-4, 18.5, 2.6)) return '鐵門鎖著。'
     return ''
   }
@@ -157,6 +172,8 @@ export class Player {
       this.gates.house(true, true)
       this.keep()
       this.pickedUp()
+    } else if (action === '看告示牌') {
+      this.reading()
     } else if (action === '貼啟事' && post(progress)) {
       // Not before there has been time to read what is now whole.
       this.gates.open(gateAfter)
@@ -167,6 +184,9 @@ export class Player {
 
   // Once it has been looked at.
   pocketTicket() { if (takeTicket(this.progress)) this.keep(false) }
+
+  // Once all of it has been heard. Until then the way back starts over.
+  remember() { if (recall(this.progress)) this.keep() }
 
   // Whether the climb gives way under him, which it does only once.
   jolt() {

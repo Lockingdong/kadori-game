@@ -1,7 +1,10 @@
+import { beats, namesake, saying } from './namesake'
+import { memory, moments, wordsAt } from './memory'
 import { cutOf, drawParts, scrapOf } from './paper'
-import { wordsOn, type Piece } from './progress'
-import { boundsOf, type Part } from './sheet'
-import { paintTicket, ticketSize } from './ticket'
+import { rides, wordsOn, type Piece } from './progress'
+import { paintSign } from './sign'
+import { boundsOf, footer, nameAt, type Part } from './sheet'
+import { nameOnBack, paintTicket, ticketSize } from './ticket'
 
 const joinTime = 0.7, turnAt = 3.2, turnTime = 0.6, readTime = 1
 const smooth = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c) }
@@ -12,13 +15,17 @@ export class Inspect {
   private canvas = document.querySelector<HTMLCanvasElement>('#inspect')!
   private words = document.querySelector<HTMLElement>('#words')!
   private hud = document.querySelector<HTMLElement>('#hud')!
-  private show?: { kind: 'notice'; held: Part[]; add?: Piece } | { kind: 'ticket'; faces: HTMLCanvasElement[] }
+  private show?: { kind: 'memory' } | { kind: 'notice'; held: Part[]; add?: Piece } | { kind: 'ticket'; faces: HTMLCanvasElement[] }
   private time = 0
   // Counts from the moment the part is put to the others.
   private joining = false
   private done?: () => void
+  // Fades from one view of the notice to the next instead of moving in on it.
+  calm = () => false
   // Called when paper touches paper.
   rustle: () => void = () => {}
+  // Somewhere behind the sign, children are laughing.
+  laugh: () => void = () => {}
   // The part has found its place, before anything is put away.
   joined: (piece: Piece) => void = () => {}
 
@@ -31,27 +38,37 @@ export class Inspect {
   }
   ticket(done?: () => void) { this.open({ kind: 'ticket', faces: [paintTicket(false), paintTicket(true)] }, done) }
 
+  sign(done?: () => void) { this.open({ kind: 'memory' }, done) }
+  get remembering() { return this.show?.kind === 'memory' }
+
   private open(show: NonNullable<Inspect['show']>, done?: () => void) {
     Object.assign(this, { show, done, time: 0, joining: false })
     this.canvas.hidden = false
+    // Painted while the piece is still in hand, so that nothing stutters later.
+    if (show.kind === 'notice' && show.add === 'office') [false, true].forEach(paintTicket)
     this.words.textContent = ''
     this.hud.classList.add('inspecting')
+    this.hud.classList.toggle('remembering', show.kind === 'memory')
+    if (show.kind === 'memory') paintTicket(true)
     this.draw()
   }
 
   close() {
     this.show = this.done = undefined
     this.canvas.hidden = true
+    this.canvas.style.opacity = this.words.style.opacity = ''
     this.words.textContent = ''
-    this.hud.classList.remove('inspecting')
+    this.hud.classList.remove('inspecting', 'remembering')
   }
 
   get action(): '拼上' | '收起' | '' {
     if (!this.show) return ''
+    if (this.show.kind === 'memory') return this.time >= moments.end ? '收起' : ''
     if (this.show.kind === 'ticket') return this.time >= turnAt + turnTime + readTime ? '收起' : ''
     if (!this.show.add) return this.time > 0.6 ? '收起' : ''
     if (!this.joining) return '拼上'
-    return this.time >= joinTime ? '收起' : ''
+    // After the last one everything goes on by itself.
+    return this.time >= joinTime && this.show.add !== 'office' ? '收起' : ''
   }
 
   press() {
@@ -70,14 +87,34 @@ export class Inspect {
     const before = this.time
     this.time += seconds
     const passed = (at: number) => before < at && this.time >= at
-    if (this.show.kind === 'ticket') {
+    if (this.show.kind === 'memory') {
+      if (passed(moments.laugh)) this.laugh()
+      if (passed(moments.ticket)) this.rustle()
+      const words = wordsAt(this.time)
+      if (this.words.textContent !== words) this.words.textContent = words
+    } else if (this.show.kind === 'ticket') {
       if (passed(turnAt)) this.rustle()
       // Who he is, before he finds out who is missing.
       if (passed(turnAt + turnTime)) this.words.textContent = '小宇……\n這是我的票。'
     } else if (this.show.add && this.joining && passed(joinTime)) {
       this.rustle()
-      this.words.textContent = wordsOn(this.show.add)
+      const { held, add } = this.show
+      // The torn last line can be read once all five rides have been searched.
+      const whole = add !== 'office' && rides.every(ride => ride === add || held.includes(ride))
+      this.words.textContent = wordsOn(add) + (whole ? '\n\n' + footer : '')
       this.joined(this.show.add)
+    }
+    if (this.show.kind === 'notice' && this.show.add === 'office' && this.joining) {
+      // Without a sound, until the sheet comes off the mirror.
+      if (passed(joinTime + beats.ticket)) this.words.textContent = ''
+      if (passed(joinTime + beats.said)) this.words.textContent = saying
+      const { shown, over } = namesake(this.time - joinTime)
+      this.canvas.style.opacity = this.words.style.opacity = String(shown)
+      if (over) {
+        const { done } = this
+        this.close()
+        return done?.()
+      }
     }
     this.draw()
   }
@@ -92,6 +129,22 @@ export class Inspect {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, wide, high)
     ctx.imageSmoothingQuality = 'high'
+    if (show.kind === 'memory') {
+      const { sign, ticket } = memory(this.time), { width, height } = paintSign()
+      ctx.translate(wide * 0.33, high / 2)
+      if (sign) {
+        const fit = Math.min(wide * 0.5 / width, high * 0.92 / height)
+        ctx.globalAlpha = sign
+        ctx.drawImage(paintSign(), -width * fit / 2, -height * fit / 2, width * fit, height * fit)
+      }
+      if (!ticket) return
+      const fit = Math.min(wide * 0.54 / ticketSize.width, high * 0.5 / ticketSize.height)
+      ctx.globalAlpha = ticket
+      if (!this.calm()) ctx.translate(0, 0.3 * high * (1 - ticket))
+      ctx.scale(fit, fit)
+      ctx.drawImage(paintTicket(true), -ticketSize.width / 2, -ticketSize.height / 2)
+      return
+    }
     // Left of the middle, clear of the button and the words.
     ctx.translate(wide * 0.42, high / 2)
     if (show.kind === 'ticket') {
@@ -111,6 +164,7 @@ export class Inspect {
       ctx.drawImage(canvas, x - paper.x - paper.width / 2, y - paper.y - paper.height / 2, width, height)
       return
     }
+    if (add === 'office' && this.joining && this.time > joinTime + beats.near) return this.compare(ctx, wide, high, [...held, add])
     const { x, y, width, height } = boundsOf([...held, add])
     const fit = Math.min(wide * 0.52 / width, high * 0.94 / height)
     ctx.scale(fit, fit)
@@ -124,5 +178,40 @@ export class Inspect {
     ctx.translate(beside * away, (y + height / 2 - cut.y - cut.height / 2) * away)
     ctx.rotate(0.12 * away)
     ctx.drawImage(cut.canvas, -cut.width / 2, -cut.height / 2, cut.width, cut.height)
+  }
+
+  // The printed name, and the written one straight below it.
+  private compare(ctx: CanvasRenderingContext2D, wide: number, high: number, parts: Part[]) {
+    const { near, ticket, turn } = namesake(this.time - joinTime), calm = this.calm()
+    const whole = boundsOf(parts)
+    const far = Math.min(wide * 0.52 / whole.width, high * 0.94 / whole.height)
+    const close = Math.min(wide * 0.36 / (nameAt.x + 20), high * 0.45 / (nameAt.y + 20))
+    const middle = { x: whole.x + whole.width / 2, y: whole.y + whole.height / 2 }
+    const notice = (share: number, alpha: number) => {
+      const fit = far * (close / far) ** share
+      ctx.save()
+      ctx.translate(0, -0.03 * high * share)
+      ctx.scale(fit, fit)
+      ctx.translate(-middle.x - (nameAt.x - middle.x) * share, -middle.y - (nameAt.y - middle.y) * share)
+      // All but the part with his name steps back.
+      ctx.globalAlpha = alpha * (1 - 0.86 * share)
+      drawParts(ctx, parts.filter(part => part !== 'office'))
+      ctx.globalAlpha = alpha
+      drawParts(ctx, ['office'])
+      ctx.restore()
+    }
+    if (calm) {
+      if (near < 1) notice(0, 1 - near)
+      if (near > 0) notice(1, near)
+    } else notice(near, 1)
+    if (!ticket) return
+    const fit = Math.min(wide * 0.56 / ticketSize.width, high * 0.5 / ticketSize.height)
+    const written = { x: (nameOnBack.x - ticketSize.width / 2) * fit, y: (nameOnBack.y - ticketSize.height / 2) * fit }
+    ctx.translate(-written.x, 0.25 * high - written.y + (calm ? 0 : (1 - ticket) * 0.6 * high))
+    if (calm) ctx.globalAlpha = ticket
+    ctx.scale(fit * Math.max(0.01, Math.abs(Math.cos(turn * Math.PI))), fit)
+    ctx.shadowColor = '#000c'
+    ctx.shadowBlur = 0.04 * high
+    ctx.drawImage(paintTicket(turn >= 0.5), -ticketSize.width / 2, -ticketSize.height / 2)
   }
 }

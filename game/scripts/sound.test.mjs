@@ -5,7 +5,9 @@ import { test } from 'node:test'
 const places = JSON.parse(readFileSync(new URL('../src/clips.json', import.meta.url), 'utf8'))
 const file = name => readFileSync(new URL(`../public/assets/${name}.mp3`, import.meta.url))
 const loops = ['fair', 'frogs', 'insects', 'leaves', 'wind', 'birds', 'swing']
-const clips = Object.entries(places).filter(([name]) => !loops.includes(name))
+// Played once, from a file of its own.
+const alone = ['laugh']
+const clips = Object.entries(places).filter(([name]) => ![...loops, ...alone].includes(name))
 // All are at one constant rate, so the size gives the length.
 const seconds = (name, rate) => file(name).length * 8 / rate
 
@@ -30,5 +32,6 @@ test('循環音：頭尾都有重複的部分，錄音共 1.5 MB 內', () => {
     const [from, length] = places[name]
     assert.ok(from >= 0.2 && seconds(name, 56_000) >= from * 2 + length, name)
   }
-  assert.ok([...loops, 'effects'].reduce((sum, name) => sum + file(name).length, 0) < 1_500_000)
+  for (const name of alone) assert.ok(seconds(name, 48_000) >= places[name][1], name)
+  assert.ok([...loops, ...alone, 'effects'].reduce((sum, name) => sum + file(name).length, 0) < 1_500_000)
 })

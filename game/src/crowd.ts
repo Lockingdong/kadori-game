@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Greybox } from './greybox'
+import { litByLamp } from './lantern'
+import { lostThings } from './lost'
 
 // Dummies without a face, standing all through the haunted house. They never
 // move, turn or make a sound, and none of them can be used. The one that holds
@@ -131,6 +133,7 @@ export function dressCrowd(part: (name: string) => Made, skin: T.Material, cloth
     many(to, part('shroud').geometry, cloth, covered, () => {})
     many(to, body, skin, covered, () => {})
   })
+  rooms[1].add(new T.Mesh(lostThings(), litByLamp(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), true)))
   return new T.Group().add(...rooms)
 }
 

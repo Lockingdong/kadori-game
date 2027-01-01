@@ -145,15 +145,13 @@ export class ParkSound {
     if (!this.clip('bolt', now, 0.5)) this.clack(now)
   }
 
-  // The bolt, then old hinges, in step with the gate.
+  // Old hinges, in step with the gate. The bolt went before, by itself.
   gate() {
     const from = this.context.currentTime, to = from + swingTime
-    if (this.clip('bolt', from, 0.5)) {
-      this.clip('gate', from + 0.1, 0.55, { rate: 0.94 })
+    if (this.clip('gate', from + 0.1, 0.55, { rate: 0.94 })) {
       this.clip('slam', to, 0.5, { rate: 0.8 })
       return
     }
-    this.clack(from)
     this.scrape(700, from, 0.2, to - from)
     const hinge = this.context.createOscillator()
     hinge.type = 'sawtooth'
@@ -424,6 +422,18 @@ export class ParkSound {
       this.ring(this.output, 205, now + at, level, 0.12, 'triangle')
       this.scrape(620, now + at, level * 0.8, 0.05)
     }
+  }
+
+  // Fifteen years away. Dies down by itself. There is nothing like it to put in
+  // its place, so without the recording there is only the caption.
+  laugh() {
+    const buffer = this.tapes.get('laugh')
+    if (!buffer) return
+    const source = this.context.createBufferSource(), level = this.context.createGain()
+    source.buffer = buffer
+    level.gain.value = 0.5
+    source.connect(level).connect(this.output)
+    source.start()
   }
 
   paper() {
