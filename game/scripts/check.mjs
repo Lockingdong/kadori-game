@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('../', import.meta.url))
 // Every model, picture and recording shipped with the game. Each has a row in assets/register.csv.
 const models = ['ground', 'surfaces', 'entrance', 'carousel', 'cups', 'octopus', 'station', 'house', 'paperfolk', 'warders', 'office', 'garden', 'torch', 'wheel', 'raceway', 'forest'].map(name => `assets/${name}.glb`).concat('assets/portrait.jpg', 'assets/print.woff2', 'assets/brush.woff2', 'assets/fonts.txt', 'assets/news.jpg',
-  ['effects', 'wind', 'frogs', 'insects', 'leaves', 'swing', 'birds', 'fair', 'laugh'].map(name => `assets/${name}.mp3`))
+  ['effects', 'wind', 'frogs', 'insects', 'leaves', 'swing', 'birds', 'fair'].map(name => `assets/${name}.mp3`))
 const json = name => JSON.parse(readFileSync(join(root, name), 'utf8'))
 
 function checkVersion() {

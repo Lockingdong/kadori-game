@@ -1,12 +1,14 @@
 import { beats, namesake, wordsIn } from './namesake'
-import { memory, moments, wordsAt } from './memory'
 import { cutOf, drawParts, scrapOf } from './paper'
 import { rides, wordsOn, type Piece } from './progress'
-import { paintSign } from './sign'
-import { boundsOf, dateAt, footer, nameAt, type Part } from './sheet'
+import { boundsOf, dateAt, footer, nameAt, photo, sheet, type Part } from './sheet'
 import { dateOnFront, nameOnBack, paintTicket, ticketSize } from './ticket'
 
 const joinTime = 0.7, turnAt = 3.2, turnTime = 0.6, readTime = 1
+// How long the first corner is held up before the gate answers it.
+const scrapTime = 2.6
+// The whole of it at the gate: up to the face, what he says, and away again.
+const last = { near: 1.4, close: 3.2, said: 3.6, gone: 6.6, over: 7.6 }
 const smooth = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c) }
 
 // Something held up to look at: the notice being put together, or the ticket.
@@ -15,7 +17,7 @@ export class Inspect {
   private canvas = document.querySelector<HTMLCanvasElement>('#inspect')!
   private words = document.querySelector<HTMLElement>('#words')!
   private hud = document.querySelector<HTMLElement>('#hud')!
-  private show?: { kind: 'memory' } | { kind: 'notice'; held: Part[]; add?: Piece } | { kind: 'ticket'; faces: HTMLCanvasElement[] }
+  private show?: { kind: 'whole' } | { kind: 'notice'; held: Part[]; add?: Piece } | { kind: 'ticket'; faces: HTMLCanvasElement[] }
   private time = 0
   // Counts from the moment the part is put to the others.
   private joining = false
@@ -24,22 +26,22 @@ export class Inspect {
   calm = () => false
   // Called when paper touches paper.
   rustle: () => void = () => {}
-  // Somewhere behind the sign, children are laughing.
-  laugh: () => void = () => {}
+  // Said over the face, and then no longer.
+  found: (said: boolean) => void = () => {}
   // The part has found its place, before anything is put away.
   joined: (piece: Piece) => void = () => {}
 
   get active() { return !!this.show }
 
-  // The corner taken from the board.
+  // The corner picked up at the gate.
   first(done?: () => void) { this.open({ kind: 'notice', held: ['first'] }, done) }
   join(add: Piece, pieces: Piece[], done?: () => void) {
     this.open({ kind: 'notice', held: ['first', ...pieces.filter(piece => piece !== add)], add }, done)
   }
   ticket(done?: () => void) { this.open({ kind: 'ticket', faces: [paintTicket(false), paintTicket(true)] }, done) }
 
-  sign(done?: () => void) { this.open({ kind: 'memory' }, done) }
-  get remembering() { return this.show?.kind === 'memory' }
+  whole(done?: () => void) { this.open({ kind: 'whole' }, done) }
+  get finding() { return this.show?.kind === 'whole' }
 
   private open(show: NonNullable<Inspect['show']>, done?: () => void) {
     Object.assign(this, { show, done, time: 0, joining: false })
@@ -48,8 +50,6 @@ export class Inspect {
     if (show.kind === 'notice' && show.add === 'office') [false, true].forEach(paintTicket)
     this.words.textContent = ''
     this.hud.classList.add('inspecting')
-    this.hud.classList.toggle('remembering', show.kind === 'memory')
-    if (show.kind === 'memory') paintTicket(true)
     this.draw()
   }
 
@@ -58,14 +58,14 @@ export class Inspect {
     this.canvas.hidden = true
     this.canvas.style.opacity = this.words.style.opacity = ''
     this.words.textContent = ''
-    this.hud.classList.remove('inspecting', 'remembering')
+    this.hud.classList.remove('inspecting')
   }
 
   get action(): '拼上' | '收起' | '' {
     if (!this.show) return ''
-    if (this.show.kind === 'memory') return this.time >= moments.end ? '收起' : ''
+    if (this.show.kind === 'whole') return ''
     if (this.show.kind === 'ticket') return this.time >= turnAt + turnTime + readTime ? '收起' : ''
-    if (!this.show.add) return this.time > 0.6 ? '收起' : ''
+    if (!this.show.add) return ''
     if (!this.joining) return '拼上'
     // After the last one everything goes on by itself.
     return this.time >= joinTime && this.show.add !== 'office' ? '收起' : ''
@@ -87,11 +87,20 @@ export class Inspect {
     const before = this.time
     this.time += seconds
     const passed = (at: number) => before < at && this.time >= at
-    if (this.show.kind === 'memory') {
-      if (passed(moments.laugh)) this.laugh()
-      if (passed(moments.ticket)) this.rustle()
-      const words = wordsAt(this.time)
-      if (this.words.textContent !== words) this.words.textContent = words
+    if (this.show.kind === 'notice' && !this.show.add && this.time >= scrapTime) {
+      const { done } = this
+      this.close()
+      return done?.()
+    }
+    if (this.show.kind === 'whole') {
+      if (passed(last.said)) this.found(true)
+      if (passed(last.gone)) this.found(false)
+      this.canvas.style.opacity = String(smooth(this.time / 0.6) * (1 - smooth((this.time - last.gone) / (last.over - last.gone))))
+      if (this.time >= last.over) {
+        const { done } = this
+        this.close()
+        return done?.()
+      }
     } else if (this.show.kind === 'ticket') {
       if (passed(turnAt)) this.rustle()
       // Who he is, before he finds out who is missing.
@@ -134,20 +143,26 @@ export class Inspect {
     const mid = upright ? { x: 0.5, y: 0.37 } : { x: 0.42, y: 0.5 }
     const room = upright ? { x: 0.88, y: 0.54 } : { x: 0.52, y: 0.94 }
     const flat = upright ? { x: 0.9, y: 0.5 } : { x: 0.56, y: 0.5 }
-    if (show.kind === 'memory') {
-      const { sign, ticket } = memory(this.time), { width, height } = paintSign()
-      ctx.translate(wide * (upright ? 0.5 : 0.33), high * mid.y)
-      if (sign) {
-        const fit = Math.min(wide * (upright ? 0.88 : 0.5) / width, high * (upright ? room.y : 0.92) / height)
-        ctx.globalAlpha = sign
-        ctx.drawImage(paintSign(), -width * fit / 2, -height * fit / 2, width * fit, height * fit)
+    if (show.kind === 'whole') {
+      // All of it, then the face with the name under it. Above the words.
+      const views = [
+        { x: sheet.width / 2, y: sheet.height / 2, fit: Math.min(wide * 0.9 / sheet.width, high * 0.94 / sheet.height), down: 0.5 },
+        { x: photo.x + photo.width / 2, y: 245, fit: Math.min(wide * 0.86 / 420, high * 0.72 / 430), down: upright ? 0.44 : 0.4 },
+      ]
+      const [a, b] = views, share = smooth((this.time - last.near) / (last.close - last.near))
+      const at = (t: number, alpha: number) => {
+        const mix = (from: number, to: number) => from + (to - from) * t, fit = a.fit * (b.fit / a.fit) ** t
+        ctx.save()
+        ctx.globalAlpha = alpha
+        ctx.translate(wide / 2, high * mix(a.down, b.down))
+        ctx.scale(fit, fit)
+        ctx.translate(-mix(a.x, b.x), -mix(a.y, b.y))
+        drawParts(ctx, ['first', ...rides, 'office'])
+        ctx.restore()
       }
-      if (!ticket) return
-      const fit = Math.min(wide * (upright ? flat.x : 0.54) / ticketSize.width, high * 0.5 / ticketSize.height)
-      ctx.globalAlpha = ticket
-      if (!this.calm()) ctx.translate(0, 0.3 * high * (1 - ticket))
-      ctx.scale(fit, fit)
-      ctx.drawImage(paintTicket(true), -ticketSize.width / 2, -ticketSize.height / 2)
+      if (!this.calm()) return at(share, 1)
+      if (share < 1) at(0, 1 - share)
+      if (share > 0) at(1, share)
       return
     }
     ctx.translate(wide * mid.x, high * mid.y)

@@ -5,7 +5,7 @@ import type { Piece } from './progress'
 export type Part = Piece | 'first'
 export type Point = [number, number]
 export const sheet = { width: 900, height: 1256 }
-// The gap on the board by the exit, in metres.
+// The whole of it in metres.
 export const sheetSize = { width: 0.68, height: 0.95 }
 
 // Columns read from the right, as notices did then. The last line runs across

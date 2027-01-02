@@ -39,7 +39,7 @@ python3 assets/audio/cut.py
 
 ## 生成素材
 
-`laugh.mp3`（alpha.92）取自製作 `fair.mp3` 時用 OpenAI Sound 生成的孩子笑聲，濾去低頻與高頻、加一點回音、頭尾淡化，約 8 秒、48 kbps 單聲道，沒有人試聽過。原始檔不入庫。
+`fair.mp3` 是開場報紙的樂園環境聲，用 OpenAI Sound 生成，來源見 `assets/register.csv`。同批剪出的 `laugh.mp3` 已隨走失告示牌在 alpha.97 移除。
 
 ## 維持合成音
 

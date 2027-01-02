@@ -6,6 +6,9 @@ import { litByLamp } from './lantern'
 // Seconds for both leaves of the exit to swing out to the street.
 export const swingTime = 1.5
 const wide = T.MathUtils.degToRad(78)
+// A hand's breadth between the leaves, which not even a child fits through.
+const ajar = 0.17
+export const crackTime = 1.1
 
 export function createGates(group: T.Group, walls: Wall[]) {
   const cube = new T.BoxGeometry(), round = new T.CylinderGeometry(0.5, 0.5, 1, 10)
@@ -94,7 +97,9 @@ export function createGates(group: T.Group, walls: Wall[]) {
     return { leaf, side }
   })
   const barrier = { x: -4, z: 19, width: 4.6, depth: 0.16 }
+  let now = 0
   function swing(open: number) {
+    now = open
     for (const { leaf, side } of leaves) leaf.rotation.y = side * wide * open
     block(barrier, open < 1)
   }
@@ -105,8 +110,14 @@ export function createGates(group: T.Group, walls: Wall[]) {
     sideBars(false)
   }
 
-  let tugLeft = 0
-  let time = swingTime
+  // The exit on its way from one position to another, `time` seconds in.
+  let from = 0, to = 0, time = 0, length = 0
+  function move(open: number, seconds: number, after: number) {
+    from = now
+    to = open
+    length = seconds
+    time = -after
+  }
   return {
     house,
     get lampReady() { return waiting && lift === 1 },
@@ -116,30 +127,21 @@ export function createGates(group: T.Group, walls: Wall[]) {
     hold() { held = true },
     get held() { return held },
     release,
-    tug() { tugLeft = 0.72 },
-    get opening() { return tugLeft > 0 || time < swingTime || lift !== target },
+    get opening() { return time < length || lift !== target },
     // `after` some seconds.
-    open(after = 0) {
-      time = -after
-      swing(0)
-    },
+    open(after = 0) { move(1, swingTime, after) },
+    crack(after = 0) { move(ajar, crackTime, after) },
     // Follows progress, except while it is swinging there by itself.
-    exit(open: boolean) { if (time >= swingTime) swing(Number(open)) },
+    exit(open: boolean, narrow = false) { if (time >= length) swing(open ? 1 : narrow ? ajar : 0) },
     step(seconds: number) {
-      if (tugLeft > 0) {
-        tugLeft = Math.max(0, tugLeft - seconds)
-        // A few centimetres of play in the latch. The collider stays in place.
-        swing(0.026 * Math.sin(Math.PI * (tugLeft / 0.72) ** 3))
-      }
       if (lift !== target) position(T.MathUtils.clamp(target, lift - seconds / 5, lift + seconds / 5))
-      if (time >= swingTime) return
-      time = Math.min(swingTime, time + seconds)
-      swing(T.MathUtils.smoothstep(time / swingTime, 0, 1))
+      if (time >= length) return
+      time = Math.min(length, time + seconds)
+      swing(T.MathUtils.lerp(from, to, T.MathUtils.smoothstep(time / length, 0, 1)))
     },
     finish() {
-      tugLeft = 0
       position(target)
-      time = swingTime
+      time = length
       if (held) release()
     },
   }

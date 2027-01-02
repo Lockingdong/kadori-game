@@ -54,7 +54,6 @@
     #hud.inspecting #action {top:auto;bottom:12%;left:82%;transform:translateX(-50%)}
     #words {white-space:pre-line;text-wrap:balance;position:absolute;left:74%;right:max(4%,var(--right));top:42%;transform:translateY(-50%);font:bold clamp(18px,2.4vw,30px)/1.6 var(--print);letter-spacing:.08em;text-align:center}
     #hud.inspecting ~ #hint {display:none}
-    .remembering #words {left:62%}
     #opening {position:fixed;inset:0;z-index:1;display:flex;flex-direction:column;justify-content:center;gap:1.4em;background:#05080c;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none}
     #opening[hidden] {display:none}
     #opening p {margin:0;font:clamp(22px,3vw,34px) var(--print);letter-spacing:.3em;text-indent:.3em;opacity:0}
@@ -144,7 +143,7 @@
       .touch #hint {top:calc(var(--top) + 116px);max-width:60%}
       .touch #hud:not([hidden]) ~ #caption {top:calc(var(--top) + 60px);max-width:88%}
       body #hud.inspecting:not([hidden]) ~ #caption {left:50%;top:var(--top);max-width:calc(100% - 136px / var(--letters,1))}
-      #words,.remembering #words {left:6%;right:6%;top:75%}
+      #words {left:6%;right:6%;top:75%}
       .inspecting #take,#hud.inspecting #action {top:auto;left:50%;right:auto;bottom:max(4%,var(--bottom));transform:translateX(-50%)}
     }
     #reader {position:fixed;inset:var(--top) var(--right) var(--bottom) var(--left);padding:0;
@@ -291,7 +290,7 @@
         </section>
         <section hidden>
           <p>如今，昔日充滿歡笑的樂園早已雜草叢生，只剩下鏽蝕的遊樂設施，以及山頭上那座早已停止轉動的摩天輪。</p>
-          <p>據附近居民表示，多年來，偶爾仍能看見一名婦人來到樂園門口，在公告欄上重新貼上一張尋人啟事。</p>
+          <p>據附近居民表示，多年來，偶爾仍能看見一名婦人來到樂園門口，重新貼上一張尋人啟事。</p>
           <strong>距離孩子失蹤，至今已經十五年。</strong>
         </section>
         </div>

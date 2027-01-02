@@ -35,7 +35,7 @@ test('發布檢查接受正確版本並拒絕混版、缺檔、缺授權及未�
   check(/缺少素材 assets\/news/)
   write('dist/assets/news.jpg', 'JFIF')
   check(/缺少素材 assets\/effects/)
-  for (const name of ['effects', 'wind', 'frogs', 'insects', 'leaves', 'swing', 'birds', 'fair', 'laugh']) write(`dist/assets/${name}.mp3`, 'ID3')
+  for (const name of ['effects', 'wind', 'frogs', 'insects', 'leaves', 'swing', 'birds', 'fair']) write(`dist/assets/${name}.mp3`, 'ID3')
   check(/授權聲明/)
   write('dist/licenses.txt', 'three - 1.0.0 (MIT)')
   check(/授權聲明/)

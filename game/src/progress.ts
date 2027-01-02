@@ -5,7 +5,7 @@ export const rides = ['carousel', 'cups', 'octopus', 'climb', 'house'] as const
 export type Ride = typeof rides[number]
 export type Piece = Ride | 'office'
 
-export type Entry = 'exit' | 'locked' | 'scrap' | 'search'
+export type Entry = 'exit' | 'locked' | 'search'
 export type Progress = {
   entry: Entry
   // The ticket with his own name on it, shown once at the start. Nothing
@@ -19,22 +19,21 @@ export type Progress = {
   enteredHouse: boolean
   // Only for players who visited the house early in format 2.
   earlyHouse?: boolean
-  // The sign by the exit has been read and his mother heard. Older saves go
-  // without it, which only means that there is still something to read.
-  remembered?: boolean
-  // The finished notice is up and the exit is open.
+  // He came back to the gate with the whole notice, and the exit is open. Named
+  // after the notice board there used to be, so that older saves still fit.
   posted: boolean
 }
 
-export const newProgress = (): Progress => ({ entry: 'exit', ticket: false, pieces: [], shaken: false, hasLamp: false, enteredHouse: false, remembered: false, posted: false })
+export const newProgress = (): Progress => ({ entry: 'exit', ticket: false, pieces: [], shaken: false, hasLamp: false, enteredHouse: false, posted: false })
 
-export const onBoard = ({ entry }: Progress) => entry === 'exit' || entry === 'locked'
+// The gate gives a little as soon as the first corner is picked up, and stays
+// that way until the notice is whole.
+export const begun = ({ entry }: Progress) => entry === 'search'
 
-export function startSearch(progress: Progress, action: '試門' | '取下紙角' | '再試門') {
+export function startSearch(progress: Progress, action: '開門' | '拿起紙角') {
   if (!progress.ticket) return false
-  if (action === '試門' && progress.entry === 'exit') progress.entry = 'locked'
-  else if (action === '取下紙角' && progress.entry === 'locked') progress.entry = 'scrap'
-  else if (action === '再試門' && progress.entry === 'scrap') progress.entry = 'search'
+  if (action === '開門' && progress.entry === 'exit') progress.entry = 'locked'
+  else if (action === '拿起紙角' && progress.entry === 'locked') progress.entry = 'search'
   else return false
   return true
 }
@@ -73,17 +72,10 @@ export function shake(progress: Progress) {
   return progress.shaken = true
 }
 
-// On the way back, before the notice can go up.
-export const canRecall = (progress: Progress) => complete(progress) && !progress.remembered && !progress.posted
-export function recall(progress: Progress) {
-  if (!canRecall(progress)) return false
-  return progress.remembered = true
-}
-
-export const canPost = (progress: Progress) => complete(progress) && !!progress.remembered && !progress.posted
-
-export function post(progress: Progress) {
-  if (!canPost(progress)) return false
+// With all of it in hand, the same gate opens.
+export const canLeave = (progress: Progress) => complete(progress) && !progress.posted
+export function leave(progress: Progress) {
+  if (!canLeave(progress)) return false
   return progress.posted = true
 }
 
@@ -101,8 +93,7 @@ export function possible(saved: any): saved is Progress {
   if (!Array.isArray(saved?.pieces)) return false
   for (const field of ['ticket', 'posted', 'shaken', 'hasLamp', 'enteredHouse'])
     if (typeof saved[field] !== 'boolean') return false
-  if (!['exit', 'locked', 'scrap', 'search'].includes(saved.entry)) return false
-  if (typeof (saved.remembered ?? false) !== 'boolean') return false
+  if (!['exit', 'locked', 'search'].includes(saved.entry)) return false
   if (saved.entry !== 'search' && (saved.pieces.length || (!saved.ticket && saved.entry !== 'exit'))) return false
   if (saved.shaken && !saved.pieces.includes('climb')) return false
   const early = saved.pieces.indexOf('house')
@@ -118,7 +109,7 @@ export function possible(saved: any): saved is Progress {
       again.pieces.push(piece)
     else if (!takePiece(again, piece)) return false
   }
-  return !(saved.posted || saved.remembered) || complete(again)
+  return !saved.posted || complete(again)
 }
 
 export function worldOf(progress: Progress) {
@@ -129,6 +120,8 @@ export function worldOf(progress: Progress) {
     // From the office straight back to the entrance.
     sideOpen: complete(progress),
     exitOpen: progress.posted,
+    // Too narrow to get through.
+    exitAjar: begun(progress) && !progress.posted,
     look: progress.posted ? 'morning' : complete(progress) ? 'dawn' : 'night',
   } as const
 }
@@ -140,7 +133,7 @@ export const resumeAt = {
 
 export function resumePoint(progress: Progress) {
   const { pieces, posted } = progress
-  if (posted || progress.remembered || progress.entry === 'locked' || progress.entry === 'scrap') return '出口'
+  if (posted || progress.entry === 'locked') return '出口'
   if (!complete(progress) && unlocked(progress) && progress.hasLamp)
     return pieces.includes('house') ? '鬼屋鐵網前' : '鬼屋門內'
   const last = pieces.filter(p => p !== 'house').at(-1)
@@ -155,11 +148,9 @@ export const rideNames: Record<Ride, string> = {
 // Placeholder wording. It never says what the notice still lacks.
 export function goalOf(progress: Progress): Goal {
   if (progress.entry === 'exit') return { title: '離開樂園。', detail: '去出口試試鐵門。' }
-  if (progress.entry === 'locked') return { title: '看看公告欄。', detail: '出口旁有紙張拍打木板的聲音。' }
-  if (progress.entry === 'scrap') return { title: '再試一次鐵門。', detail: '取下紙角時，門鎖響了一聲。' }
+  if (progress.entry === 'locked') return { title: '離開樂園。', detail: '出口的鐵門鎖著，地上有一張紙。' }
   if (progress.posted) return { title: '門開了。', detail: '穿過出口的鐵門。' }
-  if (canRecall(progress)) return { title: '回出口去。', detail: '辦公室的側門開了。出口旁的柱子上，有一塊告示牌。' }
-  if (complete(progress)) return { title: '把啟事貼回去。', detail: '鐵門旁的公告欄，空著一塊。' }
+  if (complete(progress)) return { title: '回出口去。', detail: '辦公室的側門開了。再試一次出口的鐵門。' }
   const found = rides.filter(ride => progress.pieces.includes(ride))
   if (found.length === rides.length)
     return { title: '去員工辦公室。', detail: '從鬼屋的鐵網旁往裡走，穿過員工通道。' }
@@ -183,7 +174,7 @@ export const wordsOn = (piece: Piece) => words.find(([name]) => name === piece)!
 
 // What can be read so far. The torn last line only makes sense with all five.
 export function noticeOf(progress: Progress) {
-  if (onBoard(progress)) return []
+  if (!begun(progress)) return []
   const lines = ['尋人', '在本園遊玩時走失', ...words.filter(([piece]) => progress.pieces.includes(piece)).map(([, text]) => text)]
   if (searched(progress) === rides.length) lines.push('如有消息，請洽員工辦公室。')
   return lines
@@ -191,7 +182,7 @@ export function noticeOf(progress: Progress) {
 
 export type Item = 'notice' | 'ticket'
 export function itemsOf(progress: Progress) {
-  const items: Item[] = progress.posted || onBoard(progress) ? [] : ['notice']
+  const items: Item[] = begun(progress) ? ['notice'] : []
   if (progress.ticket) items.push('ticket')
   return items
 }

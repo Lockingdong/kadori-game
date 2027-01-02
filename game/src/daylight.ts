@@ -26,7 +26,7 @@ const looks = {
     beam: 0xc3d0e6, above: 0xb0c1da, below: 0x68758c, paint: 0xb0bac9,
     moon: 0.5, sun: 0, beamLevel: 1.35, ambientLevel: 2.1, mist: mistFor(30),
   },
-  // The notice is up. Lighter again under thick cloud, with no sun yet.
+  // The gate is open. Lighter again under thick cloud, with no sun yet.
   morning: {
     zenith: 0x52657c, middle: 0x7a8b9c, horizon: 0xa3adb5, glow: 0x3f3a38, fog: 0x8b98a5,
     beam: 0xd5dce6, above: 0xc9d2de, below: 0x6f7787, paint: 0xcad0d8,

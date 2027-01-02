@@ -37,6 +37,9 @@ function parse(text: string): Parsed {
   // Both older versions gave everyone the first scrap at the start.
   if (file.format === 3) file.progress = { ...file.progress, entry: 'search' }
   if (file.format === 1) return { kind: 'old' }
+  // Until alpha.96 the gate had to be tried again with the corner in hand.
+  if (file.progress?.entry === 'scrap' && file.progress.ticket === true && !file.progress.pieces?.length)
+    file.progress = { ...file.progress, entry: 'search' }
   if (!possible(file.progress)) return damaged
   // Unknown fields stay, so a rollback does not drop what a later build added.
   return { kind: 'ok', progress: { ...newProgress(), ...file.progress } }

@@ -6,7 +6,7 @@ import { transformWithOxc } from 'vite'
 const file = new URL('../src/progress.ts', import.meta.url)
 const { code } = await transformWithOxc(readFileSync(file, 'utf8'), 'progress.ts', { sourcemap: false })
 const {
-  canPost, canTake, goalOf, itemsOf, newProgress, noticeOf, possible, post, recall, resumePoint, rides, searched, takeLamp, takePiece, takeTicket, worldOf,
+  canLeave, canTake, goalOf, itemsOf, leave, newProgress, noticeOf, possible, resumePoint, rides, searched, takeLamp, takePiece, takeTicket, worldOf,
 } = await import('data:text/javascript,' + encodeURIComponent(code))
 
 const orders = (left, done = []) => left.length ? left.flatMap(one => orders(left.filter(x => x !== one), [...done, one])) : [done]
@@ -38,23 +38,18 @@ test('戶外四座任意順序，拿燈才能拿鬼屋碎片，第五片才開�
     })
     assert.deepEqual(doors(progress), [true, false, false, 'night'])
     assert.ok(noticeOf(progress).includes('如有消息，請洽員工辦公室。'))
-    assert.equal(post(progress), false)
+    assert.equal(leave(progress), false)
     assert.ok(takePiece(progress, 'office'))
     assert.deepEqual(doors(progress), [true, true, false, 'dawn'])
     assert.equal(resumePoint(progress), '辦公室')
     assert.ok(noticeOf(progress).includes('姓名：小宇'))
-    // The sign by the exit comes before the board.
-    assert.equal(post(progress), false)
-    assert.ok(recall(progress))
-    assert.equal(recall(progress), false)
-    assert.equal(resumePoint(progress), '出口')
     assert.ok(possible(structuredClone(progress)))
-    assert.ok(canPost(progress))
-    assert.ok(post(progress))
-    assert.equal(post(progress), false)
+    assert.ok(canLeave(progress))
+    assert.ok(leave(progress))
+    assert.equal(leave(progress), false)
     assert.deepEqual(doors(progress), [true, true, true, 'morning'])
     assert.equal(resumePoint(progress), '出口')
-    assert.deepEqual(itemsOf(progress), [])
+    assert.deepEqual(itemsOf(progress), ['notice'])
     assert.ok(possible(structuredClone(progress)))
   }
 })
@@ -99,17 +94,17 @@ test('開場報導依正式大綱逐字呈現，不提前揭露身分', () => {
   assert.doesNotMatch(printed, /小宇|死亡|死因|portrait/)
 })
 
-test('舊檔沒有回憶欄位：拼完的回頭讀牌，已貼回的照樣開門，沒拼完就不可能想起來', () => {
+test('讀過或沒讀過告示牌的舊檔：拼完的直接回出口開門，已貼回的門照樣開著', () => {
   const whole = { ...newProgress(), entry: 'search', ticket: true, hasLamp: true, pieces: [...rides, 'office'] }
-  delete whole.remembered
-  assert.ok(possible(structuredClone(whole)))
-  assert.equal(canPost(whole), false)
-  assert.ok(recall(structuredClone(whole)))
-  const posted = { ...whole, posted: true }
-  assert.ok(possible(structuredClone(posted)))
-  assert.equal(recall(posted), false)
-  assert.equal(worldOf(posted).exitOpen, true)
-  assert.equal(possible({ ...whole, remembered: 1 }), false)
-  assert.equal(possible({ ...whole, pieces: [...rides], remembered: true }), false)
-  assert.equal(recall({ ...whole, pieces: [...rides] }), false)
+  for (const older of [{}, { remembered: false }, { remembered: true }]) {
+    const saved = { ...whole, ...older }
+    assert.ok(possible(structuredClone(saved)))
+    assert.ok(canLeave(saved))
+    assert.equal(goalOf(saved).title, '回出口去。')
+    const opened = { ...saved, posted: true }
+    assert.ok(possible(structuredClone(opened)))
+    assert.equal(canLeave(opened), false)
+    assert.equal(worldOf(opened).exitOpen, true)
+  }
+  assert.equal(possible({ ...whole, pieces: [...rides], posted: true }), false)
 })

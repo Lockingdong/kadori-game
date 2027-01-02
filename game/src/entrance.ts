@@ -1,8 +1,7 @@
 import * as T from 'three'
 import { print } from './fonts'
 import { drawParts } from './paper'
-import { rides } from './progress'
-import { sheet, sheetSize } from './sheet'
+import { boundsOf, sheet, sheetSize } from './sheet'
 import { buildDoorcloth } from './doorcloth'
 import { createGreybox, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
 import { buildLeftovers } from './leftovers'
@@ -12,8 +11,6 @@ import { buildRedCloth } from './redcloth'
 import { buildStandee } from './standee'
 import { buildTarp } from './tarp'
 import { buildRoute } from './route'
-import { paintSign } from './sign'
-import { signAt, signSize } from './memory'
 import { tile } from './signwork'
 import { buildStreet } from './street'
 import { buildHillside } from './park'
@@ -81,9 +78,8 @@ const plastered = [-6.75, -1.25]
 // The top of the paving here.
 export const ground = -0.02
 
-// The empty place on the notice board. It hangs on the side of the gate post,
-// so it can be seen from the park and, once the gate is open, from the street.
-export const boardAt = { x: -6.14, y: 1.65, z: 18.05 }
+// Where the wind leaves the torn corner, at the foot of the gate.
+export const scrapAt = { x: -4.75, z: 18.4 }
 
 function ticketPlaza(layout: Greybox) {
   const { box, solid, name, awning, panel, mark, paved, surface } = layout
@@ -156,69 +152,33 @@ function ticketPlaza(layout: Greybox) {
   // The only way out, seen from inside the park. High enough that its back
   // stays out of the last view from the street.
   name('出口', -4, 3.62, 17.16, Math.PI, 2.4)
-  // The notice board. Four corners of old tape are all that is left of what
-  // hung in the middle.
-  const { x: bx, y: by, z: bz } = boardAt
-  box(bx - 0.05, by, bz, 0.08, 1.25, 1.3, 0x6d5138)
-  panel(bx, by, bz, 1.2, 1.15, Math.PI / 2, 420, (ctx, w, h) => {
-    ctx.fillStyle = '#8a6a48'
-    ctx.fillRect(0, 0, w, h)
-    for (let i = 0; i < 36; i++) {
-      const x = i % 2 ? 28 + i * 7 % 45 : w - 28 - i * 11 % 45
-      const y = 20 + i * 83 % 380
-      ctx.fillStyle = i % 3 ? '#543523' : '#b4a17b'
-      ctx.fillRect(x, y, i % 3 ? 5 : 22, i % 3 ? 5 : 15)
-    }
-    ctx.fillStyle = '#ab885e'
-    ctx.fillRect(w / 2 - 125, h / 2 - 175, 250, 350)
-    ctx.fillStyle = '#cdbf94'
-    for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-      ctx.save()
-      ctx.translate(w / 2 + sx * 122, h / 2 + sy * 172)
-      ctx.rotate(sx * sy * -Math.PI / 4)
-      ctx.fillRect(-34, -12, 68, 24)
-      ctx.restore()
-    }
-  })
-  const corner = panel(bx + 0.012, by, bz, sheetSize.width, sheetSize.height, Math.PI / 2, 768, (ctx, w) => {
-    ctx.scale(w / sheet.width, w / sheet.width)
+  // The first corner of the notice, loose on the ground and curling at the edges.
+  const torn = boundsOf(['first']), metre = sheetSize.width / sheet.width
+  const loose = panel(0, 0, 0, torn.width * metre, torn.height * metre, 0, 512, (ctx, w) => {
+    ctx.scale(w / torn.width, w / torn.width)
+    ctx.translate(-torn.x, -torn.y)
     drawParts(ctx, ['first'])
   })
-  const notice = panel(bx + 0.012, by, bz, sheetSize.width, sheetSize.height, Math.PI / 2, 1024, (ctx, w) => {
-    ctx.scale(w / sheet.width, w / sheet.width)
-    drawParts(ctx, ['first', ...rides, 'office'])
-  })
-  // Hinge the torn paper at the top tape, with its loose edge toward the gate.
-  corner.geometry.translate(0, -sheetSize.height / 2, 0)
-  corner.position.y += sheetSize.height / 2
-  corner.rotation.order = 'YXZ'
-  corner.material.alphaTest = 0.5
-  notice.material.alphaTest = 0.5
-  notice.visible = false
-  // Held at the top. The rest of it lifts off the board a little in the wind.
-  const { width, height } = sheetSize, paper = new T.PlaneGeometry(width, height, 6, 16), flat = paper.attributes.position
-  notice.geometry.dispose()
-  notice.geometry = paper
-  let blown = 0
-  function breeze(seconds: number, seen: T.Vector3) {
-    if (!notice.visible || notice.position.distanceTo(seen) > 14) return false
-    blown += seconds
-    const gust = 0.55 + 0.45 * Math.sin(blown * 0.53)
-    for (let i = 0; i < flat.count; i++) {
-      const down = 0.5 - flat.getY(i) / height, across = flat.getX(i) / width
-      flat.setZ(i, 0.055 * gust * down ** 1.6 * (1 + Math.sin(blown * 2.3 - 3.4 * down + 1.1 * across)))
-    }
-    flat.needsUpdate = true
-    return true
+  const curled = new T.PlaneGeometry(torn.width * metre, torn.height * metre, 8, 8), bent = curled.attributes.position
+  for (let i = 0; i < bent.count; i++) bent.setZ(i, 1.1 * bent.getX(i) ** 2 + 0.5 * bent.getY(i) ** 2)
+  loose.geometry.dispose()
+  loose.geometry = curled
+  loose.material.alphaTest = 0.5
+  loose.material.side = T.DoubleSide
+  const scrap = {
+    loose,
+    // From the street to his feet, from 0 to 1. Down again before the gate, which it slides under.
+    blow(share: number) {
+      const up = Math.sin(Math.PI * Math.min(1, share / 0.7))
+      loose.position.set(T.MathUtils.lerp(-4.2, scrapAt.x, share), 0.01 + 0.22 * up, T.MathUtils.lerp(21.6, scrapAt.z, share))
+      loose.rotation.set(-Math.PI / 2 + 0.5 * up, 0, Math.PI + 0.3 - 2.6 * (1 - share))
+    },
   }
-  // For children who have lost their parents.
-  box(signAt.x, signAt.y, signAt.z + 0.03, signSize.width + 0.03, signSize.height + 0.03, 0.05, iron)
-  panel(signAt.x, signAt.y, signAt.z, signSize.width, signSize.height, Math.PI, 1024, (ctx, w, h) => ctx.drawImage(paintSign(), 0, 0, w, h))
   exitWall(layout)
   surface('concrete', () => solid(-1.25, 28.5, 0.2, 19, 0.65, stone))
   for (let z = 20; z <= 38; z++) box(-1.25, 1, z, 0.08, 1, 0.08, iron)
   box(-1.25, 1.46, 29, 0.09, 0.09, 18, iron)
-  return { notice, corner, breeze }
+  return { scrap }
 }
 
 export function createEntrance() {
@@ -230,7 +190,7 @@ export function createEntrance() {
   const ambient = new T.HemisphereLight()
   group.add(beam, ambient)
   box(58, -0.13, -58, 236, 0.1, 196, 0x465744)
-  const { notice, corner, breeze } = ticketPlaza(layout)
+  const { scrap } = ticketPlaza(layout)
   buildRoute(layout)
   const span = buildHillside(layout)
   buildLeftovers(group, layout.walls)
@@ -241,5 +201,6 @@ export function createEntrance() {
   buildDoorcloth(group, layout.walls)
   const sway = buildRag(group)
 
-  return { ...layout.finish(), notice, corner, breeze, beam, ambient, flutter, sway, span }
+  return { ...layout.finish(), scrap, beam, ambient, flutter, sway, span }
 }
+export type Scrap = ReturnType<typeof createEntrance>['scrap']

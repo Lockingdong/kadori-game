@@ -31,9 +31,9 @@ import { bindSettings } from './settings'
 import { bindTesting, testing, testSpeed } from './testing'
 import { bindTouch } from './touch'
 import { Ending } from './ending'
-import { beats as posting, Closeup } from './closeup'
+import { Closeup, finding, giving, shots } from './closeup'
 import { createEntrance } from './entrance'
-import { gateAfter, Player } from './player'
+import { crackAfter, gateAfter, Player } from './player'
 import { ParkSound, type Floor } from './sound'
 import { Tapes } from './tapes'
 import { pavedAt } from './ground'
@@ -103,7 +103,7 @@ function start() {
   const models = new Models(renderer, entrance.group, entrance.marks, entrance.areas, { carousel, cups, octopus, house: judge, office: drawer, torch: flashlight, wheel })
   const climb = new Climb(entrance.group, camera)
   const rides = [carousel, cups, octopus, climb, judge, drawer]
-  const player = new Player(camera, entrance.walls, entrance.corner, entrance.notice, rides, gates)
+  const player = new Player(camera, entrance.walls, entrance.scrap, rides, gates)
   const quake = new Quake(entrance.span)
   const steps = new Steps()
   const straggler = new Straggler()
@@ -170,32 +170,39 @@ function start() {
     dirty = true
   }
   opening.done = showTicket
-  let flutterLeft = 0
   player.entryChanged = action => {
-    if (action === '試門') {
-      say('鎖住了……', 1.6)
+    if (action === '開門') {
+      say('鎖住了……', 1.8)
+      entrance.scrap.blow(0)
+      closeup.start(camera, shots.scrap)
       effects.start([
         { at: 0, text: '［鐵門哐啷一聲，紋絲不動］', run: () => sound?.tryGate() },
-        { at: 1.2, text: '［門柱旁的紙拍打著公告欄］', run: () => {
-          sound?.paper()
-          if (!calm.matches) flutterLeft = 1.4
-        } },
+        { at: finding.wind, text: '［一張紙從門外吹進來］', run: () => sound?.paper() },
       ], 4)
-    } else if (action === '取下紙角') {
-      effects.stop()
-      sound?.paper()
-      inspect.first(() => {
-        say('喀。身後的門鎖響了一聲。', 3)
-        sound?.bolt()
-      })
-    } else {
-      say('鐵門鬆了一點，還是打不開。', 2)
-      effects.start([
-        { at: 0, text: '［鐵門稍微晃動］', run: () => sound?.tryGate() },
-        { at: 2, text: '', run: () => say('剛剛的聲音……是因為這張紙嗎？', 3.3) },
-        { at: 5.3, run: () => say('說不定，把它拼回去就能出去了。', 4) },
-      ], 9.3)
+      return
     }
+    // Held up long enough to read, and then the gate answers by itself.
+    sound?.paper()
+    note.left = 0
+    inspect.first(() => {
+      closeup.start(camera, shots.gate)
+      effects.start([
+        { at: giving.lock, text: '［門鎖響了一聲］', run() {
+          sound?.bolt()
+          say('喀。', 1.2)
+        } },
+        { at: crackAfter, text: '［鐵門開了一點］', run: () => sound?.crack() },
+        { at: giving.end, run: () => say('門開了一點……', 2.3) },
+        { at: giving.end + 2.4, text: '', run: () => say('是因為這張紙？', 2.5) },
+        { at: giving.end + 5, run: () => say('找到其他的，說不定就能出去了。', 4) },
+      ], giving.end + 9)
+    })
+  }
+  // The paper on its way in, while the view goes down to it.
+  function carry() {
+    const { time } = closeup
+    if (closeup.shows(shots.scrap))
+      entrance.scrap.blow(calm.matches ? Number(time >= finding.landed) : THREE.MathUtils.smoothstep(time, finding.wind, finding.landed))
   }
   function showTicket() {
     sound?.paper()
@@ -244,37 +251,29 @@ function start() {
       sky.go('dawn', dawnTime)
     })
   }
-  // Read, heard and then known. Only after that can the notice go up.
-  inspect.laugh = () => {
-    effects.start([{ at: 0, text: '［遠處傳來孩童的嬉笑聲］', run: () => sound?.laugh() }], 4)
-  }
-  player.reading = () => {
+  // The same gate once more, with nothing missing. Already saved.
+  inspect.found = said => showFound(said ? '找到了。' : '')
+  player.opened = () => {
     sound?.paper()
-    inspect.sign(() => {
-      player.remember()
-      say(player.goal.title, 3)
+    note.left = 0
+    inspect.whole(() => {
+      effects.start([
+        // The same as when the first corner was picked up.
+        { at: 0.3, text: '［門鎖響了一聲］', run() {
+          sound?.bolt()
+          say('喀。', 1.6)
+        } },
+        { at: gateAfter, text: '［鐵門打開］', run: () => sound?.gate() },
+        { at: gateAfter + swingTime + 1, text: '［清晨的鳥鳴］', run: () => sound?.wake(true, 6) },
+      ], gateAfter + swingTime + 5)
+      sky.go('morning', dawnTime)
     })
-  }
-  player.posted = () => {
-    sound?.paper()
-    closeup.start(camera)
-    effects.start([
-      { at: posting.found, run: () => { showFound('找到了。') } },
-      { at: posting.gone, run: () => { showFound('') } },
-      // The same as when the first piece came off this board.
-      { at: posting.lock, text: '［門鎖響了一聲］', run() {
-        sound?.bolt()
-        say('喀。', 2.4)
-      } },
-      { at: gateAfter, text: '［鐵門打開］', run: () => sound?.gate() },
-      { at: gateAfter + swingTime + 1, text: '［清晨的鳥鳴］', run: () => sound?.wake(true, 6) },
-    ], gateAfter + swingTime + 5)
-    sky.go('morning', dawnTime)
   }
   closeup.done = pose => {
     camera.fov = sight()
     camera.updateProjectionMatrix()
     player.place(pose)
+    player.sync()
   }
   function showFound(text: string) {
     if (text) foundLine.textContent = text
@@ -448,7 +447,6 @@ function start() {
       opening.step(seconds)
       if (inspect.active) {
         inspect.step(seconds)
-        if (inspect.remembering) effects.step(seconds)
         dirty = true
       }
       return updateCaption()
@@ -459,7 +457,6 @@ function start() {
       if (ending.holding) {
         sky.step(seconds)
         reeds.step(seconds, camera.position)
-        if (!calm.matches) entrance.breeze(seconds, camera.position)
         if (stirring()) wheel.step(seconds, camera)
         return updateCaption()
       }
@@ -474,11 +471,6 @@ function start() {
     if (moved) dirty = true
     if (rattled || gave) sound?.rattle(gave)
     if (note.left > 0 && (note.left -= seconds) <= 0) dirty = true
-    if (flutterLeft > 0) {
-      flutterLeft = Math.max(0, flutterLeft - seconds)
-      entrance.corner.rotation.x = -0.16 * flutterLeft * Math.sin(flutterLeft * Math.PI / 0.35) ** 2
-      dirty = true
-    }
     if (gates.opening) {
       gates.step(seconds)
       dirty = true
@@ -486,8 +478,7 @@ function start() {
     if (flashlight.step(camera, player.progress.hasLamp, gates.lampReady, seconds, calm.matches, quality.value === 'low')) dirty = true
     if (closeup.active) {
       closeup.step(seconds, camera, calm.matches, sight())
-      // Or the paper this close would be nothing but white.
-      lantern.lampLevel.value = 1 - 0.75 * closeup.near
+      carry()
       dirty = true
     }
     shelter(seconds)
@@ -509,7 +500,6 @@ function start() {
     }
     // The cabins in the wind, only while they are looked at.
     if (stirring() && wheel.step(seconds, camera)) dirty = true
-    if (!calm.matches && (stirring() || closeup.active) && entrance.breeze(seconds, camera.position)) dirty = true
     if (stirring() && entrance.flutter(seconds, camera.position)) dirty = true
     // Close by, the piece in the wind is drawn all the time anyway.
     if (!calm.matches && entrance.sway(seconds, camera, stirring())) dirty = true
@@ -551,13 +541,14 @@ function start() {
     if (action.textContent !== text) action.textContent = text
     action.classList.toggle('hold', verb.startsWith('按住'))
     action.style.setProperty('--held', Math.round((player.ride?.share ?? 0) * 100) + '%')
-    const message = note.left > 0 ? note.text : player.message
+    // Nothing about a gate that is only just about to move.
+    const message = note.left > 0 ? note.text : closeup.active || inspect.active ? '' : player.message
     if (prompt.textContent !== message) prompt.textContent = message
     book.hidden = closeup.active || player.ended || inspect.active || opening.active
     stick.classList.toggle('fast', player.running)
     hud.classList.toggle('active', !action.hidden)
     hud.classList.toggle('watching', ending.holding)
-    hud.classList.toggle('close', closeup.active)
+    hud.classList.toggle('close', closeup.active || inspect.finding)
     paint()
     dirty = false
   }
@@ -769,7 +760,7 @@ function start() {
     camera.updateProjectionMatrix()
     straggler.disarm()
     restore()
-    flutterLeft = entrance.corner.rotation.x = 0
+    player.sync()
     note.left = 0
     // The deck never stays half way through turning by itself.
     if (carousel.table.state === 'alone') carousel.load(true)
@@ -943,6 +934,7 @@ function start() {
   reset.onclick = () => {
     closeup.stop()
     flashlight.finish()
+    player.sync()
     player.reset()
     quake.load(player.progress.shaken)
     draw()
