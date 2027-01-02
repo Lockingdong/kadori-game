@@ -83,26 +83,26 @@ export const ground = -0.02
 // Where the wind leaves the torn corner, at the foot of the gate.
 export const scrapAt = { x: -4.75, z: 18.4 }
 
-// What the law asks for at a building site: a green plate ruled in white, on two
-// posts in the street. Close enough to the exit to be read through the bars, and
-// out of the way of the gate. The same on both sides.
+// What the law asks for at a building site, a green plate ruled in white, on a
+// folding stand in the street: two plates hinged at the top, one towards the road
+// and one towards the exit. Close enough to be read through the bars, and out of
+// the way of the gate.
 function demolition({ panel, box }: Greybox) {
-  const x = -5.45, z = 22.3, turn = 2.9, wide = 1.6, high = 1.2, middle = 1.2
-  const across = { x: Math.cos(turn), z: -Math.sin(turn) }, ahead = { x: Math.sin(turn), z: Math.cos(turn) }
-  const put = (side: number, y: number, out: number, w: number, h: number, d: number, color: number) => {
-    box(x + across.x * side + ahead.x * out, y, z + across.z * side + ahead.z * out, w, h, d, color).rotation.y = turn
-  }
-  put(0, middle, 0, wide + 0.05, high + 0.05, 0.03, iron)
-  for (const edge of [-1, 1]) {
-    put(edge * (wide / 2 + 0.05), 0.94, 0, 0.06, 1.9, 0.06, iron)
-    put(edge * (wide / 2 + 0.05), 0.02, 0, 0.26, 0.1, 0.26, stone)
-  }
+  const x = -5.45, z = 22.3, turn = 2.9, lean = 0.16, wide = 1.6, high = 1.2
   for (const side of [0, 1]) {
-    const out = side ? -0.022 : 0.022
-    panel(x + ahead.x * out, middle, z + ahead.z * out, wide, high, turn + side * Math.PI, side ? 300 : 600, (ctx, w, h) => {
+    const angle = turn + side * Math.PI, out = 0.2
+    const place = (part: T.Object3D, across: number, up: number, off: number) => {
+      // From the middle of the plate, in its own plane.
+      const forward = out - up * Math.sin(lean) + off
+      part.position.set(x + Math.sin(angle) * forward + Math.cos(angle) * across, 1.04 + up * Math.cos(lean), z + Math.cos(angle) * forward - Math.sin(angle) * across)
+      part.rotation.set(-lean, angle, 0, 'YXZ')
+    }
+    place(box(0, 0, 0, wide + 0.06, high + 0.06, 0.025, iron), 0, 0, -0.02)
+    for (const edge of [-1, 1]) place(box(0, 0, 0, 0.045, 1.74, 0.045, iron), edge * (wide / 2 + 0.01), -0.21, -0.03)
+    place(panel(0, 0, 0, wide, high, 0, side ? 300 : 600, (ctx, w, h) => {
       ctx.scale(h / 600, h / 600)
       sitePlate(ctx, 47 + side)
-    })
+    }), 0, 0, 0)
   }
 }
 
