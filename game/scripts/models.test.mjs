@@ -26,16 +26,20 @@ function within(part, min, max, slack = 0.03) {
 
 test('入口模型：公尺制、朝向與原點正確，與碰撞牆面相符', () => {
   const { bytes, images, parts } = read('entrance')
-  assert.deepEqual(Object.keys(parts).sort(), ['awning', 'brick', 'paint', 'pillar'])
+  assert.deepEqual(Object.keys(parts).sort(), ['awning', 'brick', 'glass', 'paint', 'pillar', 'torn'])
   // The walls in entrance.ts are 0.64 by 3, and the footing stands out 2.5 cm.
   within(parts.pillar, [-0.345, 0, -1.525], [0.345, 3.52, 1.525], 0.001)
   within(parts.awning, [-1.36, -0.31, -1.72], [1.36, 0.98, 1.72])
+  // What hangs off the torn one stays well over everybody's head.
+  assert.ok(3.52 + parts.torn.min[1] > 2.6 && parts.torn.max[1] <= 0.981, `${parts.torn.min} ${parts.torn.max}`)
+  // Inside the window of the booth.
+  within(parts.glass, [-19.4, 0.96, 17.98], [-16.2, 2.08, 18.02], 0.07)
   // West wing to the exit wall, park to street.
   within(parts.brick, [-40, 0, 7.5], [-1.35, 14, 23.75])
   assert.ok(parts.brick.placed && parts.pillar.placed)
   assert.equal(images, 2)
-  assert.ok(Object.values(parts).reduce((sum, { faces }) => sum + faces, 0) < 12_000, '面數')
-  assert.ok(bytes < 650_000, `下載量 ${bytes}`)
+  assert.ok(Object.values(parts).reduce((sum, { faces }) => sum + faces, 0) < 17_000, '面數')
+  assert.ok(bytes < 1_000_000, `下載量 ${bytes}`)
 })
 
 test('木馬模型：轉台在欄杆內、甲板高度不變，馬不碰到碎片', () => {

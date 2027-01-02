@@ -1,5 +1,7 @@
 # 卡哆里｜開發交接
 
+**alpha.99｜大門與售票亭改版，出口兩側的藍綠矮牆移除，程式完成，未部署，真機待驗。**　模型在 `entrance.py`（`counter`、`window`、`office`、`heads`、`awning`），售票亭的藍白灰泥、票價牌與窗上兩張紙在 `entrance.ts`（`ticketPlaza`、`bookingSigns`）。破棚是第 2、4 座（`awnings` 的 `torn`）。玻璃是半透明的 `glass`，保持髒污，不能讓人找倒影。入口一批下載量只剩約 16 KB 就到 4 MB 上限，再加細節前要先減面。未做的備選：屋簷、園名鐵架、鐵捲門、鐵門、旁邊高樓。
+
 **alpha.98｜手機繪圖連線中斷，程式完成，PR 待審，iPhone 待驗。**　手機低畫質把模型貼圖長寬減半（`pictures.ts`，由 `models.ts` 的 `reduce()` 切換），電腦不變。中斷後自動恢復並停在暫停選單（`main.ts` 的 `webglcontextlost`、`webglcontextrestored`）。在顯示卡上畫出來的東西恢復後要重畫：地面平面圖（`ground.ts` 的 `replan`）與手電筒影子（`lamp-shadows.ts` 的 `forget()`），日後新增這類繪圖要一起補。模擬中貼圖由約 288 MB 降到 134 MB，剩下多半是程式畫的招牌與布景，若 iPhone 仍中斷，下一步縮這些或卸載遠處物件。
 
 **alpha.97｜簡化開場與結局（V15），已完成，已推送到 GitHub `main`。**　全程沒有公告欄。開場只按兩次：「開門」打不開，紙角從門外吹到腳邊，「拿起紙角」後「喀」一聲門開一點，過不去，接三句推測台詞。途中門不再變。拼完後回出口再按一次「開門」，自動拿出完整的啟事，「找到了。」，門全開。走失告示牌、媽媽的三句話、遠處笑聲（`laugh.mp3`）與「背面是媽媽的字。」都已移除，新聞少了「在公告欄上」，片尾入口只拍敞開的門。`progress.ts` 的 `canLeave`、`leave` 管最後開門，欄位仍叫 `posted`，舊檔可續玩。鏡頭與秒數在 `closeup.ts`（`finding`、`giving`、`shots`），紙角在 `entrance.ts` 的 `scrap`，完整啟事的演出在 `inspect.ts` 的 `last`，門縫在 `gates.ts` 的 `ajar`。大綱 v2.2。81 項測試、乾淨重建與觸控模擬（橫向、直向、減少動態）通過。鍵鼠、真機、聽感待驗。「撿、也、縫」不在裁好的字型裡，要用得重新下載原始字型。

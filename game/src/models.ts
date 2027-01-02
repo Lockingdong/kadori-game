@@ -205,22 +205,30 @@ export class Models {
   }
 
   private entrance(part: (name: string) => Made) {
-    const brick = part('brick'), pillar = part('pillar'), paint = part('paint'), awning = part('awning')
+    const brick = part('brick'), pillar = part('pillar'), paint = part('paint')
     const wall = painted(brick)
     const plain = litByLamp(new T.MeshLambertMaterial({ vertexColors: true }))
     const still = [new T.Mesh(brick.geometry, wall), new T.Mesh(paint.geometry, plain)]
+    // Dirty enough that nobody expects to see himself in it.
+    const glass = new T.Mesh(part('glass').geometry, litByLamp(new T.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.55, depthWrite: false })))
+    still.push(glass)
     for (const mesh of still) mesh.position.y = ground
     // Every other one is turned round, so neighbours do not match.
     const posts = many(pillar.geometry, wall, pillars, (x, i, spot) => {
       spot.position.set(x, ground, 19)
       spot.rotation.y = i % 2 * Math.PI
     })
-    const cloth = many(awning.geometry, plain, awnings, ({ x }, i, spot) => {
-      spot.position.set(x, 3.52, 19)
-      spot.rotation.y = i % 2 * Math.PI
+    const cloth = [false, true].map(ragged => {
+      const some = awnings.filter(({ torn }) => torn === ragged)
+      // The torn ones are turned so that both the park and the street see one.
+      const mesh = many(part(ragged ? 'torn' : 'awning').geometry, plain, some, ({ x }, i, spot) => {
+        spot.position.set(x, 3.52, 19)
+        spot.rotation.y = (i + Number(ragged)) % 2 * Math.PI
+      })
+      some.forEach(({ tone }, i) => mesh.setColorAt(i, new T.Color(tone)))
+      return mesh
     })
-    awnings.forEach(({ color }, i) => cloth.setColorAt(i, new T.Color(color)))
-    const all = [...still, posts, cloth]
+    const all = [...still, posts, ...cloth]
     this.scene.add(...all)
     return all
   }

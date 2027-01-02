@@ -11,7 +11,7 @@ import { buildRedCloth } from './redcloth'
 import { buildStandee } from './standee'
 import { buildTarp } from './tarp'
 import { buildRoute } from './route'
-import { tile } from './signwork'
+import { tile, weather } from './signwork'
 import { buildStreet } from './street'
 import { buildHillside } from './park'
 
@@ -67,11 +67,13 @@ function exitWall({ box, solid, mark }: Greybox) {
   }
 }
 
-// Red, green and yellow stay recognisable after years of sun.
+// Red, green and yellow stay recognisable after years of sun. Only the plain
+// blocks are one colour each. The model has stripes, and some are more bleached.
 const awningColors = [0x985a4d, 0x58806a, 0xb39a5c]
+const bleached = [0xe4ded2, 0xffffff, 0xf2ead8, 0xd9d6ce, 0xfff6e4, 0xe9e6de]
 
 // Two plain awnings span each bay, in the order seen from the street.
-export const awnings = Array.from({ length: 6 }, (_, i) => ({ x: -16.375 + i * 2.75, color: awningColors[i % 3] }))
+export const awnings = Array.from({ length: 6 }, (_, i) => ({ x: -16.375 + i * 2.75, color: awningColors[i % 3], tone: bleached[i], torn: i === 1 || i === 3 }))
 // Brick on the side of the booth, plastered on both sides of the exit.
 export const pillars = [-20, -12.25]
 const plastered = [-6.75, -1.25]
@@ -80,6 +82,50 @@ export const ground = -0.02
 
 // Where the wind leaves the torn corner, at the foot of the gate.
 export const scrapAt = { x: -4.75, z: 18.4 }
+
+// What it cost and when it was open: a tin board on the side the queue passes,
+// and two sheets of paper on the glass. None of it is a clue.
+function bookingSigns({ panel, box }: Greybox) {
+  const ink = '#4a3527'
+  box(-15.95, 1.62, 18.44, 0.02, 0.86, 0.66, iron)
+  panel(-15.935, 1.62, 18.44, 0.62, 0.82, Math.PI / 2, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#c6bc9f'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#8b3a2e'
+    ctx.fillRect(0, 0, w, h * 0.24)
+    ctx.textAlign = 'center'
+    ctx.fillStyle = '#e0d6ba'
+    ctx.font = `bold 40px ${print}`
+    ctx.fillText('入園券', w / 2, 45)
+    ctx.fillStyle = ink
+    ctx.font = `bold 32px ${print}`
+    ;['成人　250', '兒童　150'].forEach((line, i) => ctx.fillText(line, w / 2, 112 + 48 * i))
+    ctx.font = `19px ${print}`
+    ;['身高 110 公分以下', '不用票'].forEach((line, i) => ctx.fillText(line, w / 2, 204 + 26 * i))
+    weather(ctx, w, h, 311, 0.8)
+  })
+  // Yellowed, and curling away from the tape.
+  const sheets: [number, number, number, number, string[]][] = [
+    [-18.16, 1.62, 0.3, 0.4, ['開放時間', '上午九時', '至下午五時']], [-16.62, 1.44, 0.24, 0.32, ['', '', '', '']]]
+  for (const [i, [x, y, wide, high, lines]] of sheets.entries()) {
+    const sheet = panel(x, y, 17.955, wide, high, Math.PI, 160, (ctx, w, h) => {
+      ctx.fillStyle = i ? '#a89a72' : '#b8aa82'
+      ctx.fillRect(0, 0, w, h)
+      ctx.textAlign = 'center'
+      ctx.fillStyle = ctx.strokeStyle = ink
+      ctx.globalAlpha = 0.72
+      ctx.font = `bold 22px ${print}`
+      // The other one has faded until no word is left.
+      lines.forEach((line, n) => line ? ctx.fillText(line, w / 2, 46 + 36 * n)
+        : (ctx.globalAlpha = 0.16, ctx.fillRect(w * 0.16, 36 + 28 * n, w * (0.68 - 0.1 * (n % 2)), 6)))
+      ctx.globalAlpha = 1
+      weather(ctx, w, h, 320 + i, 0.5)
+      ctx.fillStyle = 'rgba(214,204,168,.75)'
+      for (const at of [0.02, 0.8]) ctx.fillRect(w * at, 0, w * 0.18, 11)
+    })
+    sheet.rotation.z = i ? -0.05 : 0.025
+  }
+}
 
 function ticketPlaza(layout: Greybox) {
   const { box, solid, name, awning, panel, mark, paved, surface } = layout
@@ -107,6 +153,20 @@ function ticketPlaza(layout: Greybox) {
     for (const x of [-19.4, -18.8, -16.8, -16.2]) box(x, 1.48, 17.95, 0.06, 1.16, 0.08, ivory)
     box(-17.8, 2.44, 17.62, 3.65, 0.11, 1, iron).rotation.x = -0.34
   })
+  // Blue below and white above, a little proud of the brick, round the window
+  // of the model. Behind the glass there is a room.
+  const blue = 0x688693, white = 0xd3c9b0, sill = 0.92
+  surface('plaster', () => {
+    box(-17.8, 0.45, 17.87, 3.49, 0.86, 0.42, blue)
+    for (const [low, high, color] of [[0.06, sill, blue], [sill, 2.65, white]]) {
+      const y = (low + high) / 2, h = high - low
+      for (const x of [-19.6, -16]) box(x, y, 19, 0.08, h, 2.08, color)
+      box(-17.8, y, 20, 3.52, h, 0.08, color)
+    }
+    for (const x of [-19.51, -16.09]) box(x, (sill + 2.1) / 2, 18, 0.1, 2.1 - sill, 0.08, white)
+    box(-17.8, 2.375, 18, 3.52, 0.55, 0.08, white)
+  })
+  bookingSigns(layout)
   name('售票亭', -17.8, 2.98, 17.9, Math.PI)
   mark('entrance', () => {
     for (const x of pillars) solid(x, 19, 0.64, 3, 3.5, red)
@@ -129,7 +189,6 @@ function ticketPlaza(layout: Greybox) {
   mark('entrance', () => {
     solid(-9.5, 19, 5.5, 0.35, 3.4, teal)
     for (let y = 0.2; y < 3.4; y += 0.3) box(-9.5, y, 19.2, 5.1, 0.05, 0.06, iron)
-    for (const x of [-6.3, -1.7]) solid(x, 18.8, 0.24, 3.5, 1.05, teal)
   })
   // Demolition notice on the closed bay between the booth and the exit.
   panel(-9.4, 1.52, 18.72, 1.44, 1.02, Math.PI, 540, (ctx, w, h) => {
