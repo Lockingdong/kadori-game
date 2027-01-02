@@ -4,6 +4,7 @@ import { drawParts } from './paper'
 import { boundsOf, sheet, sheetSize } from './sheet'
 import { buildDoorcloth } from './doorcloth'
 import { createGreybox, gold, iron, ivory, red, stone, teal, type Greybox } from './greybox'
+import { buildFallen } from './fallen'
 import { buildLeftovers } from './leftovers'
 import { buildLitter } from './litter'
 import { buildRag } from './rag'
@@ -43,28 +44,6 @@ function exitWall({ box, solid, mark }: Greybox) {
   // Tall bars behind the street side, so the wall is no way around the gate.
   for (let z = 20.6; z < 23.8; z += 0.23) box(-1.25, 1.4, z, 0.05, 1.5, 0.05, iron)
   box(-1.25, 2.15, 22.15, 0.09, 0.09, 3.3, iron)
-
-  // Years of fallen leaves on the street side.
-  let seed = 41
-  function random() {
-    seed = (seed * 16807) % 2147483647
-    return seed / 2147483647
-  }
-  function leaf(lx: number, y: number, lz: number) {
-    const size = 0.1 + 0.09 * random()
-    const part = box(lx, y, lz, size, 0.012, size * 0.65, [0x9a5a2c, 0x7a4424, 0xb07a35, 0x5f3b26][Math.floor(random() * 4)])
-    part.rotation.set(0.5 * random() - 0.25, 6.28 * random(), 0.5 * random() - 0.25)
-  }
-  for (let i = 0; i < 620; i++) {
-    const lz = outside + 3.2 * (random() - 0.5)
-    const lx = x + 0.66 * (random() - 0.5)
-    leaf(lx, 0.51 + 0.13 * random(), lz)
-  }
-  for (let i = 0; i < 340; i++) {
-    const lz = outside + 3.4 * (random() - 0.5)
-    const lx = x - 0.32 - 0.9 * random() ** 2
-    leaf(lx, 0.02 + 0.05 * random(), lz)
-  }
 }
 
 // Red, green and yellow stay recognisable after years of sun. Only the plain
@@ -322,6 +301,7 @@ export function createEntrance() {
   buildRoute(layout)
   const span = buildHillside(layout)
   buildLeftovers(group, layout.walls)
+  buildFallen(group)
   const flutter = buildLitter(group, layout.walls)
   buildStandee(group, layout.walls)
   buildTarp(group, layout.walls)

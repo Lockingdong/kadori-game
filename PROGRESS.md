@@ -1,6 +1,6 @@
 # 卡哆里｜開發交接
 
-**alpha.99｜大門與售票亭改版，出口兩側的藍綠矮牆移除，拆除公告從鐵捲門移到出口門外的綠底白字工程告示牌（`demolition`、`sitePlate`），程式完成，未部署，真機待驗。**　模型在 `entrance.py`（`counter`、`window`、`office`、`heads`、`awning`），售票亭的藍白灰泥、票價牌與窗上兩張紙在 `entrance.ts`（`ticketPlaza`、`bookingSigns`）。破棚是第 2、4 座（`awnings` 的 `torn`）。玻璃是半透明的 `glass`，保持髒污，不能讓人找倒影。入口一批下載量只剩約 16 KB 就到 4 MB 上限，再加細節前要先減面。未做的備選：屋簷、園名鐵架、鐵捲門、鐵門、旁邊高樓。
+**alpha.99｜大門與售票亭改版，出口兩側的藍綠矮牆移除，拆除公告從鐵捲門移到出口門外的綠底白字工程告示牌（`demolition`、`sitePlate`），程式完成，未部署，真機待驗。**　模型在 `entrance.py`（`counter`、`window`、`office`、`heads`、`awning`），售票亭的藍白灰泥、票價牌與窗上兩張紙在 `entrance.ts`（`ticketPlaza`、`bookingSigns`）。破棚是第 2、4 座（`awnings` 的 `torn`）。玻璃是半透明的 `glass`，保持髒污，不能讓人找倒影。入口一批下載量只剩約 16 KB 就到 4 MB 上限，再加細節前要先減面。門外落葉改為四種葉形（`fallen.ts`，共用一張 512 px 程式畫的貼圖）。未做的備選：屋簷、園名鐵架、鐵捲門、鐵門、旁邊高樓。
 
 **alpha.98｜手機繪圖連線中斷，程式完成，PR 待審，iPhone 待驗。**　手機低畫質把模型貼圖長寬減半（`pictures.ts`，由 `models.ts` 的 `reduce()` 切換），電腦不變。中斷後自動恢復並停在暫停選單（`main.ts` 的 `webglcontextlost`、`webglcontextrestored`）。在顯示卡上畫出來的東西恢復後要重畫：地面平面圖（`ground.ts` 的 `replan`）與手電筒影子（`lamp-shadows.ts` 的 `forget()`），日後新增這類繪圖要一起補。模擬中貼圖由約 288 MB 降到 134 MB，剩下多半是程式畫的招牌與布景，若 iPhone 仍中斷，下一步縮這些或卸載遠處物件。
 
@@ -10,7 +10,7 @@
 
 **鬼屋「陰曹地府」門內已完成（N13～N16、N18），已推送到 GitHub `main`，等製作人實機看過（N19）。**　走廊六尊紙人（四男兩女）、一段空一格的壁畫、轉角的牛頭馬面、失物招領改成判官殿（判官的空白簿子會闔上）、員工通道越來越不完整的紙人、盡頭的望鄉台。落門後有一聲紙張摩擦。大綱改為 v2.1。內容與截圖見[改版紀錄](docs/haunted-house-underworld.md)。83 項測試、乾淨重建、鍵鼠與觸控模擬各走一遍、改版前後幀率比較都通過。iPhone、Android 與製作人的電腦待驗。門口不變，N17 擱置。**下一步：** N19 親看，再照[親驗清單](docs/hands-on.md)與[盲測說明](docs/playtest.md)做 V13。
 
-**模型清理**　移除 `leftovers.ts` 無視覺錯覺相依的四組遺留物（西側牆雨傘架、岔路嬰兒車、木馬旁小椅子、東側草叢圍圈椅子）及其碰撞，同步移除 `reeds.ts` 對應三塊清草空地讓芒草自然補回（保留呼應視覺錯覺的章魚旁三輪車與月台書包），並移除 `park.ts` 摩天輪下方的西側涼亭灰盒白模；`docs/level-design.md` 已同步更新。門外方塊落葉暫保留。
+**模型清理**　移除 `leftovers.ts` 無視覺錯覺相依的四組遺留物（西側牆雨傘架、岔路嬰兒車、木馬旁小椅子、東側草叢圍圈椅子）及其碰撞，同步移除 `reeds.ts` 對應三塊清草空地讓芒草自然補回（保留呼應視覺錯覺的章魚旁三輪車與月台書包），並移除 `park.ts` 摩天輪下方的西側涼亭灰盒白模；`docs/level-design.md` 已同步更新。門外方塊落葉已在 alpha.99 換掉。
 
 **alpha.95**　手機直拿也能玩，轉向不再暫停，只放開搖桿與按住的動作。垂直視野在直向自動加大（`view.ts` 的 `fovFor()`）。左下是搖桿，其餘地方滑動環視。看紙時文字與按鈕移到紙下方（`inspect.ts` 的 `upright`），片尾入口與摩天輪另有直向機位（`ending.ts`）。版面在 `index.html` 的 `max-aspect-ratio: 1/1`。觸控模擬已過，iPhone 與 Android 真機待驗，重點見[親驗清單](docs/hands-on.md)第四節。
 
