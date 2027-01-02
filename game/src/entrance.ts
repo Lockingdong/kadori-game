@@ -11,7 +11,7 @@ import { buildRedCloth } from './redcloth'
 import { buildStandee } from './standee'
 import { buildTarp } from './tarp'
 import { buildRoute } from './route'
-import { tile, weather } from './signwork'
+import { dice, tile, weather } from './signwork'
 import { buildStreet } from './street'
 import { buildHillside } from './park'
 
@@ -83,40 +83,83 @@ export const ground = -0.02
 // Where the wind leaves the torn corner, at the foot of the gate.
 export const scrapAt = { x: -4.75, z: 18.4 }
 
-// Put down in the street by whoever comes to take the park apart tomorrow: two
-// boards hinged at the top, one towards the road and one towards the exit. Close
-// enough to be read through the bars, and out of the way of the gate.
+// What the law asks for at a building site: a green plate ruled in white, on two
+// posts in the street. Close enough to the exit to be read through the bars, and
+// out of the way of the gate. The same on both sides.
 function demolition({ panel, box }: Greybox) {
-  const x = -5.45, z = 22.3, turn = 2.9, lean = 0.16, wide = 1.56, high = 1.1
+  const x = -5.45, z = 22.3, turn = 2.9, wide = 1.6, high = 1.2, middle = 1.2
+  const across = { x: Math.cos(turn), z: -Math.sin(turn) }, ahead = { x: Math.sin(turn), z: Math.cos(turn) }
+  const put = (side: number, y: number, out: number, w: number, h: number, d: number, color: number) => {
+    box(x + across.x * side + ahead.x * out, y, z + across.z * side + ahead.z * out, w, h, d, color).rotation.y = turn
+  }
+  put(0, middle, 0, wide + 0.05, high + 0.05, 0.03, iron)
+  for (const edge of [-1, 1]) {
+    put(edge * (wide / 2 + 0.05), 0.94, 0, 0.06, 1.9, 0.06, iron)
+    put(edge * (wide / 2 + 0.05), 0.02, 0, 0.26, 0.1, 0.26, stone)
+  }
   for (const side of [0, 1]) {
-    const angle = turn + side * Math.PI, out = 0.19
-    const ahead = { x: Math.sin(angle), z: Math.cos(angle) }
-    const place = (part: T.Object3D, across: number, up: number, off: number) => {
-      // From the middle of the sheet, in the plane of the board.
-      const forward = out - up * Math.sin(lean) + off
-      part.position.set(x + ahead.x * forward + ahead.z * across, 0.98 + up * Math.cos(lean), z + ahead.z * forward - ahead.x * across)
-      part.rotation.set(-lean, angle, 0, 'YXZ')
+    const out = side ? -0.022 : 0.022
+    panel(x + ahead.x * out, middle, z + ahead.z * out, wide, high, turn + side * Math.PI, side ? 300 : 600, (ctx, w, h) => {
+      ctx.scale(h / 600, h / 600)
+      sitePlate(ctx, 47 + side)
+    })
+  }
+}
+
+// 800 by 600.
+function sitePlate(ctx: CanvasRenderingContext2D, seed: number) {
+  const pale = '#dcdccb', left = 18, right = 782, split = 214
+  ctx.fillStyle = '#2b6249'
+  ctx.fillRect(0, 0, 800, 600)
+  weather(ctx, 800, 600, seed, 0.45)
+  ctx.strokeStyle = ctx.fillStyle = pale
+  const line = (x0: number, y0: number, x1: number, y1: number) => {
+    ctx.beginPath()
+    ctx.moveTo(x0, y0)
+    ctx.lineTo(x1, y1)
+    ctx.stroke()
+  }
+  ctx.textAlign = 'center'
+  ctx.font = `bold 66px ${print}`
+  ctx.fillText('拆除工程告示牌', 400, 84)
+  // He has no other way of knowing what year it is.
+  const rows: [string, string, number, number][] = [['工程名稱', '卡哆里樂園拆除工程', 82, 54], ['施工期間', '民國九十四年', 126, 88], ['承造人', '', 56, 0], ['監造人', '', 56, 0], ['負責人', '', 56, 0]]
+  const random = dice(seed)
+  let y = 110
+  ctx.lineWidth = 3
+  for (const [label, text, tall, size] of rows) {
+    line(left, y, right, y)
+    ctx.font = `${tall > 60 ? 42 : 36}px ${print}`
+    ctx.fillText(label, (left + split) / 2, y + tall / 2 + 14)
+    if (text) {
+      ctx.font = `bold ${size}px ${print}`
+      ctx.fillText(text, (split + right) / 2, y + tall / 2 + size * 0.36)
+    } else {
+      // Rubbed away: where letters were, but not which.
+      for (let at = split + 40; at < split + 250 + 90 * random(); at += 42) for (let k = 0; k < 7; k++) {
+        ctx.globalAlpha = 0.1 + 0.16 * random()
+        const flat = random() < 0.5
+        ctx.fillRect(at + 24 * random(), y + 14 + 24 * random(), flat ? 20 * random() + 5 : 3, flat ? 3 : 14 * random() + 4)
+      }
+      ctx.globalAlpha = 1
     }
-    place(box(0, 0, 0, wide + 0.06, high + 0.06, 0.025, iron), 0, 0, -0.02)
-    for (const edge of [-1, 1]) place(box(0, 0, 0, 0.045, 1.62, 0.045, iron), edge * (wide / 2 + 0.01), -0.2, -0.03)
-    place(panel(0, 0, 0, wide, high, 0, side ? 256 : 540, (ctx, w, h) => {
-      const unit = h / 540
-      ctx.fillStyle = '#e1d7b8'
-      ctx.fillRect(0, 0, w, h)
-      ctx.strokeStyle = ctx.fillStyle = '#832e24'
-      ctx.lineWidth = 6 * unit
-      ctx.strokeRect(20 * unit, 20 * unit, w - 40 * unit, h - 40 * unit)
-      ctx.textAlign = 'center'
-      ctx.font = `bold ${92 * unit}px ${print}`
-      ctx.fillText('拆除工程公告', w / 2, 124 * unit)
-      ctx.fillStyle = '#221b15'
-      ctx.font = `${50 * unit}px ${print}`
-      ;['本園區將於明日上午', '進行拆除作業。', '為維護安全，禁止擅自進入。'].forEach((line, i) =>
-        ctx.fillText(line, w / 2, (204 + 70 * i) * unit, w - 76 * unit))
-      // He has no other way of knowing what year it is.
-      ctx.font = `bold ${84 * unit}px ${print}`
-      ctx.fillText('中華民國九十四年', w / 2, 470 * unit)
-    }), 0, 0, 0)
+    y += tall
+  }
+  line(left, y, right, y)
+  line(split, 110, split, y)
+  ctx.lineWidth = 6
+  ctx.strokeRect(left, 14, right - left, 572)
+  ctx.fillStyle = '#9a3a2c'
+  ctx.fillRect(left + 3, y + 2, right - left - 6, 584 - y)
+  ctx.fillStyle = pale
+  ctx.font = `bold 60px ${print}`
+  ctx.fillText('施工危險　禁止進入', 400, y + 64)
+  // Mud thrown up by the lorries.
+  for (let i = 0; i < 90; i++) {
+    ctx.fillStyle = `rgba(74,62,46,${(0.15 + 0.4 * random()).toFixed(2)})`
+    ctx.beginPath()
+    ctx.arc(800 * random(), 600 - 190 * random() ** 2, 1 + 6 * random() ** 3, 0, 7)
+    ctx.fill()
   }
 }
 

@@ -39,7 +39,7 @@ test('走失日期就是票上的日期，年份寫在門內看得到的公告�
   assert.equal(day.map(({ text }) => text).join(''), '民國79年8月12日')
   assert.ok(Math.abs((day[0].y + day.at(-1).y) / 2 - dateAt.y) < 1)
   assert.match(read('ticket'), /fillText\('79\.8\.12'/)
-  assert.match(read('entrance'), /中華民國九十四年/)
+  assert.match(read('entrance'), /'施工期間', '民國九十四年'/)
 })
 
 test('鏡頭停在「小宇」兩個字的正中間', () => {
