@@ -83,6 +83,43 @@ export const ground = -0.02
 // Where the wind leaves the torn corner, at the foot of the gate.
 export const scrapAt = { x: -4.75, z: 18.4 }
 
+// Put down in the street by whoever comes to take the park apart tomorrow: two
+// boards hinged at the top, one towards the road and one towards the exit. Close
+// enough to be read through the bars, and out of the way of the gate.
+function demolition({ panel, box }: Greybox) {
+  const x = -5.45, z = 22.3, turn = 2.9, lean = 0.16, wide = 1.56, high = 1.1
+  for (const side of [0, 1]) {
+    const angle = turn + side * Math.PI, out = 0.19
+    const ahead = { x: Math.sin(angle), z: Math.cos(angle) }
+    const place = (part: T.Object3D, across: number, up: number, off: number) => {
+      // From the middle of the sheet, in the plane of the board.
+      const forward = out - up * Math.sin(lean) + off
+      part.position.set(x + ahead.x * forward + ahead.z * across, 0.98 + up * Math.cos(lean), z + ahead.z * forward - ahead.x * across)
+      part.rotation.set(-lean, angle, 0, 'YXZ')
+    }
+    place(box(0, 0, 0, wide + 0.06, high + 0.06, 0.025, iron), 0, 0, -0.02)
+    for (const edge of [-1, 1]) place(box(0, 0, 0, 0.045, 1.62, 0.045, iron), edge * (wide / 2 + 0.01), -0.2, -0.03)
+    place(panel(0, 0, 0, wide, high, 0, side ? 256 : 540, (ctx, w, h) => {
+      const unit = h / 540
+      ctx.fillStyle = '#e1d7b8'
+      ctx.fillRect(0, 0, w, h)
+      ctx.strokeStyle = ctx.fillStyle = '#832e24'
+      ctx.lineWidth = 6 * unit
+      ctx.strokeRect(20 * unit, 20 * unit, w - 40 * unit, h - 40 * unit)
+      ctx.textAlign = 'center'
+      ctx.font = `bold ${92 * unit}px ${print}`
+      ctx.fillText('拆除工程公告', w / 2, 124 * unit)
+      ctx.fillStyle = '#221b15'
+      ctx.font = `${50 * unit}px ${print}`
+      ;['本園區將於明日上午', '進行拆除作業。', '為維護安全，禁止擅自進入。'].forEach((line, i) =>
+        ctx.fillText(line, w / 2, (204 + 70 * i) * unit, w - 76 * unit))
+      // He has no other way of knowing what year it is.
+      ctx.font = `bold ${84 * unit}px ${print}`
+      ctx.fillText('中華民國九十四年', w / 2, 470 * unit)
+    }), 0, 0, 0)
+  }
+}
+
 // What it cost and when it was open: a tin board on the side the queue passes,
 // and two sheets of paper on the glass. None of it is a clue.
 function bookingSigns({ panel, box }: Greybox) {
@@ -215,6 +252,7 @@ function ticketPlaza(layout: Greybox) {
       loose.rotation.set(-Math.PI / 2 + 0.5 * up, 0, Math.PI + 0.3 - 2.6 * (1 - share))
     },
   }
+  demolition(layout)
   exitWall(layout)
   surface('concrete', () => solid(-1.25, 28.5, 0.2, 19, 0.65, stone))
   for (let z = 20; z <= 38; z++) box(-1.25, 1, z, 0.08, 1, 0.08, iron)
