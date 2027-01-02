@@ -48,13 +48,12 @@ const spilled = ({ x, z }: { x: number; z: number }) => Math.hypot(x - spill.x, 
 
 type Round = { x: number; z: number; r: number }
 // No grass at all around the rides, at the foot of the stairs and of the ramp,
-// at the fork where the strollers stand, along the wall where the umbrellas
-// hang, before the haunted house, and where the chairs stand in a ring.
+// at the fork, and before the haunted house.
 export const carouselYard: Round = { x: 25, z: -18, r: 10.3 }
 export const octopusYard: Round = { x: 88, z: 2, r: 10.6 }
-export const ringYard: Round = { x: 101, z: 19, r: 2.7 }
-const open: Round[] = [carouselYard, octopusYard, ringYard, { x: 52, z: -19, r: 9.7 }, { x: 28.5, z: -40.4, r: 2.8 }, { x: -6, z: -64.8, r: 2.3 },
-  { x: -7, z: -18.8, r: 2.5 }, { x: -3.6, z: -21, r: 2.9 }, { x: -18.4, z: 9.6, r: 2.6 }, { x: 52, z: 28.8, r: 2.7 }]
+const cupsYard: Round = { x: 52, z: -19, r: 9.7 }
+const open: Round[] = [carouselYard, octopusYard, cupsYard, { x: 28.5, z: -40.4, r: 2.8 }, { x: -6, z: -64.8, r: 2.3 },
+  { x: -7, z: -18.8, r: 2.5 }, { x: 52, z: 28.8, r: 2.7 }]
 
 // Inside the fence, as x and z from and to. The second part is the strip that
 // climbs to the platform.
@@ -95,7 +94,7 @@ export function deepAt(x: number, z: number) {
 }
 // Bare in the plaza and round the rides, where there is nothing to tread on.
 const bare = (x: number, z: number) => x < 4.8 && z > 10.6
-  || [carouselYard, octopusYard, open[3]].some(o => Math.hypot(x - o.x, z - o.z) < o.r - 0.5)
+  || [carouselYard, octopusYard, cupsYard].some(o => Math.hypot(x - o.x, z - o.z) < o.r - 0.5)
 // Grass underfoot, standing or trodden down.
 export function grassAt(x: number, z: number) {
   return deepAt(x, z) > 0 || !bare(x, z) && lines.some(({ at }) => at.some(p => Math.hypot(p.x - x, p.z - z) < half))

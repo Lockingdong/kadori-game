@@ -2,7 +2,7 @@ import * as T from 'three'
 import type { SkyUniforms } from './daylight'
 import { buildCoaster } from './coaster'
 import { woods } from './forest'
-import { gold, teal, type Greybox } from './greybox'
+import type { Greybox } from './greybox'
 import { haze, ridge } from './haze'
 import { hill } from './hill'
 import { litByLamp, mistParts } from './lantern'
@@ -179,14 +179,10 @@ function slope({ group }: Greybox) {
 // These shapes are all behind the fence. The two playable paths up to
 // the station and their collision surfaces live together in route.ts.
 export function buildHillside(layout: Greybox) {
-  const { group, box, cylinder, foliage, mark } = layout
+  const { group, foliage, mark } = layout
   const span = buildCoaster(layout)
   slope(layout)
   buildRaceway(layout)
-  // West pavilion below the wheel.
-  const terrace = hill(-12, -89)
-  for (const x of [-16, -8]) for (const z of [-92, -86]) box(x, terrace + 2, z, 0.18, 8, 0.18, teal)
-  for (let i = 0; i < 5; i++) cylinder(-12, terrace + 6 + i * 0.56, -89, 5.5 - i, 0.6, i % 2 ? gold : teal)
 
   // Wooded hills one behind the other, each further into the mist. They dip
   // behind the raceway.
