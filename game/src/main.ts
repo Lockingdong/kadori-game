@@ -582,6 +582,7 @@ function start() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, low ? 1.35 : 2))
     renderer.toneMappingExposure = light.valueAsNumber / 100
     models.sparse(low)
+    models.reduce(touch && low)
     reeds.sparse(low)
     renderer.setSize(innerWidth, innerHeight, false)
     paint()
@@ -947,10 +948,45 @@ function start() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause()
   })
+  // Phones take the graphics card away when memory runs short. The browser
+  // usually gives it back by itself, and then play goes on from the pause menu.
+  let interrupted = state as 'title' | 'paused' | 'over'
+  let patience = 0
   canvas.addEventListener('webglcontextlost', () => {
+    if (state === 'failed') return
     pause()
+    interrupted = state as typeof interrupted
     state = 'failed'
-    fail('繪圖連線中斷，請重新載入。')
+    fail('繪圖連線中斷，恢復中…')
+    clearInterval(patience)
+    let waited = 0
+    patience = window.setInterval(() => {
+      // Nothing is given back to a page in the background.
+      if (document.hidden || ++waited < 8) return
+      clearInterval(patience)
+      status.textContent = '繪圖連線中斷，請重新載入。'
+    }, 1000)
+  })
+  // three.js sends its own pictures and shapes again, before this.
+  canvas.addEventListener('webglcontextrestored', () => {
+    clearInterval(patience)
+    if (state !== 'failed') return
+    state = interrupted
+    models.restored()
+    flashlight.restored()
+    retry.hidden = true
+    status.textContent = progressLine
+    footer.hidden = state !== 'title'
+    draw()
+    if (state === 'title') {
+      header.hidden = false
+      if (save.stale) showTitle()
+    } else if (state === 'paused') {
+      updateMenu('畫面已恢復，請點「繼續」。')
+      // The options are open over it, and bring it back themselves.
+      menu.hidden = !!document.querySelector('dialog[open]')
+      if (!menu.hidden) resume.focus()
+    }
   })
   resume.onclick = () => save.stale ? location.reload() : begin()
   draw()
@@ -958,13 +994,16 @@ function start() {
   requestAnimationFrame(idle)
   // The gate and everything seen from it. Whatever fails is tried again later.
   enter.disabled = fresh.disabled = true
-  void models.load(version, () => camera.position, share => {
-    status.textContent = `載入園區 ${Math.round(share * 100)}%`
-  }).then(() => {
+  let progressLine = ''
+  function report(text: string) {
+    progressLine = text
+    if (state !== 'failed') status.textContent = text
+  }
+  void models.load(version, () => camera.position, share => report(`載入園區 ${Math.round(share * 100)}%`)).then(() => {
     enter.disabled = fresh.disabled = false
     draw()
     showScenery()
-    status.textContent = (testing ? '測試模式 / ' : '') + 'v' + version
+    report((testing ? '測試模式 / ' : '') + 'v' + version)
     void tapes.load(version)
   })
   let upright = innerHeight > innerWidth
