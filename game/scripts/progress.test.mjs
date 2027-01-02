@@ -17,7 +17,7 @@ const doors = progress => {
 const secret = /姓名|小宇|照片|名字/
 
 test('戶外四座任意順序，拿燈才能拿鬼屋碎片，第五片才開辦公室，最後一片才開側門', () => {
-  const points = { carousel: '旋轉木馬', cups: '咖啡杯', octopus: '八爪章魚', climb: '月台', house: '失物招領' }
+  const points = { carousel: '旋轉木馬', cups: '咖啡杯', octopus: '八爪章魚', climb: '月台', house: '鬼屋鐵網前' }
   for (const order of orders(rides.slice(0, 4)).map(order => [...order, 'house'])) {
     const progress = searching()
     order.forEach((ride, i) => {

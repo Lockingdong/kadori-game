@@ -22,7 +22,7 @@ const [{ output }] = await build({
     resolveId: id => id.endsWith(entry) ? '\0' + entry : undefined,
     load: id => id === '\0' + entry ? `
       export { Box3, PerspectiveCamera, Group } from 'three'
-      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'ball', 'octopus', 'climb', 'coaster', 'quake', 'dummy', 'drawer', 'ground', 'reeds', 'crowd', 'flashlight', 'lantern', 'litter', 'redcloth', 'doorcloth', 'lost', 'memory', 'hill', 'sheet']
+      ${['progress', 'save', 'entrance', 'gates', 'player', 'route', 'carousel', 'cups', 'ball', 'octopus', 'climb', 'coaster', 'quake', 'judge', 'drawer', 'ground', 'reeds', 'crowd', 'hall', 'flashlight', 'lantern', 'litter', 'redcloth', 'doorcloth', 'court', 'memory', 'hill', 'sheet']
         .map(name => `export * from ${src(name)}`).join('\n')}
       export { beats as posting, poseAt, onBoardAt, facingGate } from ${src('closeup')}
       export { fovFor } from ${src('view')}
@@ -30,9 +30,9 @@ const [{ output }] = await build({
   }],
 })
 const {
-  Group, Flashlight, lantern, dropped, Box3, PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter,
-  Carousel, Cups, Octopus, Climb, Dummy, Drawer, pavedAt, trails, deepAt, lostTickets, spill, crowd, climbEnd, climbZ, rides, newProgress, worldOf, fall, settled, cloth, hole, doorway,
-  lostThings, signAt, boardAt, posting, poseAt, onBoardAt, viewAt, views, fovFor, photo, sheetSize, wheelAt, terrace, Quake, quakeAt, unsteady, shaking, hushed, swayAt, onClimb,
+  Group, Flashlight, lantern, dropped, firstFace, Box3, PerspectiveCamera, createEntrance, createGates, Player, Save, checkpoints, swingTime, gateAfter,
+  Carousel, Cups, Octopus, Climb, Judge, Drawer, pavedAt, trails, deepAt, lostTickets, spill, crowd, shell, wardens, eastRow, climbEnd, climbZ, rides, newProgress, worldOf, fall, settled, cloth, hole, doorway,
+  desk, machinery, backstage, signAt, boardAt, posting, poseAt, onBoardAt, viewAt, views, fovFor, photo, sheetSize, wheelAt, terrace, Quake, quakeAt, unsteady, shaking, hushed, swayAt, onClimb,
 } = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'))
 
 const orders = (left, done = []) => left.length ? left.flatMap(one => orders(left.filter(x => x !== one), [...done, one])) : [done]
@@ -56,7 +56,7 @@ function park() {
   const gates = createGates(group, walls)
   const machines = [
     new Carousel(group, walls, marks.filter(mark => mark.name === 'carousel'), camera),
-    ...[Cups, Octopus, Climb, Dummy, Drawer].map(Ride => new Ride(group, camera)),
+    ...[Cups, Octopus, Climb, Judge, Drawer].map(Ride => new Ride(group, camera)),
   ]
   const player = new Player(camera, walls, corner, notice, machines, gates)
   const at = name => {
@@ -134,7 +134,7 @@ function check(world, progress, when) {
 
 const playing = park(), rebuilt = park()
 
-const resumes = { carousel: '旋轉木馬', cups: '咖啡杯', octopus: '八爪章魚', climb: '月台', house: '失物招領', office: '辦公室' }
+const resumes = { carousel: '旋轉木馬', cups: '咖啡杯', octopus: '八爪章魚', climb: '月台', house: '鬼屋鐵網前', office: '辦公室' }
 const pointAfter = ({ pieces, posted, hasLamp, remembered }) => {
   const name = posted || remembered ? '出口' : hasLamp && pieces.length === 4 ? '鬼屋門內' : resumes[pieces.at(-1)] ?? '售票亭'
   return checkpoints.find(point => point.name === name)
@@ -452,8 +452,8 @@ test('24 種順序：每一段都只走小路就到得了，玩家實際走完',
   }
 })
 
-test('無臉人偶：互不重疊，走廊、失物招領與員工通道中間都走得過去', () => {
-  const all = crowd.flat()
+test('紙人與牛頭馬面：互不重疊，走廊、判官殿與員工通道中間都走得過去', () => {
+  const all = [...crowd.flat(), ...wardens]
   for (const [i, a] of all.entries()) for (const b of all.slice(i + 1))
     assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 0.7, `${a.x}, ${a.z} 與 ${b.x}, ${b.z}`)
   const { player, camera } = park()
@@ -476,23 +476,69 @@ test('無臉人偶：互不重疊，走廊、失物招領與員工通道中間�
   assert.ok(camera.position.z < 27 && player.progress.enteredHouse)
 })
 
-test('遺失的東西：都在鐵網內或櫃台上，不擋住人偶手裡的碎片，也不會太重', () => {
-  const place = lostThings().getAttribute('position'), seen = { wire: 0, counter: 0 }
-  for (let i = 0; i < place.count; i++) {
-    const x = place.getX(i), y = place.getY(i), z = place.getZ(i), where = `${x.toFixed(3)}, ${y.toFixed(3)}, ${z.toFixed(3)}`
-    if (z < 17.5) {
-      seen.wire++
-      assert.ok(x > 57.02 && x < 60.98 && z > 16.1 && z < 16.99 && y > 0.01, where)
-      assert.ok(y < 0.9, '伸手處要空著 ' + where)
-    } else {
-      seen.counter++
-      assert.ok(x > 57.4 && x < 60.6 && z > 18.85 && z < 19.9 && y > 0.9 && y < 1.2, where)
-      // The notice hangs over the other half of the counter.
-      assert.ok(x > 59.6, '告示前要空著 ' + where)
+test('紙人：從門口只看到正面，右轉後回頭看得到西側四尊空的背後', () => {
+  const paper = crowd[0], west = paper.filter(({ x }) => x < 52)
+  assert.equal(paper.length, 6)
+  assert.equal(west.length, 4)
+  // Four boys and two girls, the second and the fourth on the west side.
+  assert.deepEqual(west.map(({ kind }) => kind), ['boy', 'girl', 'boy', 'girl'])
+  assert.ok(paper.every(({ x, kind }) => x < 52 || kind === 'boy'))
+  const { walls } = park().player
+  // Nothing but another figure stands this close to one.
+  const clear = (from, to) => {
+    for (let t = 0; t < 0.95; t += 0.005) {
+      const x = from.x + (to.x - from.x) * t, z = from.z + (to.z - from.z) * t
+      if (walls.some(w => !('radius' in w) && Math.abs(x - w.x) < w.width / 2 && Math.abs(z - w.z) < w.depth / 2)) return false
+    }
+    return true
+  }
+  // Away from where it faces, in degrees.
+  const round = (stand, from) => {
+    const turn = Math.atan2(from.x - stand.x, from.z - stand.z) - stand.turn
+    return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) * 180 / Math.PI
+  }
+  for (const x of [51.5, 52, 52.5]) for (const stand of paper) assert.ok(round(stand, { x, z: 26.5 }) < 60, `${stand.x}, ${stand.z}`)
+  // Just past the line where the shutter comes down.
+  for (const from of [{ x: 54.2, z: 18 }, { x: 55, z: 18 }]) for (const stand of west) {
+    assert.ok(clear(from, stand), `${from.x} 看不到 ${stand.z}`)
+    assert.ok(round(stand, from) > shell * 180 / Math.PI + 25, `${from.x} 看 ${stand.z} 是 ${round(stand, from)}`)
+  }
+  // Two people wide all the way.
+  for (const a of west) for (const b of paper.filter(({ x }) => x > 52)) assert.ok(b.x - a.x - 2 * 0.27 > 2)
+})
+
+test('走廊壁畫：只有東牆空著一個孩子的位置，在兩尊紙人中間，不被柱子擋住', () => {
+  // Hands held out with no child in front of them.
+  const alone = people => people.filter(({ x, hand }) => hand && !people.some(one => one.tall < 0.7 && one.x > x && one.x < x + 0.6))
+  const [left, ...more] = alone(eastRow)
+  assert.equal(more.length, 0)
+  const next = Math.min(...eastRow.filter(({ x }) => x > left.x).map(({ x }) => x))
+  assert.ok(next - left.x > 1, `${next - left.x}`)
+  // 26.9 is where the wall starts, by the door.
+  const free = 26.9 - (left.x + 0.45), [near, far] = crowd[0].filter(stand => stand.x > 52).map(({ z }) => z)
+  assert.ok(free < near - 0.5 && free > far + 0.5, `${free}`)
+  for (const { x } of eastRow) for (const post of [26.8, 24, 21.2]) assert.ok(Math.abs(26.9 - x - post) > 0.15, `${x}`)
+})
+
+test('員工通道：紙人越往裡越不完整，最後一尊又是完整的', () => {
+  const kinds = ['blank', 'half', 'bones'], inward = crowd[2].toSorted((a, b) => b.x - a.x), last = inward.pop()
+  const steps = inward.map(({ kind }) => kinds.indexOf(kind))
+  assert.deepEqual(steps, steps.toSorted())
+  assert.equal(new Set(steps).size, 3)
+  assert.equal(last.kind, 'boy')
+})
+
+test('布景：案桌上的東西不超出桌面，鏈條高過頭頂，通道兩側的木料貼著牆', () => {
+  const each = (mesh, check) => {
+    const place = mesh.geometry.getAttribute('position')
+    for (let i = 0; i < place.count; i++) {
+      const [x, y, z] = [place.getX(i), place.getY(i), place.getZ(i)]
+      assert.ok(check(x, y, z), `${x.toFixed(3)}, ${y.toFixed(3)}, ${z.toFixed(3)}`)
     }
   }
-  assert.ok(seen.wire && seen.counter)
-  assert.ok(place.count / 3 < 20000, `${place.count / 3} 面`)
+  each(desk(), (x, y, z) => x > 57.4 && x < 60.6 && z > 18.9 && z < 19.9 && y > 0.89 && y < 1.3)
+  each(machinery(), (x, y, z) => (y < 0.06 || y > 2.1) && x > 50.05 && x < 53.95)
+  each(backstage(), (x, y, z) => z > 12.13 && z < 15.9 && (y < 0.05 || z < 12.5 || z > 15.55))
 })
 
 test('腳步：主要設施前是水泥地，草地上不是', () => {
@@ -761,7 +807,7 @@ test('拿燈轉過彎就落門，重載或回安全點都在門內', () => {
   assert.equal(player.action, '按住抽出碎片')
 })
 
-test('手電筒：同一支從地上拿起，掃過腳邊再抬高，之後只剩光，看不到手也看不到燈', () => {
+test('手電筒：同一支從地上拿起，掃過腳邊，停在第一尊紙人的臉上，之後只剩光，看不到手也看不到燈', () => {
   const group = new Group(), lamp = new Flashlight(group), torch = lamp.torch
   const view = new PerspectiveCamera(70, 2, 0.1, 420)
   view.position.set(52, 1.18, 27.8)
@@ -769,20 +815,24 @@ test('手電筒：同一支從地上拿起，掃過腳邊再抬高，之後只�
   assert.ok(group.getObjectById(torch.id))
   assert.ok(torch.visible && torch.position.equals(dropped))
   lamp.pick(view, false)
-  const y = [], seen = []
+  const y = [], seen = [], off = []
   let last
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 21; i++) {
     lamp.step(view, true, false, 0.1)
     seen.push(torch.visible)
     lamp.pickView.updateMatrixWorld()
     // Out of the picture by the time it is gone.
     if (torch.visible) last = torch.position.clone().project(lamp.pickView)
     y.push(lantern.lampTo.value.y)
+    off.push(firstFace.clone().sub(lantern.lampAt.value).angleTo(lantern.lampTo.value) * 180 / Math.PI)
     assert.equal(lantern.lampLevel.value, 1)
     assert.equal(lamp.torch, torch)
     assert.equal(view.position.y, 1.18)
   }
-  assert.ok(y[0] > 0 && y[9] < -0.25 && y[15] > 0)
+  assert.ok(y[0] > 0 && y[9] < -0.25 && y[20] > 0)
+  // On its feet first, a quarter of a second on its face, then ahead.
+  assert.ok(off[9] > 15 && off[13] < 2 && off[15] < 2 && off[20] > 8, `${off.map(Math.round)}`)
+  assert.ok(crowd[0].some(({ x, z, kind }) => kind === 'boy' && x === firstFace.x && Math.abs(z - firstFace.z) < 0.2))
   assert.ok(seen[0] && !seen.slice(10).includes(true))
   assert.ok(last.y < -1, `消失時還在畫面裡 ${last.y}`)
   assert.ok(!lamp.lifting && !torch.visible)

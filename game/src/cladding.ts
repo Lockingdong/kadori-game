@@ -5,11 +5,12 @@ import { litByLamp } from './lantern'
 // its own colour. The picture says how light it is, where the paint came off
 // and where dirt gathered, and stands still in the park, so it runs on from
 // one block to the next. Even and flat until surfaces.glb is here.
-export type Surface = 'concrete' | 'plaster' | 'boards' | 'sheet' | 'tiles' | 'leaves'
+export type Surface = 'concrete' | 'plaster' | 'boards' | 'sheet' | 'tiles' | 'quarry' | 'leaves'
 // Metres one picture covers, as in surfaces.py, and what is under the paint.
 const kinds: Record<Surface, { metres: number; under: number }> = {
   concrete: { metres: 3, under: 0x8a8175 }, plaster: { metres: 2.5, under: 0x857d72 }, boards: { metres: 2, under: 0x77695a },
-  sheet: { metres: 2, under: 0x5c4736 }, tiles: { metres: 2.4, under: 0x6d655b }, leaves: { metres: 2.6, under: 0x3a4634 },
+  sheet: { metres: 2, under: 0x5c4736 }, tiles: { metres: 2.4, under: 0x6d655b },
+  quarry: { metres: 1.2, under: 0x7a7063 }, leaves: { metres: 2.6, under: 0x3a4634 },
 }
 
 function even(r: number, g: number, b: number) {
@@ -22,8 +23,9 @@ const looks = Object.fromEntries(Object.entries(kinds).map(([name, { metres, und
   coverSize: { value: 1 / metres }, coverUnder: { value: new T.Color(under) }, coverDeep: { value: new T.Vector2(1, 1) },
 } as Record<string, T.IUniform>])) as Record<Surface, Record<string, T.IUniform>>
 
-export function clad(surface: Surface) {
-  const material = litByLamp(new T.MeshLambertMaterial())
+// `map` for paint that is more than one colour.
+export function clad(surface: Surface, map?: T.Texture) {
+  const material = litByLamp(new T.MeshLambertMaterial(map && { map }))
   const lit = material.onBeforeCompile
   material.onBeforeCompile = (shader, renderer) => {
     lit(shader, renderer)

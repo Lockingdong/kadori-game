@@ -1,5 +1,5 @@
-# What the buildings are covered with: `concrete`, `plaster`, `boards`, `sheet`
-# and `tiles`, and `leaves` for trees far off. Each is a flat square, there only for its two pictures, and all
+# What the buildings are covered with: `concrete`, `plaster`, `boards`, `sheet`,
+# `tiles` and `quarry`, and `leaves` for trees far off. Each is a flat square, there only for its two pictures, and all
 # repeat without a seam. cladding.ts lays them over the plain blocks, which
 # keep their own paint: red is how light it is, green where the paint is gone
 # and blue is dirt. From the project root:
@@ -17,7 +17,7 @@ from kit import leafy, rough, torn_cells  # noqa: E402
 
 SIZE = 1024
 # Metres that one square covers, as in cladding.ts.
-METRES = {'concrete': 3.0, 'plaster': 2.5, 'boards': 2.0, 'sheet': 2.0, 'tiles': 2.4, 'leaves': 2.6}
+METRES = {'concrete': 3.0, 'plaster': 2.5, 'boards': 2.0, 'sheet': 2.0, 'tiles': 2.4, 'quarry': 1.2, 'leaves': 2.6}
 U, V = np.meshgrid((np.arange(SIZE) + 0.5) / SIZE, (np.arange(SIZE) + 0.5) / SIZE)
 
 
@@ -172,6 +172,36 @@ def tiles():
     return made(light, gone, dirt, height)
 
 
+def quarry():
+    """Baked clay, a foot across, each row half a tile along from the last."""
+    wide, count = METRES['quarry'], 4
+    each = wide / count
+    k = np.floor(V * count).astype(int) % count
+    x, y = (U * wide + 0.5 * each * (k % 2)) % wide, V * wide
+    i = np.floor(x / each).astype(int) % count
+    rng = np.random.default_rng((SEED, 706))
+    grain, middle, broad = rough(170, 200, 2), rough(171, 16), rough(172, 5)
+    gap = np.minimum(np.minimum(x % each, each - x % each), np.minimum(y % each, each - y % each)) + 0.0006 * middle
+    chip = 0.9 * middle + 0.5 * rough(173, 40, 2) + 1.5 * smooth(0.03, 0, gap)
+    gone = smooth(2.5, 2.65, chip)
+    grout = smooth(0.0052, 0.003, gap)
+    light = 0.6 + rng.normal(0, 0.04, (count, count))[k, i] + 0.018 * middle + 0.022 * grain + 0.02 * broad
+    # Pits where the clay had stones in it, and a worn, rounded edge.
+    pit = smooth(1.7, 2.1, rough(174, 110, 2))
+    tilt = rng.normal(0, 0.005, (2, count, count))
+    height = (x % each - each / 2) * tilt[0][k, i] + (y % each - each / 2) * tilt[1][k, i]
+    height = height - 0.0022 * smooth(0.014, 0.003, gap) - 0.0012 * pit - 0.003 * gone + 0.0004 * grain
+    crack = torn_cells(175, 4, 0.01) * wide + 0.03 * smooth(0.5, -0.3, rough(176, 4, 2))
+    line = smooth(0.0026, 0.0009, crack) * (1 - grout)
+    light = light * (1 - 0.3 * grout) * (1 - 0.3 * pit) * (1 - 0.55 * line) * (1 - 0.12 * gone)
+    dirt = 0.1 + 0.34 * grout + 0.2 * smooth(0.035, 0.0, gap) + 0.16 * smooth(-0.3, 1.8, broad) + 0.15 * pit
+    return made(light, np.maximum(0.75 * grout, gone), dirt, height - 0.0018 * line)
+
+
+def half(picture):
+    return (picture[::2, ::2] + picture[1::2, ::2] + picture[::2, 1::2] + picture[1::2, 1::2]) / 4
+
+
 def leaves():
     """The outside of a tree, thick in some places and open in others."""
     light, tall = leafy(SIZE, 2600, 46, 705)
@@ -185,5 +215,9 @@ with tempfile.TemporaryDirectory() as folder:
     for name, wide in METRES.items():
         square = Shape(True)
         square.face([(0, 0, 1), (1, 0, 1), (1, 0, 0), (0, 0, 0)], (1, 1, 1), [(0, 0), (1, 0), (1, 1), (0, 1)])
-        square.build(name, pictured(name, *globals()[name](), wide, wide, folder, 80))
+        pictures = globals()[name]()
+        # Half as wide as the others, so half the picture is as sharp.
+        if name == 'quarry':
+            pictures = [half(picture) for picture in pictures]
+        square.build(name, pictured(name, *pictures, wide, wide, folder, 80))
     export('surfaces')

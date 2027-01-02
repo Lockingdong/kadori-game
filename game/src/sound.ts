@@ -384,6 +384,16 @@ export class ParkSound {
     setTimeout(() => to.disconnect(), 6500)
   }
 
+  // Dry sheets stirred by a draught, over there. No louder than a page turned.
+  rustle({ right, ahead, away }: Heard) {
+    const now = this.context.currentTime, to = this.place(), level = 0.5 / (1 + away * 0.06)
+    to.positionX.value = right
+    to.positionZ.value = -ahead
+    for (const [at, loud, rate] of [[0, 1, 0.82], [0.38, 0.55, 0.94], [0.95, 0.3, 0.76]])
+      if (!this.clip(this.oneOf('paper'), now + at, level * loud, { to, rate })) this.scrape(2900, now + at, 0.3 * level * loud, 0.4, to)
+    setTimeout(() => to.disconnect(), 4000)
+  }
+
   // Old rubber on hollow boards. Dull, and never loud.
   bounce({ right, ahead, away }: Heard, hard: number) {
     const now = this.context.currentTime, panner = this.place(), level = 0.34 * hard ** 0.7 * Math.min(1, 3 / away)

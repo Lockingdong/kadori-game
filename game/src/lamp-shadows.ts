@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { crowd, rooms } from './crowd'
+import { atTurn, crowd, rooms, wardens } from './crowd'
 import { lantern } from './lantern'
 
 // A single depth image from the bulb. Only the figures cast into it, never
@@ -20,19 +20,33 @@ export class LampShadows {
     this.scene.clear()
     this.scene.overrideMaterial = this.depth
     if (simple && !this.proxies.children.length) {
-      // One draw for the whole corridor, with a head, shoulders and legs.
-      const proxy = mergeGeometries([
-        new T.SphereGeometry(0.16, 8, 6).scale(0.9, 1.25, 1).translate(0, 1.83, 0),
-        new T.CylinderGeometry(0.31, 0.21, 0.87, 8).scale(1, 1, 0.59).translate(0, 1.2, 0),
-        ...[-1, 1].map(side => new T.CylinderGeometry(0.102, 0.07, 0.83, 6).translate(0.13 * side, 0.415, 0)),
+      // One draw for all of a kind: ears and sloping shoulders over a torn
+      // robe, or a child in one with a knot of hair, as tall as the models.
+      const grown = mergeGeometries([
+        new T.SphereGeometry(0.13, 10, 7).scale(0.9, 1.2, 1).translate(0, 1.76, 0.02),
+        new T.CylinderGeometry(0.07, 0.3, 0.2, 10).scale(1, 1, 0.5).translate(0, 1.5, 0),
+        new T.CylinderGeometry(0.3, 0.27, 1, 10).scale(1, 1, 0.5).translate(0, 0.9, 0),
+        ...[-1, 1].map(side => new T.CylinderGeometry(0.06, 0.11, 0.5, 6).rotateZ(side * 0.32).translate(0.33 * side, 1.2, 0)),
+        ...[-1, 1].map(side => new T.CylinderGeometry(0.06, 0.05, 0.42, 6).translate(0.11 * side, 0.21, 0)),
+        ...[-1, 1].map(side => new T.ConeGeometry(0.03, 0.12, 5).rotateZ(side * -0.5).translate(0.1 * side, 1.9, 0)),
       ])
-      const stands = crowd.flat()
-      const figures = new T.InstancedMesh(proxy, this.depth, stands.length)
-      stands.forEach(({ x, z, turn }, i) => figures.setMatrixAt(i, new T.Matrix4().makeRotationY(turn).setPosition(x, 0, z)))
-      this.proxies.add(figures)
+      const child = mergeGeometries([
+        new T.SphereGeometry(0.14, 10, 7).scale(1, 1.12, 0.9).translate(0, 1.06, 0),
+        new T.SphereGeometry(0.035, 6, 4).translate(0, 1.225, 0),
+        new T.CylinderGeometry(0.15, 0.2, 0.41, 10).scale(1, 1, 0.74).translate(0, 0.68, 0),
+        new T.CylinderGeometry(0.17, 0.205, 0.38, 10).scale(1, 1, 0.72).translate(0, 0.31, 0),
+        ...[-1, 1].map(side => new T.CylinderGeometry(0.04, 0.065, 0.36, 6).rotateZ(side * 0.3).translate(0.185 * side, 0.68, 0.03)),
+        new T.BoxGeometry(0.42, 0.12, 0.32).translate(0, 0.06, 0),
+      ])
+      // Bare cane hardly casts any.
+      for (const [shape, stands] of [[grown, wardens], [child, crowd.flat().filter(({ kind }) => kind !== 'bones')]] as const) {
+        const figures = new T.InstancedMesh(shape, this.depth, stands.length)
+        stands.forEach(({ x, z, turn }, i) => figures.setMatrixAt(i, new T.Matrix4().makeRotationY(turn).setPosition(x, 0, z)))
+        this.proxies.add(figures)
+      }
     } else if (!simple && !this.detailed.children.length) {
       // The instance matrices are static. Share the actual body and clothing geometry.
-      for (const room of rooms) {
+      for (const room of [...rooms, atTurn]) {
         const copy = room.clone()
         copy.visible = true
         this.detailed.add(copy)
@@ -48,7 +62,7 @@ export class LampShadows {
       shadowStep.value = 0
       return
     }
-    const simple = low || !rooms[0].children.length
+    const simple = low || !rooms[0].children.length || !atTurn.children.length
     const size = low ? 256 : 768
     if (shadowStep.value && this.simple === simple && this.target?.width === size &&
       this.last.distanceToSquared(at) < (low ? 0.000225 : 0.000004) &&

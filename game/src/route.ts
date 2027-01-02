@@ -3,7 +3,6 @@ import { cabinet } from './drawer'
 import { standIns } from './crowd'
 import { armShape, loose } from './octopus'
 import { litByLamp } from './lantern'
-import { print } from './fonts'
 import { weather } from './signwork'
 import { climbHeight, climbZ, deck, onClimb } from './coaster'
 import { blue, gold, green, iron, ivory, paving, red, stone, teal, type Greybox } from './greybox'
@@ -25,7 +24,7 @@ export const checkpoints = [
   { name: '月台', x: 28.5, z: -65, yaw: -1.05, pitch: 0, reach: 4 },
   { name: '鬼屋', x: 52, z: 34, yaw: -0.45, pitch: 0.12, reach: 6.5 },
   { name: '鬼屋門內', x: 52, z: 25.45, yaw: 0, pitch: -0.1, reach: 1.1 },
-  { name: '失物招領', x: 60, z: 18.3, yaw: 0, pitch: 0, reach: 2.2 },
+  { name: '鬼屋鐵網前', x: 60, z: 18.3, yaw: 0, pitch: 0, reach: 2.2 },
   { name: '辦公室', x: 25.5, z: 20.5, yaw: 1.8, pitch: 0, reach: 2.8 },
 ]
 
@@ -197,9 +196,9 @@ function clearing(layout: Greybox) {
 }
 
 function hauntedHouse({ box, solid, name, panel, cylinder, ball, walls, surface, mark }: Greybox) {
-  // South-facing entrance. From the straight hall turn right to lost
-  // property, pass the curtain, then head west behind the partition.
-  const brick = 0x823e38, trim = 0x51434a
+  // South-facing entrance. From the straight hall turn right to the court, pass
+  // the curtain, then head west behind the partition.
+  const brick = 0x823e38, trim = 0x51434a, lacquer = 0x54302a, plank = 0x54473a, soot = 0x1f1b19
   surface('sheet', () => {
     solid(45, 21.5, 10, 11, 5.4, brick)
     solid(61, 23.5, 14, 7, 5.4, brick)
@@ -208,23 +207,20 @@ function hauntedHouse({ box, solid, name, panel, cylinder, ball, walls, surface,
     box(54, 5.45, 19.5, 28.6, 0.25, 15.6, trim)
   })
   surface('boards', () => {
-    solid(52, 16, 24, 0.25, 5.4, trim)
-    box(54, 3.25, 19.5, 28, 0.15, 15, iron)
+    solid(52, 16, 24, 0.25, 5.4, plank)
+    box(54, 3.25, 19.5, 28, 0.15, 15, soot)
     box(52, 4.25, 27, 4.2, 2.3, 0.25, brick)
+    // Red beams under the black ceiling. hall.ts and court.ts paint the walls and floors.
     for (const z of [26.8, 24, 21.2]) {
-      box(52, 2.93, z, 4, 0.25, 0.24, trim)
-      for (const x of [50.1, 53.9]) solid(x, z, 0.2, 0.24, 3, trim)
+      box(52, 2.93, z, 4, 0.25, 0.24, lacquer)
+      for (const x of [50.1, 53.9]) solid(x, z, 0.2, 0.24, 3, lacquer)
     }
-    // The hall is lined with boards on both sides.
-    for (const x of [50.02, 53.98]) box(x, 1.6, 23.4, 0.05, 3.3, 7, trim)
-    // So are the rooms behind it.
-    box(50.02, 1.6, 17.9, 0.05, 3.3, 3.9, trim)
-    box(45, 1.6, 15.98, 10, 3.3, 0.05, trim)
-    box(61, 1.6, 19.98, 14, 3.3, 0.05, trim)
-    box(67.86, 1.6, 16, 0.05, 3.3, 8, trim)
-    box(54, 1.6, 12.14, 28, 3.3, 0.05, trim)
+    for (const x of [54.12, 57, 61.05, 64.4]) box(x, 2.93, 18.03, 0.2, 0.25, 3.8, lacquer)
+    box(45, 1.6, 15.98, 10, 3.3, 0.05, plank)
+    box(67.86, 1.6, 16, 0.05, 3.3, 8, plank)
+    box(54, 1.6, 12.14, 28, 3.3, 0.05, plank)
   })
-  surface('tiles', () => box(54, -0.03, 19.5, 28, 0.1, 15, 0x8d7a70))
+  surface('quarry', () => box(54, -0.03, 19.5, 28, 0.1, 15, 0x5b4138))
   // An angry head beside the door, sunk into the grass, and a low marquee.
   walls.push({ x: 58.9, z: 27.8, width: 5.7, depth: 1.8 }, { x: 58.9, z: 28.7, radius: 0.75 })
   mark('house', () => {
@@ -236,27 +232,10 @@ function hauntedHouse({ box, solid, name, panel, cylinder, ball, walls, surface,
     }
   })
   name('鬼屋', 52, 3.05, 29.7, 0, 3)
-  surface('boards', () => solid(59, 19.45, 3.2, 1.1, 0.85, teal))
-  name('失物招領', 58.6, 2.5, 19.92, south, 2.2)
-  box(58.6, 1.5, 19.96, 1.9, 1.08, 0.06, 0x5d4636)
-  panel(58.6, 1.5, 19.92, 1.8, 0.98, south, 400, (ctx, w, h) => {
-    ctx.fillStyle = '#e9dcbb'
-    ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#7d2a21'
-    ctx.fillRect(0, 0, w, 26)
-    ctx.textAlign = 'center'
-    ctx.fillStyle = '#2b2620'
-    ctx.font = `bold 84px ${print}`
-    ctx.fillText('遺失物', w / 2, 128)
-    ctx.fillText('請洽員工辦公室', w / 2, 232, w * 0.92)
-    ctx.font = `40px ${print}`
-    ctx.fillText('走失兒童協尋資料由員工辦公室保管。', w / 2, 330, w * 0.92)
-    weather(ctx, w, h, 71, 0.15)
-  })
-  // Behind the wire a dummy stands with its nose to one square, under an old
-  // lampshade that has had no power for years.
+  surface('boards', () => solid(59, 19.45, 3.2, 1.1, 0.85, 0x4a2721))
+  // Behind the wire the judge stands over his book.
   walls.push({ x: 59, z: 16.55, width: 4, depth: 0.86 })
-  // The wire is cut open where it holds out a hand. dummy.ts builds the arms.
+  // The wire is cut open where he holds out a hand. judge.ts builds the arms.
   mark('house', () => {
     const wire = (x: number, y: number, w: number, h: number) => box(x, y, 17, w, h, 0.018, iron)
     for (let i = 0; i <= 20; i++) {
@@ -271,16 +250,15 @@ function hauntedHouse({ box, solid, name, panel, cylinder, ball, walls, surface,
     }
     for (const x of [57, 61]) box(x, 1.1, 16.56, 0.07, 2.2, 0.86, iron)
     box(59, 2.2, 16.56, 4.05, 0.07, 0.9, iron)
-    box(60, 0.62, 16.62, 0.46, 1.24, 0.28, 0x77736b)
-    box(60, 1.42, 16.62, 0.62, 0.62, 0.3, 0x858075)
-    cylinder(60, 1.78, 16.64, 0.07, 0.16, 0xa39a86)
-    ball(60, 1.96, 16.72, 0.15, 0.19, 0xb0a78f)
-    box(60, 1.95, 16.9, 0.05, 0.07, 0.16, 0xb0a78f)
-    box(60, 2.85, 16.9, 0.03, 0.65, 0.03, iron)
-    cylinder(60, 2.46, 16.9, 0.2, 0.2, 0x8f8a78)
+  })
+  mark('warders', () => {
+    box(60, 0.72, 16.54, 0.56, 1.36, 0.3, 0x5f302a)
+    box(60, 1.52, 16.56, 0.68, 0.3, 0.26, 0x5f302a)
+    ball(60, 1.84, 16.62, 0.12, 0.15, 0x9a8468)
+    cylinder(60, 2.0, 16.62, 0.12, 0.13, 0x1f1c1a)
   })
   // A loose flat across the hall.
-  surface('boards', () => solid(62.3, 19.3, 0.08, 1.45, 2.5, 0x5a4a3d))
+  surface('boards', () => solid(62.3, 19.3, 0.08, 1.45, 2.5, 0x3f2722))
   mark('house', () => {
     for (const x of [64.45, 67.55]) {
       solid(x, 16, 0.95, 0.24, 3, red)
@@ -303,7 +281,7 @@ function hauntedHouse({ box, solid, name, panel, cylinder, ball, walls, surface,
     solid(23.5, 14.5, 0.25, 5, 3.3, 0x7f7a6c)
     solid(27.5, 16.5, 0.25, 1, 3.3, 0x7f7a6c)
   })
-  surface('tiles', () => box(31.75, -0.03, 14.5, 16.5, 0.1, 5, 0x8d7a70))
+  surface('quarry', () => box(31.75, -0.03, 14.5, 16.5, 0.1, 5, 0x5e5046))
   surface('sheet', () => box(31.75, 3.3, 14.5, 16.5, 0.2, 5, iron))
 }
 

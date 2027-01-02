@@ -3,7 +3,7 @@
 export const print = '"Kadori Print","Songti TC","Noto Serif TC","PMingLiU",serif'
 export const brush = '"Kadori Brush","Kaiti TC","DFKai-SB",serif'
 // Everything a sign painter has written so far. cut.py reads this line.
-export const brushed = '卡哆里樂園售票亭旋轉木馬咖啡杯八爪章魚雲霄飛車出口鬼屋失物招領員工辦公室'
+export const brushed = '卡哆里樂園售票亭旋轉木馬咖啡杯八爪章魚雲霄飛車出口鬼屋員工辦公室'
 
 // Boards and papers are painted once, so the game waits for these. The page
 // itself uses the first one too, see index.html.

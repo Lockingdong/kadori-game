@@ -10,7 +10,7 @@ import { Cues } from './cues'
 import { Cups } from './cups'
 import { Daylight } from './daylight'
 import { Drawer } from './drawer'
-import { Dummy } from './dummy'
+import { Judge } from './judge'
 import { Flashlight } from './flashlight'
 import { House } from './house'
 import { Inspect } from './inspect'
@@ -98,11 +98,11 @@ function start() {
   const carousel = new Carousel(entrance.group, entrance.walls, entrance.marks.filter(mark => mark.name === 'carousel'), camera)
   const cups = new Cups(entrance.group, camera)
   const octopus = new Octopus(entrance.group, camera)
-  const dummy = new Dummy(entrance.group, camera)
+  const judge = new Judge(entrance.group, camera)
   const drawer = new Drawer(entrance.group, camera)
-  const models = new Models(renderer, entrance.group, entrance.marks, entrance.areas, { carousel, cups, octopus, house: dummy, office: drawer, torch: flashlight, wheel })
+  const models = new Models(renderer, entrance.group, entrance.marks, entrance.areas, { carousel, cups, octopus, house: judge, office: drawer, torch: flashlight, wheel })
   const climb = new Climb(entrance.group, camera)
-  const rides = [carousel, cups, octopus, climb, dummy, drawer]
+  const rides = [carousel, cups, octopus, climb, judge, drawer]
   const player = new Player(camera, entrance.walls, entrance.corner, entrance.notice, rides, gates)
   const quake = new Quake(entrance.span)
   const steps = new Steps()
@@ -215,10 +215,13 @@ function start() {
     dirty = true
   }
   function shutter(opening: boolean) {
-    effects.start([{ at: 0, text: opening ? '［遠處的鐵捲門升起］' : '［身後的鐵捲門降下］',
-      run: () => sound?.shutter(heardFrom(camera, 52, 27)),
-    }], 5)
+    const moves = { at: 0, text: opening ? '［遠處的鐵捲門升起］' : '［身後的鐵捲門降下］',
+      run: () => sound?.shutter(heardFrom(camera, 52, 27)) }
+    // Its draught goes through the paper children in the hall, just this once.
+    effects.start(opening ? [moves] : [moves, { at: rustled, text: '［身後傳來紙張沙沙作響］',
+      run: () => sound?.rustle(heardFrom(camera, 50.9, 22.4)) }], opening ? 5 : rustled + 3.6)
   }
+  const rustled = 1.6
   player.closedBehind = () => shutter(false)
   player.found = piece => {
     sound?.paper()
@@ -402,12 +405,12 @@ function start() {
   // The paper comes out in small jerks and is in hand once it is free.
   const jerks = 4
   function pull(seconds: number) {
-    const before = Math.floor(dummy.share * jerks)
-    const { moved, out, knocked } = dummy.step(seconds)
+    const before = Math.floor(judge.share * jerks)
+    const { moved, out, knocked } = judge.step(seconds)
     if (moved) dirty = true
     if (out) player.interact()
-    else if (Math.floor(dummy.share * jerks) > before) sound?.paper()
-    if (knocked) effects.start([{ at: 0, text: '［人偶的手垂下來，輕敲一聲］', run: () => sound?.knock() }], 3)
+    else if (Math.floor(judge.share * jerks) > before) sound?.paper()
+    if (knocked) effects.start([{ at: 0, text: '［手垂下來，本子輕輕合上］', run: () => sound?.knock() }], 3)
   }
   function turn(seconds: number) {
     const { table } = carousel

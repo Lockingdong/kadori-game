@@ -1,5 +1,6 @@
 import { LampShadows } from './lamp-shadows'
 import * as T from 'three'
+import { crowd } from './crowd'
 import { gold, iron } from './greybox'
 import { lantern } from './lantern'
 
@@ -9,7 +10,12 @@ export const dropped = new T.Vector3(52.32, 0.094, 26.46)
 const rest = new T.Quaternion().setFromEuler(new T.Euler(0.085, -0.52, 0.42, 'YXZ'))
 const crouch = dropped.clone().add(new T.Vector3(-0.15, 0.58, 0.59))
 const smooth = T.MathUtils.smoothstep
-const duration = 1.5, taken = 0.95
+// Gone from the picture, standing up again, and the light where it stays.
+const taken = 0.95, upright = 1.5, duration = 2.05
+// The paper child whose feet it lights from the floor. Its face is shown first.
+const first = crowd[0].find(({ x }) => x > dropped.x)!
+export const firstFace = new T.Vector3(first.x, 1.08, first.z + 0.12)
+const skyward = new T.Vector3(0, 1, 0)
 
 // A plain torch pointing along -z. All but the glass gives way to torch.glb.
 export function model() {
@@ -49,6 +55,8 @@ export class Flashlight {
   private last = new T.Vector3()
   private aim = new T.Quaternion()
   private lean = new T.Quaternion()
+  private toFace = new T.Quaternion()
+  private facing = new T.Matrix4()
   private offset = new T.Vector3()
   private rotation = new T.Euler()
   private idle = 0
@@ -76,7 +84,7 @@ export class Flashlight {
 
   // The camera leans down for it. It is drawn in below the picture, and gone.
   private reach(view: T.PerspectiveCamera, t: number) {
-    const down = smooth(t, 0, 0.51), up = smooth(t, 0.69, duration)
+    const down = smooth(t, 0, 0.51), up = smooth(t, 0.69, upright)
     const pose = this.pickView
     pose.copy(view)
     pose.position.copy(this.start.position)
@@ -87,10 +95,12 @@ export class Flashlight {
     this.torch.visible = t < taken
     this.torch.position.lerpVectors(dropped, this.offset.set(0.1, -0.62, -0.2)
       .applyQuaternion(pose.quaternion).add(pose.position), smooth(t, 0.47, taken))
-    // Aim down at the feet before the beam climbs the wall.
+    // Aim down at the feet, climb to the face above them and stay a moment.
     this.lean.setFromEuler(this.rotation.set(-0.38, -0.48, 0.12, 'YXZ'))
     this.lean.slerp(rest, 1 - smooth(t, 0.69, 0.98))
-    this.torch.quaternion.slerp(this.lean, 1 - smooth(t, 0.98, duration))
+    this.toFace.setFromRotationMatrix(this.facing.lookAt(lantern.lampAt.value, firstFace, skyward))
+    this.lean.slerp(this.toFace, smooth(t, 0.98, 1.32))
+    this.torch.quaternion.slerp(this.lean, 1 - smooth(t, 1.62, duration))
   }
 
   step(view: T.PerspectiveCamera, carried: boolean, waiting: boolean, dt = 0, calm = false, low = false) {
@@ -137,7 +147,7 @@ export class Flashlight {
     // stays lit and no wall gets in between.
     if (carried) {
       this.offset.set(0.12, -0.16, -0.09).applyQuaternion(view.quaternion).add(view.position)
-      lantern.lampAt.value.lerp(this.offset, smooth(this.elapsed, 0.72, duration))
+      lantern.lampAt.value.lerp(this.offset, smooth(this.elapsed, 0.72, upright))
     }
     this.idle += dt
     if (this.lifting || carried && !calm && (this.walking > 0.01 || this.aim.angleTo(view.quaternion) > 0.001 || this.idle >= 1 / (low ? 12 : 24))) {

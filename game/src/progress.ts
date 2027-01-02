@@ -135,14 +135,14 @@ export function worldOf(progress: Progress) {
 
 export const resumeAt = {
   // Never in mid-air: the climb resumes at its foot.
-  carousel: '旋轉木馬', cups: '咖啡杯', octopus: '八爪章魚', climb: '月台', house: '失物招領', office: '辦公室',
+  carousel: '旋轉木馬', cups: '咖啡杯', octopus: '八爪章魚', climb: '月台', house: '鬼屋鐵網前', office: '辦公室',
 } as const
 
 export function resumePoint(progress: Progress) {
   const { pieces, posted } = progress
   if (posted || progress.remembered || progress.entry === 'locked' || progress.entry === 'scrap') return '出口'
   if (!complete(progress) && unlocked(progress) && progress.hasLamp)
-    return pieces.includes('house') ? '失物招領' : '鬼屋門內'
+    return pieces.includes('house') ? '鬼屋鐵網前' : '鬼屋門內'
   const last = pieces.filter(p => p !== 'house').at(-1)
   return last ? resumeAt[last] : '售票亭'
 }
@@ -162,9 +162,9 @@ export function goalOf(progress: Progress): Goal {
   if (complete(progress)) return { title: '把啟事貼回去。', detail: '鐵門旁的公告欄，空著一塊。' }
   const found = rides.filter(ride => progress.pieces.includes(ride))
   if (found.length === rides.length)
-    return { title: '去員工辦公室。', detail: '從鬼屋的失物招領處往裡走，穿過員工通道。' }
+    return { title: '去員工辦公室。', detail: '從鬼屋的鐵網旁往裡走，穿過員工通道。' }
   if (unlocked(progress)) return progress.hasLamp
-    ? { title: '進鬼屋找找。', detail: '往失物招領處走。' }
+    ? { title: '進鬼屋找找。', detail: '往鬼屋裡走。' }
     : { title: '去鬼屋看看。', detail: '門口有一支亮著的手電筒。' }
   const left = outdoors.filter(r => !progress.pieces.includes(r)).length
   if (!found.length) return { title: '尋找散落在園區內的尋人啟事。', detail: '啟事被撕碎了，其他部分應該還在園裡。先找戶外的四座設施。' }

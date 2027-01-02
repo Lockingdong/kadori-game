@@ -1,13 +1,9 @@
 # The haunted house: `mask` in the grass beside its door, `iron` for everything
-# painted and `cloth` for the curtains, all in the park's own places, and the
-# dummy behind the wire. `dummy` stands on the ground facing south; `upper`, `lower` and
-# `fingers` hang from the shoulder, the elbow and the knuckles of its right
-# arm, where dummy.ts turns them. `blank` is the head of all the others, on its
-# neck, and `shroud` one of them under a sheet. From the project root:
+# painted and `cloth` for the curtains, all in the park's own places. Whoever
+# stands inside comes from paperfolk.py and warders.py. From the project root:
 #   blender --background --factory-startup --python assets/models/house.py
 # Writes game/public/assets/house.glb. The same seed gives the same file. Add
-# `-- --look <png>` for only a picture of the dummy, or of what is named before
-# the path: `mask`, `blank` or `shroud`.
+# `-- --look <png>` for only a picture of the mask.
 # Walls and floors follow route.ts, and the gap in the wire dummy.ts.
 import math
 import sys
@@ -17,146 +13,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np  # noqa: E402
 from common import Shape, export, hose, linear, pictured, plain_material, smooth, start  # noqa: E402
-from kit import Parts, aged, bake, cushion, field3, lamp, lathe_at, loft, occlude, settle, split, tube, valance  # noqa: E402
-from wear import GRIME, PRIMER, blend, paint  # noqa: E402
+from kit import Parts, aged, bake, cushion, field3, lathe_at, loft, occlude, settle, tube, valance  # noqa: E402
+from wear import GRIME, blend, paint  # noqa: E402
 
-RED, TEAL, IVORY, GOLD, IRON, WOOD, DARK = (linear(c) for c in (0x8e3a30, 0x43706f, 0xd9c8a0, 0xb98f45, 0x39464c, 0x6b5540, 0x3c3029))
-
-
-def oval(x, y, z, wide, deep, sides=20, square=0.85):
-    """An outline seen from above, a little squarer than an ellipse."""
-    ring = []
-    for k in range(sides):
-        a = 2 * math.pi * k / sides
-        c, s = math.cos(a), math.sin(a)
-        ring.append((x + wide * math.copysign(abs(c) ** square, c), y, z + deep * math.copysign(abs(s) ** square, s)))
-    return ring
-
-
-# ---- The dummy, in an old porter's coat. It never had eyes.
-SKIN, COAT, CLOTH, SHOE = range(4)
-
-
-def head(blank=False):
-    points, faces, sides, rows = [], [], 28, 22
-    for j in range(1, rows):
-        t = math.pi * j / rows
-        for k in range(sides):
-            a = 2 * math.pi * k / sides
-            d = np.array((math.sin(t) * math.sin(a), math.cos(t), math.sin(t) * math.cos(a)))
-            x, y, z = d * np.array((0.104, 0.165, 0.128))
-            # Narrow at the jaw, flat at the sides, a dent where eyes would be.
-            x *= 1 - 0.3 * float(smooth(0.0, -0.17, y))
-            front = max(0.0, d[2])
-            bump = lambda cx, cy, wx, wy: math.exp(-((x - cx) / wx) ** 2 - ((y - cy) / wy) ** 2) * (front > 0)
-            z += 0.034 * bump(0, -0.018, 0.013, 0.026) + 0.018 * bump(0, 0.015, 0.011, 0.03)
-            z -= 0.017 * (bump(0.038, 0.022, 0.024, 0.017) + bump(-0.038, 0.022, 0.024, 0.017))
-            z += 0.008 * bump(0, 0.05, 0.06, 0.012)
-            z += 0.009 * (bump(0, -0.068, 0.026, 0.007) + bump(0, -0.085, 0.022, 0.008)) + 0.012 * bump(0, -0.13, 0.03, 0.022)
-            if blank:
-                x, y, z = d * np.array((0.106, 0.17, 0.126))
-                x *= 1 - 0.24 * float(smooth(0.0, -0.17, y))
-                # Only the hollows and the ridge between them are left.
-                z += 0.012 * bump(0, -0.01, 0.022, 0.05) - 0.02 * (bump(0.04, 0.02, 0.03, 0.026) + bump(-0.04, 0.02, 0.03, 0.026))
-            points.append((x, y + 1.965, z + 0.07))
-    points += [(0, 2.13, 0.07), (0, 1.8, 0.07)]
-    for j in range(rows - 2):
-        for k in range(sides):
-            a, b = j * sides + k, j * sides + (k + 1) % sides
-            faces.append((a, a + sides, b + sides, b))
-    top, low = len(points) - 2, len(points) - 1
-    for k in range(sides):
-        faces.append((top, k, (k + 1) % sides))
-        faces.append((low, (rows - 2) * sides + (k + 1) % sides, (rows - 2) * sides + k))
-    return points, faces
-
-
-def dummy(folder):
-    parts = Parts()
-    parts.add(*head(), SKIN)
-    for side in (-1, 1):
-        ear = [[(side * (0.098 + 0.012 * s), 1.97 + 0.032 * r * math.sin(t), 0.055 + 0.018 * r * math.cos(t)) for t in np.arange(10) * math.pi / 5] for s, r in ((0, 1), (1, 0.95), (1.3, 0.6))]
-        parts.add(*loft(ear), SKIN)
-        leg = [oval(side * 0.125 * (1 - 0.1 * (y > 0.5)), y, z, w, d, 14) for y, z, w, d in ((0.07, 0.0, 0.085, 0.1), (0.1, 0.005, 0.088, 0.102), (0.3, 0.0, 0.082, 0.095), (0.52, 0.015, 0.088, 0.1), (0.75, 0.0, 0.105, 0.118))]
-        parts.add(*loft(leg), CLOTH)
-        shoe = [[(side * 0.125 + w * math.cos(t), max(0.0, h * math.sin(t) + 0.03), z) for t in np.arange(12) * math.pi / 6] for z, w, h in ((-0.09, 0.03, 0.04), (-0.07, 0.045, 0.06), (0.03, 0.05, 0.065), (0.13, 0.054, 0.042), (0.19, 0.045, 0.036), (0.215, 0.02, 0.022))]
-        parts.add(*loft(shoe), SHOE)
-    coat = [oval(0, y, z, w, d, 28, sq) for y, z, w, d, sq in (
-        (0.5, 0, 0.27, 0.175, 0.8), (0.505, 0, 0.285, 0.19, 0.8), (0.7, 0, 0.272, 0.178, 0.8), (0.95, 0, 0.25, 0.16, 0.8), (1.08, 0, 0.245, 0.155, 0.78),
-        (1.25, 0, 0.275, 0.163, 0.74), (1.42, 0, 0.32, 0.162, 0.72), (1.54, 0, 0.36, 0.14, 0.76), (1.61, 0, 0.365, 0.112, 0.86), (1.655, 0, 0.3, 0.09, 0.95), (1.695, 0.005, 0.17, 0.078, 1), (1.72, 0.01, 0.095, 0.075, 1))]
-    parts.add(*loft(coat), COAT)
-    parts.add(*loft([oval(0, y, z, w, d, 16, 1) for y, z, w, d in ((1.68, 0.015, 0.062, 0.062), (1.76, 0.022, 0.054, 0.058), (1.86, 0.04, 0.056, 0.062))]), SKIN)
-    # The collar stands away from the neck, open in front.
-    points, faces, count = [], [], 16
-    for i in range(count + 1):
-        a = 0.42 + (2 * math.pi - 0.84) * i / count
-        s, c = math.sin(a), math.cos(a)
-        for r, y in ((0.078, 1.7), (0.088, 1.775), (0.1, 1.77), (0.128, 1.69), (0.118, 1.685)):
-            points.append((s * r, y - 0.035 * max(0, c), c * r * 0.95 + 0.012))
-    for i in range(count):
-        for j in range(5):
-            a, b = i * 5 + j, i * 5 + (j + 1) % 5
-            faces.append((a, a + 5, b + 5, b))
-    faces += [tuple(range(5)), tuple(range(count * 5, count * 5 + 5))[::-1]]
-    parts.add(points, faces, COAT)
-    for y, out in ((0.78, 0.175), (0.96, 0.163), (1.14, 0.162), (1.32, 0.166)):
-        parts.add(*loft([[(0.028 + r * math.cos(t), y + r * math.sin(t), z) for t in np.arange(10) * math.pi / 5] for r, z in ((0.012, 0.14), (0.012, out), (0.009, out + 0.003))]), SHOE)
-    # The arm in three, each hanging from its own joint, set well apart.
-    sleeve = [oval(2, y, 0, w, d, 16, 1) for y, w, d in ((0.055, 0.03, 0.035), (0.045, 0.05, 0.055), (0.015, 0.066, 0.072), (-0.05, 0.066, 0.072), (-0.16, 0.06, 0.066), (-0.3, 0.056, 0.06), (-0.335, 0.05, 0.054), (-0.345, 0.035, 0.036))]
-    parts.add(*loft(sleeve), COAT)
-    cuff = [oval(3, y, 0, w, d, 16, 1) for y, w, d in ((0.03, 0.03, 0.032), (0.02, 0.046, 0.05), (-0.02, 0.053, 0.056), (-0.12, 0.05, 0.053), (-0.17, 0.05, 0.053), (-0.172, 0.04, 0.043))]
-    parts.add(*loft(cuff), COAT)
-    palm = [oval(3 + x, y, z, w, d, 14, 0.9) for x, y, z, w, d in ((0, -0.15, 0, 0.03, 0.026), (0, -0.235, 0, 0.026, 0.021), (0, -0.262, 0, 0.034, 0.02), (0, -0.295, 0, 0.041, 0.019), (0, -0.318, 0, 0.041, 0.016), (0, -0.327, 0, 0.034, 0.01))]
-    parts.add(*loft(palm), SKIN)
-    parts.add(*tube([(2.968, -0.252, 0.004, 0.011, 0.011), (2.956, -0.272, 0.012, 0.0125, 0.0125), (2.952, -0.295, 0.017, 0.0105, 0.0105), (2.951, -0.318, 0.02, 0.0095, 0.0095), (2.951, -0.326, 0.0205, 0.005, 0.005)], 10), SKIN)
-    for i in range(4):
-        x, long = 3.97 + i * 0.02, (0.074, 0.085, 0.08, 0.064)[i]
-        parts.add(*tube([(x, 0.012, 0, 0.0095, 0.0095), (x, -long * 0.45, 0.001, 0.0098, 0.0098), (x, -long * 0.8, 0.003, 0.0085, 0.0085), (x, -long * 0.96, 0.004, 0.0065, 0.0065), (x, -long, 0.0045, 0.003, 0.003)], 9), SKIN)
-    # A head without a face, for everyone who only stands there.
-    points, faces = head(True)
-    parts.add([(x + 5, y, z) for x, y, z in points], faces, SKIN)
-    made = parts.build('dummy', 48, outward=True)
-    occlude(made, 0.3, 0.35)
-
-    def painter(p, n, kind):
-        x, y, z = p.T
-        body = x < 1
-        skin = np.broadcast_to(paint(0xb5aa8d), p.shape) * (1 + 0.04 * field3(600, p, 9, 3))[..., None]
-        # A painted flush, gone patchy.
-        lips = np.exp(-(x / 0.024) ** 2 - ((y - 1.889) / 0.011) ** 2) * (z > 0.1) * body
-        skin = blend(skin, paint(0x7d4a3f), 0.5 * lips * smooth(-0.4, 0.5, field3(601, p, 30, 2)))
-        brow = np.exp(-((np.abs(x) - 0.042) / 0.026) ** 2 - ((y - 2.024 + 0.3 * (np.abs(x) - 0.04) ** 2 / 0.05) / 0.005) ** 2) * (z > 0.1) * body
-        skin = blend(skin, paint(0x4a3a2c), 0.55 * brow * smooth(-0.3, 0.4, field3(602, p, 40, 2)))
-        # Where the head was cast in two halves.
-        seam = np.abs(z - 0.055)
-        skin = blend(skin, GRIME, 0.35 * smooth(0.004, 0.001, seam) * body * (y > 1.72))
-        weave = np.sin(x * 900) * np.sin(y * 900) + 0.6 * field3(603, p, 60, 2)
-        coat = np.broadcast_to(paint(0x4f5748), p.shape) * (0.95 + 0.07 * weave + 0.1 * field3(604, p, 4, 3))[..., None]
-        front = z > 0.05
-        opening = np.abs(x + 0.004)
-        coat = blend(coat, GRIME, 0.8 * smooth(0.006, 0.002, opening) * front * (y < 1.7) * body)
-        stitch = np.zeros(len(p))
-        for bx in (-0.15, 0.15):
-            d = np.maximum(np.abs(x - bx) - 0.068, np.abs(y - 0.86) - 0.085)
-            flap = np.maximum(np.abs(x - bx) - 0.072, np.abs(y - 0.93) - 0.026)
-            coat = blend(coat, GRIME, 0.6 * smooth(0.006, 0.001, np.abs(d)) * front * body)
-            coat = blend(coat, GRIME, 0.7 * smooth(0.005, 0.001, np.abs(flap)) * front * body)
-            stitch = np.maximum(stitch, smooth(0.0, -0.01, d) * front * body)
-        # Dust lies on whatever faces up, and the hem is dark with damp.
-        coat = blend(coat, paint(0x8d8570), 0.55 * smooth(0.25, 0.9, n[:, 1]) * smooth(-0.6, 0.4, field3(605, p, 12, 3)))
-        coat = blend(coat, GRIME, 0.5 * smooth(0.75, 0.5, y) * body)
-        cloth = np.broadcast_to(paint(0x38393a), p.shape) * (0.95 + 0.1 * field3(606, p, 7, 3))[..., None]
-        shoe = np.broadcast_to(paint(0x262220), p.shape) * (1 + 0.2 * field3(607, p, 14, 2))[..., None]
-        c = np.where((kind == SKIN)[..., None], skin, np.where((kind == COAT)[..., None], coat, np.where((kind == CLOTH)[..., None], cloth, shoe)))
-        fold = field3(608, p * np.array((1, 0.35, 1)), 9, 2)
-        h = np.where(kind == SKIN, 0, 0.0035 * fold + 0.0003 * weave) + 0.002 * stitch
-        # Only the cast parts chip, down to grey plaster.
-        chips = np.where((kind == SKIN) & (x < 4.5), 0.03, -9.0)
-        edge = 0.25 * (kind == SKIN) * smooth(0.085, 0.13, np.maximum(z, 0)) * body
-        return aged(c, h, p, 610, edge, chips, np.where(kind == SKIN, 1.3, 0.8), paint(0x77716a), paint(0x4d463e), facing=n)
-    colour, height, metres = bake(made, painter)
-    made.data.materials.append(pictured('dummy', colour, height, metres, metres, folder, 80))
-    split(made, {'body': (-1, 1, (0, 0, 0)), 'upper': (1.5, 2.5, (2, 0, 0)), 'lower': (2.5, 3.5, (3, 0, 0)), 'fingers': (3.5, 4.5, (4, 0, 0)), 'blank': (4.5, 5.5, (5, 1.78, 0))})
+RED, IVORY, GOLD, IRON, WOOD, DARK, LACQUER, GILT = (linear(c) for c in (0x8e3a30, 0xd9c8a0, 0xb98f45, 0x39464c, 0x6b5540, 0x2f2622, 0x5c2b25, 0x7d6738))
 
 
 # ---- The face beside the door, sunk into the ground up to its upper teeth.
@@ -299,38 +159,6 @@ def mask(folder):
     made.data.materials.append(pictured('mask', colour, height, metres, metres, folder, 80))
 
 
-# ---- A dummy under a dust sheet: `shroud` stands on the ground, facing south.
-def shroud(s):
-    rng = np.random.default_rng(41)
-    sheet, dirt = linear(0x716a59), linear(0x2f2a22)
-    around, rows = 56, [(2.165, 0.03), (2.15, 0.075), (2.09, 0.12), (1.99, 0.147), (1.89, 0.15), (1.81, 0.168), (1.73, 0.235), (1.64, 0.355), (1.5, 0.41), (1.2, 0.415), (0.9, 0.43), (0.6, 0.45), (0.34, 0.47)]
-    turn = rng.uniform(0, 6, 4)
-    def at(i, j):
-        a = 2 * math.pi * i / around
-        y, wide = rows[j]
-        head = smooth(1.62, 1.86, y)
-        deep = wide * (0.62 + 0.42 * head)
-        # Heavy folds from the shoulders down, none over the head.
-        fold = (0.6 * math.sin(7 * a + turn[0]) + 0.4 * math.sin(12 * a + turn[1] + 2 * y) + 0.3 * math.sin(19 * a + turn[2])) * float(smooth(1.75, 0.7, y))
-        r = 1 + 0.12 * fold
-        lift = 0.05 * math.sin(3 * a + turn[3]) + 0.02 * math.sin(9 * a) if j == len(rows) - 1 else 0
-        return (wide * r * math.sin(a), y + lift, deep * r * math.cos(a) + 0.07 * float(head)), fold
-    def tint(place, fold):
-        t = 0.8 + 0.2 * max(-1, min(1, fold))
-        d = 0.75 * float(smooth(0.75, 0.3, place[1])) + 0.12 * math.sin(place[0] * 23 + place[1] * 9)
-        d = max(0, min(1, d))
-        return tuple((sheet[k] + (dirt[k] - sheet[k]) * d) * t for k in range(3))
-    for j in range(len(rows) - 1):
-        for i in range(around):
-            corners = [at(i, j), at(i, j + 1), at(i + 1, j + 1), at(i + 1, j)]
-            spots = [c[0] for c in corners]
-            lookup = {c[0]: tint(*c) for c in corners}
-            shade = lambda p, lookup=lookup: lookup[min(lookup, key=lambda q: math.dist(p, q))]
-            s.face(spots, shade)
-            s.face(spots[::-1], lambda p, shade=shade: tuple(c * 0.4 for c in shade(p)))
-    s.face([at(i, 0)[0] for i in range(around)], sheet)
-
-
 # ---- Everything painted.
 def rod(s, a, b, r, tint, sides=6):
     s.rod(a, b, r, tint, sides)
@@ -412,20 +240,26 @@ def cage(s):
     s.block(59, 2.21, 17.0, 4.05, 0.06, 0.06, IRON, 0.8)
     s.block(59, 2.21, 16.16, 4.05, 0.06, 0.06, IRON, 0.8)
     s.block(59, 0.03, 17.0, 4.0, 0.05, 0.05, IRON, 0.8)
-    # The stand that keeps the dummy up.
-    lathe_at(s, (60, 0, 16.42), [(0.2, 0), (0.2, 0.02), (0.05, 0.04), (0.02, 0.06), (0.018, 1.3)], IRON, 16)
 
 
 def fittings(s):
-    lamp(s, 60, 3.17, 16.9, 0.6, TEAL, IVORY, IRON)
-    for x, z, drop in ((52, 25.4, 0.32), (52, 18.4, 0.4), (55.4, 18.3, 0.55), (64.6, 18.2, 0.4), (60.5, 14, 0.4), (46.5, 14, 0.4), (36, 14.4, 0.35), (28.5, 14.4, 0.35)):
-        lamp(s, x, 3.18, z, drop, TEAL, IVORY, IRON)
-    # Lost property: a worn top, a kick board and a flap to walk through.
-    s.block(59, 0.875, 19.44, 3.32, 0.06, 1.26, WOOD, 0.4)
-    s.block(59, 0.83, 18.86, 3.24, 0.04, 0.05, GOLD, 0.6)
+    # The long desk of the court: turned up at both ends, a carved rail and a
+    # row of lattice along the front.
+    s.block(59, 0.875, 19.44, 3.32, 0.06, 1.26, LACQUER, 0.4)
+    for x in (57.3, 60.7):
+        s.block(x, 0.925, 19.44, 0.07, 0.06, 1.26, LACQUER, 0.5)
+    s.block(59, 0.83, 18.86, 3.24, 0.04, 0.05, GILT, 0.6)
     s.block(59, 0.07, 18.88, 3.22, 0.14, 0.03, DARK, 0.6)
-    for x in (57.42, 58.2, 59, 59.8, 60.58):
-        s.block(x, 0.46, 18.885, 0.09, 0.7, 0.03, TEAL, 0.5)
+    for x in np.linspace(57.44, 60.56, 7):
+        s.block(x, 0.47, 18.885, 0.07, 0.7, 0.035, LACQUER, 0.5)
+    for a, b in zip(np.linspace(57.44, 60.56, 7), np.linspace(57.44, 60.56, 7)[1:]):
+        m = (a + b) / 2
+        for y in (0.72, 0.24):
+            s.block(m, y, 18.887, b - a - 0.07, 0.025, 0.025, GILT, 0.7)
+        for dx in (-0.1, 0.1):
+            s.block(m + dx, 0.48, 18.887, 0.02, 0.48, 0.02, GILT, 0.8)
+        for y in (0.38, 0.58):
+            s.block(m, y, 18.887, 0.2, 0.02, 0.02, GILT, 0.8)
     # Skirting and a rail along the walls of the two rooms and the hall.
     for (ax, az), (bx, bz), (ox, oz) in (((50.05, 20), (50.05, 26.9), (1, 0)), ((53.95, 20), (53.95, 26.9), (-1, 0)), ((40, 16.04), (50, 16.04), (0, 0)),
                                         ((61, 19.93), (67.8, 19.93), (0, -1)), ((54, 19.93), (57.3, 19.93), (0, -1)), ((40, 15.84), (63.9, 15.84), (0, -1)), ((41, 12.19), (64.6, 12.19), (0, 1))):
@@ -477,7 +311,6 @@ def curtains(s):
 
 start()
 with tempfile.TemporaryDirectory() as folder:
-    dummy(folder)
     mask(folder)
     iron, cloth = Shape(), Shape()
     marquee(iron)
@@ -486,18 +319,8 @@ with tempfile.TemporaryDirectory() as folder:
     curtains(cloth)
     settle(iron.build('iron', plain_material('iron'), 'edges'), 0.25, 0.5, 14)
     cloth.build('cloth', plain_material('cloth'), True)
-    sheet = Shape()
-    shroud(sheet)
-    settle(sheet.build('shroud', plain_material('shroud'), True), 0.3, 0.4, 14)
     if '--look' not in sys.argv:
         export('house')
     else:
         from look import look
-        if 'mask' in sys.argv:
-            look(sys.argv[-1], eye=(55.5, -36, 1.4), to=(58.6, -27, 2.4), only=['mask'])
-        elif 'blank' in sys.argv:
-            look(sys.argv[-1], eye=(0.5, -1.0, 0.25), to=(0, 0, 0.18), only=['blank'])
-        elif 'shroud' in sys.argv:
-            look(sys.argv[-1], eye=(0.9, -3.6, 1.2), to=(0, 0, 1.1), only=['shroud'])
-        else:
-            look(sys.argv[-1], eye=(0.9, -2.2, 1.75), to=(0, 0, 1.45), only=['body'])
+        look(sys.argv[-1], eye=(55.5, -36, 1.4), to=(58.6, -27, 2.4), only=['mask'])

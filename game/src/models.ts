@@ -2,11 +2,11 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { setCladding } from './cladding'
 import type { Carousel } from './carousel'
-import { dressCrowd } from './crowd'
+import { atTurn, dressPaper, dressWardens } from './crowd'
 import type { Cups } from './cups'
 import { awnings, ground, pillars } from './entrance'
 import { layGround, setWear, type Area } from './ground'
-import type { Dummy } from './dummy'
+import type { Judge } from './judge'
 import type { Flashlight } from './flashlight'
 import type { Mark } from './greybox'
 import { cabinet, type Drawer } from './drawer'
@@ -24,7 +24,7 @@ type Made = T.Mesh<T.BufferGeometry, T.MeshStandardMaterial>
 const bandShare = 208 / 1024
 const first = ['ground', 'surfaces', 'entrance', 'garden', 'torch', 'wheel'] as const
 // And where the others stand.
-const later = { carousel: [28.4, -17], cups: [52, -19], octopus: [88, 2], station: [28, -65], house: [54, 22], office: [24.5, 21], raceway: [82, -124], forest: [40, -90] }
+const later = { carousel: [28.4, -17], cups: [52, -19], octopus: [88, 2], station: [28, -65], house: [54, 22], paperfolk: [52, 23], warders: [54, 17], office: [24.5, 21], raceway: [82, -124], forest: [40, -90] }
 type Later = keyof typeof later
 type Name = typeof first[number] | Later
 // Seconds before each new try.
@@ -43,7 +43,7 @@ export class Models {
   private version = ''
 
   constructor(private renderer: T.WebGLRenderer, private scene: T.Object3D, private marks: Mark[], private areas: Area[],
-    private rides: { carousel: Carousel; cups: Cups; octopus: Octopus; house: Dummy; office: Drawer; torch: Flashlight; wheel: Wheel }) {}
+    private rides: { carousel: Carousel; cups: Cups; octopus: Octopus; house: Judge; office: Drawer; torch: Flashlight; wheel: Wheel }) {}
 
   // What is seen from the gate comes first and is waited for. The rest follows
   // while the player walks, whatever stands nearest before the others.
@@ -277,21 +277,31 @@ export class Models {
   }
 
   private house(part: (name: string) => Made) {
-    const skin = painted(part('body')), body = new T.Mesh(part('body').geometry, skin)
-    body.position.set(60, 0, 16.62)
     const cloth = litByLamp(new T.MeshLambertMaterial({ vertexColors: true }))
-    const still: T.Object3D[] = [body, new T.Mesh(part('mask').geometry, painted(part('mask'))),
-      new T.Mesh(part('iron').geometry, steel()), new T.Mesh(part('cloth').geometry, cloth),
-      dressCrowd(part, skin, litByLamp(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })))]
+    const still = [new T.Mesh(part('mask').geometry, painted(part('mask'))),
+      new T.Mesh(part('iron').geometry, steel()), new T.Mesh(part('cloth').geometry, cloth)]
     this.scene.add(...still)
-    // The arms belong to dummy.ts. The second is the left one, so it is turned over.
+    return still
+  }
+
+  private paperfolk(part: (name: string) => Made) {
+    const all = dressPaper(part, painted)
+    this.scene.add(all)
+    return [all]
+  }
+
+  private warders(part: (name: string) => Made) {
+    const skin = painted(part('judge')), judge = new T.Mesh(part('judge').geometry, skin)
+    judge.position.set(60, 0, 16.62)
+    this.scene.add(judge, dressWardens(part, painted(part('ox'))))
+    // The arms belong to judge.ts. The second is the left one, so it is turned over.
     const limbs = this.rides.house.limbs.flatMap((arm, side) => arm.map((joint, i) => {
       const limb = new T.Mesh(part(['upper', 'lower', 'fingers'][i]).geometry, skin)
       limb.scale.x = side ? -1 : 1
       joint.add(limb)
       return limb
     }))
-    return [...still, ...limbs]
+    return [judge, ...atTurn.children, ...limbs]
   }
 
   private office(part: (name: string) => Made) {

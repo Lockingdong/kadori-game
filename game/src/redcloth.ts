@@ -6,7 +6,7 @@ import { litByLamp } from './lantern'
 
 // At the far end of the staff passage, where it turns to the office. A torn red
 // cloth hangs from the hook on a low railing, and well behind it an old painted
-// forest has a hole in it. All the way down the passage the hole sits on the
+// backdrop has a hole in it: the terrace from which the dead look home once more. All the way down the passage the hole sits on the
 // cloth: a child in red with its back turned. Whoever goes round the railing sees
 // the head slide off.
 // Nothing moves but the player. doorcloth.ts makes sure everyone starts out on the
@@ -110,28 +110,19 @@ const torn = Array.from({ length: 28 }, (_, i) => {
   return [Math.sin(a) * hole.wide / 2 * rough * (1 - 0.42 * Math.max(0, -up) ** 2), up * hole.high / 2 * rough * split] as const
 })
 
-// A forest as painted for the stage, gone grey, palest in the middle where the
-// path leads away. That is what the dark head stands out against.
-function forest() {
+// Steps up to a high terrace on one side, hills going down on the other, and far
+// below them one small house with a light on. Gone grey, and palest in the middle,
+// where the fog is. That is what the dark head stands out against.
+function terrace() {
   const face = document.createElement('canvas'), W = face.width = 1536, H = face.height = Math.round(1536 * (scene.high - scene.low) / scene.wide)
   const ctx = face.getContext('2d')!, random = chance(451)
-  const px = (x: number) => (x - scene.x + scene.wide / 2) / scene.wide * W, py = (y: number) => (scene.high - y) / (scene.high - scene.low) * H
-  ctx.fillStyle = '#626b61'
+  const metre = W / scene.wide, px = (x: number) => (x - scene.x + scene.wide / 2) * metre, py = (y: number) => (scene.high - y) * metre
+  const sky = ctx.createLinearGradient(0, 0, 0, H)
+  sky.addColorStop(0, '#3b4543')
+  sky.addColorStop(0.45, '#68706a')
+  sky.addColorStop(1, '#5d6054')
+  ctx.fillStyle = sky
   ctx.fillRect(0, 0, W, H)
-  const haze = ctx.createRadialGradient(px(0), py(1.25), 0, px(0), py(1.25), W * 0.42)
-  haze.addColorStop(0, '#c2c3b0')
-  haze.addColorStop(0.45, '#a0a493')
-  haze.addColorStop(1, 'rgba(98,107,97,0)')
-  ctx.fillStyle = haze
-  ctx.fillRect(0, 0, W, H)
-  // Ground, and a path that narrows into the haze.
-  const floor = ctx.createLinearGradient(0, py(0.85), 0, H)
-  floor.addColorStop(0, 'rgba(100,102,82,0)')
-  floor.addColorStop(0.3, 'rgba(84,86,68,.75)')
-  floor.addColorStop(1, '#3f4236')
-  ctx.fillStyle = floor
-  ctx.fillRect(0, py(0.85), W, H)
-  // Dabbed on, so nothing has an edge.
   const dab = (x: number, y: number, long: number, tone: string, alpha: number) => {
     ctx.fillStyle = tone
     ctx.globalAlpha = alpha
@@ -140,46 +131,78 @@ function forest() {
     ctx.fill()
     ctx.globalAlpha = 1
   }
-  for (let i = 0; i < 700; i++) {
-    const t = random(), y = 0.76 - 0.62 * t, bend = 0.42 * Math.sin(t * 2.6) - 0.35 * t
-    dab(px(bend + (random() - 0.5) * (0.08 + 0.75 * t)), py(y), 8 + 34 * t, random() < 0.7 ? '#96917a' : '#6f6c58', 0.1 + 0.14 * random())
-  }
-  const leaves = (x: number, y: number, r: number, tone: string, count: number) => {
-    ctx.fillStyle = tone
-    for (let i = 0; i < count; i++) {
-      const a = 7 * random(), far = r * Math.sqrt(random())
-      ctx.globalAlpha = 0.35 + 0.4 * random()
-      ctx.beginPath()
-      ctx.ellipse(x + 1.3 * far * Math.cos(a), y + far * 0.75 * Math.sin(a), 6 + 12 * random(), 4 + 7 * random(), 3 * random(), 0, 7)
-      ctx.fill()
-    }
-    ctx.globalAlpha = 1
-  }
-  // Three depths of trees, the nearest darkest and furthest to the sides.
-  for (const [tone, leaf, wide, close, count] of [
-    ['#7b8375', '#757f70', 11, 0.5, 5], ['#576055', '#505d4e', 20, 0.85, 4], ['#363e37', '#36423a', 36, 1.35, 3],
-  ] as const) for (const side of [-1, 1]) for (let i = 0; i < count; i++) {
-    const x = px(scene.x + side * (close + (1.9 - close) * (i + 0.6 * random()) / count)), foot = py(0.75 - 0.35 * close + 0.1 * random())
-    const lean = 40 * (random() - 0.5)
-    ctx.strokeStyle = tone
-    ctx.lineCap = 'round'
-    ctx.lineWidth = wide * (0.8 + 0.4 * random())
+  const shape = (points: [number, number][], tone: string) => {
     ctx.beginPath()
-    ctx.moveTo(x, foot)
-    ctx.quadraticCurveTo(x + lean, foot - H * 0.3, x - lean * 0.4, H * 0.12)
-    ctx.stroke()
-    for (let k = 0; k < 4; k++) {
-      const y = H * (0.1 + 0.11 * k), out = (random() < 0.5 ? -1 : 1) * (50 + 90 * random())
-      ctx.lineWidth = wide * 0.35
-      ctx.beginPath()
-      ctx.moveTo(x, y + 60)
-      ctx.quadraticCurveTo(x + out * 0.4, y + 30, x + out, y)
-      ctx.stroke()
-      leaves(x + out, y, 60 + 40 * close, leaf, 60)
-    }
+    for (const [x, y] of points) ctx.lineTo(px(x), py(y))
+    ctx.fillStyle = tone
+    ctx.fill()
   }
-  for (let i = 0; i < 16; i++) leaves(W * i / 15, H * 0.02, 90, '#3b463d', 50)
-  for (const side of [-1, 1]) for (let i = 0; i < 6; i++) leaves(px(scene.x + side * (0.8 + 0.2 * i)), py(0.42 - 0.03 * i), 65, '#434c3e', 60)
+  const ink = (points: [number, number][], thick: number, tone = 'rgba(30,30,26,.6)') => {
+    ctx.strokeStyle = tone
+    ctx.lineWidth = thick * metre
+    ctx.beginPath()
+    for (const [x, y] of points) ctx.lineTo(px(x), py(y))
+    ctx.stroke()
+  }
+  ctx.lineJoin = ctx.lineCap = 'round'
+  // Hills, one behind the other, the nearest lowest and darkest.
+  for (const [base, high, tone, a] of [[1.72, 0.42, '#6f7770', 1.1], [1.36, 0.34, '#666d64', 2.6], [0.98, 0.26, '#535a50', 4.2]] as const) {
+    const ridge: [number, number][] = []
+    for (let x = -1.85; x <= 1.85; x += 0.03) ridge.push([x, base + high * (0.55 * Math.sin(1.9 * x + a) + 0.3 * Math.sin(4.3 * x + 2 * a) + 0.08 * Math.sin(13 * x))])
+    shape([...ridge, [1.85, 0], [-1.85, 0]], tone)
+    ink(ridge, 0.008, 'rgba(38,42,37,.4)')
+  }
+  // The fog in the middle, over all of that.
+  const haze = ctx.createRadialGradient(px(0), py(1.1), 0, px(0), py(1.1), W * 0.36)
+  haze.addColorStop(0, '#c4c4b1')
+  haze.addColorStop(0.38, 'rgba(176,179,163,.92)')
+  haze.addColorStop(1, 'rgba(120,127,116,0)')
+  ctx.fillStyle = haze
+  ctx.fillRect(0, 0, W, H)
+  // The valley, and the house down there with somebody still up.
+  for (let i = 0; i < 260; i++) dab(px(-1.8 + 1.5 * random()), py(0.2 + 0.5 * random() ** 1.5), 14 + 40 * random(), random() < 0.5 ? '#3f463d' : '#565b4e', 0.16 + 0.2 * random())
+  const home = { x: -1.12, y: 0.66 }
+  shape([[home.x - 0.1, home.y], [home.x - 0.1, home.y + 0.075], [home.x + 0.1, home.y + 0.075], [home.x + 0.1, home.y]], '#33342d')
+  shape([[home.x - 0.145, home.y + 0.07], [home.x - 0.07, home.y + 0.135], [home.x + 0.07, home.y + 0.135], [home.x + 0.145, home.y + 0.07]], '#22241f')
+  const glow = ctx.createRadialGradient(px(home.x), py(home.y + 0.035), 0, px(home.x), py(home.y + 0.035), 0.16 * metre)
+  glow.addColorStop(0, 'rgba(214,170,92,.75)')
+  glow.addColorStop(1, 'rgba(214,170,92,0)')
+  ctx.fillStyle = glow
+  ctx.fillRect(px(home.x - 0.2), py(home.y + 0.25), 0.4 * metre, 0.4 * metre)
+  shape([[home.x - 0.022, home.y + 0.014], [home.x - 0.022, home.y + 0.052], [home.x + 0.022, home.y + 0.052], [home.x + 0.022, home.y + 0.014]], '#e8c276')
+  // The terrace: a wall of cut stone, steps up its near side and a pavilion on top.
+  const stone = '#3b3f39', edge = 0.86, top = 1.72
+  shape([[edge - 0.06, 0.1], [edge, top], [1.9, top], [1.9, 0.1]], stone)
+  for (let y = 0.2; y < top; y += 0.115) {
+    ink([[edge - 0.06 * (1 - y / top), y], [1.85, y]], 0.006, 'rgba(26,28,25,.55)')
+    for (let x = edge + 0.1 * random(); x < 1.85; x += 0.2 + 0.1 * random()) ink([[x, y], [x, y + 0.115]], 0.005, 'rgba(26,28,25,.45)')
+  }
+  shape([[edge - 0.05, top - 0.02], [edge - 0.05, top + 0.05], [1.9, top + 0.05], [1.9, top - 0.02]], '#6c6f63')
+  for (let k = 0; k < 15; k++) {
+    const x = 0.27 + 0.042 * k, y = 0.3 + 0.1 * k
+    shape([[x, 0.08], [x, y], [edge + 0.02, y], [edge + 0.02, 0.08]], k % 2 ? '#5d6157' : '#70746a')
+    ink([[x, y - 0.1], [x, y], [edge, y]], 0.008)
+  }
+  const roofs = (x: number, y: number, wide: number, tall: number) => {
+    shape([[x - wide * 1.12, y + tall * 0.24], [x - wide * 0.72, y + tall * 0.2], [x - wide * 0.2, y + tall], [x + wide * 0.2, y + tall], [x + wide * 0.72, y + tall * 0.2], [x + wide * 1.12, y + tall * 0.24], [x + wide * 0.9, y], [x - wide * 0.9, y]], '#272b28')
+    ink([[x - wide * 1.12, y + tall * 0.24], [x - wide * 0.9, y + 0.01], [x + wide * 0.9, y + 0.01], [x + wide * 1.12, y + tall * 0.24]], 0.014, '#7a6a48')
+  }
+  for (const x of [1.14, 1.34, 1.54, 1.74]) shape([[x - 0.02, top], [x - 0.02, 2.34], [x + 0.02, 2.34], [x + 0.02, top]], '#5a3a31')
+  roofs(1.44, 2.3, 0.44, 0.24)
+  for (const x of [1.3, 1.58]) shape([[x - 0.02, 2.5], [x - 0.02, 2.62], [x + 0.02, 2.62], [x + 0.02, 2.5]], '#5a3a31')
+  roofs(1.44, 2.6, 0.27, 0.2)
+  ink([[edge, top + 0.17], [1.85, top + 0.17]], 0.014, '#5a3a31')
+  for (let x = edge + 0.02; x < 1.85; x += 0.11) ink([[x, top + 0.04], [x, top + 0.19]], 0.011, '#5a3a31')
+  // Bare trees over the edge of the picture, and low mist over the foot of it all.
+  const branch = (x: number, y: number, turn: number, long: number, thick: number) => {
+    if (long < 0.05) return
+    const nx = x + long * Math.sin(turn), ny = y + long * Math.cos(turn)
+    ink([[x, y], [nx, ny]], thick, '#2c302b')
+    for (const way of [-0.5, 0.42]) branch(nx, ny, turn + way * (0.6 + 0.7 * random()), long * (0.62 + 0.14 * random()), thick * 0.62)
+  }
+  branch(-1.72, 0.2, 0.06, 0.72, 0.05)
+  branch(-1.5, 0.16, 0.2, 0.34, 0.024)
+  for (let i = 0; i < 240; i++) dab(px(-1.8 + 3.6 * random()), py(0.12 + 0.36 * random() ** 1.4), 30 + 70 * random(), random() < 0.6 ? '#8b8e7f' : '#6c7064', 0.05 + 0.08 * random())
 
   // The brush went over all of it, across the sky and along the ground.
   for (let i = 0; i < 5200; i++) {
@@ -196,7 +219,7 @@ function forest() {
   for (let i = 0; i < 130; i++) {
     const x = W * random(), y = H * random() ** 2 * 0.7, long = 80 + 420 * random()
     const run = ctx.createLinearGradient(0, y, 0, y + long)
-    run.addColorStop(0, 'rgba(46,40,29,.3)')
+    run.addColorStop(0, 'rgba(46,40,29,.12)')
     run.addColorStop(1, 'rgba(48,44,32,0)')
     ctx.fillStyle = run
     ctx.fillRect(x, y, 3 + 18 * random(), long)
@@ -265,7 +288,7 @@ export function buildRedCloth(group: T.Group, walls: Wall[]) {
     at.setZ(i, 0.022 * Math.sin(at.getX(i) * 9) * T.MathUtils.smoothstep(off, 0.25, 0.7))
   }
   drop.computeVertexNormals()
-  const painting = new T.Mesh(drop, litByLamp(new T.MeshLambertMaterial({ map: printed(forest()), color: 0xf4f4f0 })))
+  const painting = new T.Mesh(drop, litByLamp(new T.MeshLambertMaterial({ map: printed(terrace()), color: 0xf4f4f0 })))
   painting.position.set(x, (low + high) / 2, back)
   const pole = new T.Mesh(pipe([[x - wide / 2, high, back], [x + wide / 2, high, back]], 0.03), rust.material)
   const edges = tear(litByLamp(new T.MeshLambertMaterial({ color: 0x6f6853, side })))

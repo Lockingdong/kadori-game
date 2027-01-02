@@ -95,10 +95,10 @@ test('地面貼圖：步道與草地各有顏色與法線，舊化遮罩只有�
   assert.ok(bytes < 700_000, `下載量 ${bytes}`)
 })
 
-test('共用表面：六種各一張資料圖與法線', () => {
+test('共用表面：七種各一張資料圖與法線', () => {
   const { bytes, images, parts } = read('surfaces')
-  assert.deepEqual(Object.keys(parts).sort(), ['boards', 'concrete', 'leaves', 'plaster', 'sheet', 'tiles'])
-  assert.equal(images, 12)
+  assert.deepEqual(Object.keys(parts).sort(), ['boards', 'concrete', 'leaves', 'plaster', 'quarry', 'sheet', 'tiles'])
+  assert.equal(images, 14)
   assert.ok(bytes < 1_400_000, `下載量 ${bytes}`)
 })
 
@@ -116,24 +116,49 @@ test('月台模型：車廂落在月台上，末端橫桿在碎片掛的高度',
   assert.ok(bytes < 1_150_000, `下載量 ${bytes}`)
 })
 
-test('鬼屋模型：人偶在鐵網後面，手臂長度與 dummy.ts 相符', () => {
+test('鬼屋模型：面具埋在門外，鐵網、案桌與門簾不擋住判官和門洞', () => {
   const { bytes, images, parts } = read('house')
-  assert.deepEqual(Object.keys(parts).sort(), ['blank', 'body', 'cloth', 'fingers', 'iron', 'lower', 'mask', 'shroud', 'upper'])
-  // It stands at 16.62, the wire hangs at 17 and the wall is at 16.12.
-  assert.ok(16.62 + parts.body.max[2] < 16.95 && 16.62 + parts.body.min[2] > 16.12, `${parts.body.min} ${parts.body.max}`)
-  assert.ok(parts.body.max[1] < 2.17)
-  // From one joint to the next: 0.3, then 0.27 and the palm.
-  assert.ok(parts.upper.min[1] < -0.3 && parts.upper.min[1] > -0.36)
-  assert.ok(parts.lower.min[1] < -0.315 && parts.lower.min[1] > -0.35)
-  assert.ok(parts.fingers.min[1] > -0.1)
+  assert.deepEqual(Object.keys(parts).sort(), ['cloth', 'iron', 'mask'])
   // Sunk into the ground beside the door, clear of the posts and of the path.
   assert.ok(parts.mask.min[1] < -0.2 && parts.mask.min[0] > 55.6 && parts.mask.max[2] < 29.7, `${parts.mask.min} ${parts.mask.max}`)
-  // Fits on the neck of the others, under the ceiling.
-  assert.ok(1.78 + parts.blank.max[1] < 2.2 && parts.shroud.min[1] > 0.2 && parts.shroud.max[1] < 2.2)
   // The way through the curtain stays open.
+  assert.equal(images, 2)
+  assert.ok(Object.values(parts).reduce((sum, { faces }) => sum + faces, 0) < 26_000, '面數')
+  assert.ok(bytes < 1_200_000, `下載量 ${bytes}`)
+})
+
+test('紙人模型：一個孩子高，頭接得上脖子，五種版本合計不超過一萬兩千面與 600 KB', () => {
+  const { bytes, images, parts } = read('paperfolk')
+  assert.deepEqual(Object.keys(parts).sort(), ['buns', 'cage', 'face', 'frame', 'jacket', 'knot', 'robe'])
+  // The neck is at 0.92 in crowd.ts. The collar reaches it, the chin a little below.
+  const body = ['frame', 'robe', 'jacket'].map(name => parts[name]), head = ['cage', 'face', 'knot', 'buns'].map(name => parts[name])
+  const low = (all, k) => Math.min(...all.map(({ min }) => min[k])), high = (all, k) => Math.max(...all.map(({ max }) => max[k]))
+  assert.ok(Math.abs(low(body, 1)) < 0.001 && high(body, 1) > 0.92 && high(body, 1) < 0.96, `${high(body, 1)}`)
+  assert.ok(low(head, 1) > -0.05 && 0.92 + high(head, 1) < 1.29, `${low(head, 1)} ${high(head, 1)}`)
+  // No wider than what stops the player.
+  assert.ok(Math.max(-low(body, 0), high(body, 0)) < 0.31 && high(body, 2) < 0.27 && low(body, 2) > -0.27)
+  for (const part of Object.values(parts)) assert.ok(part.placed)
+  assert.ok(images <= 4, `${images}`)
+  assert.ok(Object.values(parts).reduce((sum, { faces }) => sum + faces, 0) < 12_000, '面數')
+  assert.ok(bytes < 600_000, `下載量 ${bytes}`)
+})
+
+test('牛頭、馬面與判官模型：站得進各自的位置，手臂長度與 judge.ts 相符', () => {
+  const { bytes, images, parts } = read('warders')
+  assert.deepEqual(Object.keys(parts).sort(), ['fingers', 'horse', 'judge', 'lower', 'ox', 'upper'])
+  const { judge, upper, lower, fingers } = parts
+  // He stands at 16.62, the wire hangs at 17 and the wall is at 16.12.
+  assert.ok(16.62 + judge.max[2] < 16.95 && 16.62 + judge.min[2] > 16.12, `${judge.min} ${judge.max}`)
+  for (const one of [judge, parts.ox, parts.horse]) assert.ok(one.min[1] > -0.01 && one.max[1] < 2.17, `${one.max}`)
+  // Their backs stay out of the wall behind them.
+  for (const one of [parts.ox, parts.horse]) assert.ok(16.64 + one.min[2] > 16.13 && Math.max(-one.min[0], one.max[0]) < 0.55, `${one.min}`)
+  // From one joint to the next: 0.3, then 0.27 and the palm.
+  assert.ok(upper.min[1] < -0.3 && upper.min[1] > -0.36, `${upper.min}`)
+  assert.ok(lower.min[1] < -0.315 && lower.min[1] > -0.35, `${lower.min}`)
+  assert.ok(fingers.min[1] > -0.1)
   assert.equal(images, 4)
-  assert.ok(Object.values(parts).reduce((sum, { faces }) => sum + faces, 0) < 32_000, '面數')
-  assert.ok(bytes < 1_500_000, `下載量 ${bytes}`)
+  assert.ok(Object.values(parts).reduce((sum, { faces }) => sum + faces, 0) < 30_000, '面數')
+  assert.ok(bytes < 1_700_000, `下載量 ${bytes}`)
 })
 
 test('辦公室模型：抽屜放得進櫃子', () => {
