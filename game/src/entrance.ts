@@ -190,24 +190,6 @@ function ticketPlaza(layout: Greybox) {
     solid(-9.5, 19, 5.5, 0.35, 3.4, teal)
     for (let y = 0.2; y < 3.4; y += 0.3) box(-9.5, y, 19.2, 5.1, 0.05, 0.06, iron)
   })
-  // Demolition notice on the closed bay between the booth and the exit.
-  panel(-9.4, 1.52, 18.72, 1.44, 1.02, Math.PI, 540, (ctx, w, h) => {
-    ctx.fillStyle = '#e1d7b8'
-    ctx.fillRect(0, 0, w, h)
-    ctx.strokeStyle = ctx.fillStyle = '#832e24'
-    ctx.lineWidth = 6
-    ctx.strokeRect(20, 20, w - 40, h - 40)
-    ctx.textAlign = 'center'
-    ctx.font = `bold 84px ${print}`
-    ctx.fillText('拆除工程公告', w / 2, 122)
-    ctx.fillStyle = '#221b15'
-    ctx.font = `52px ${print}`
-    ;['本園區將於明日上午', '進行拆除作業。', '為維護安全，禁止擅自進入。'].forEach((line, i) =>
-      ctx.fillText(line, w / 2, 208 + 76 * i, w - 76))
-    // He has no other way of knowing what year it is.
-    ctx.font = `bold 60px ${print}`
-    ctx.fillText('中華民國九十四年', w / 2, 462)
-  })
   // The only way out, seen from inside the park. High enough that its back
   // stays out of the last view from the street.
   name('出口', -4, 3.62, 17.16, Math.PI, 2.4)

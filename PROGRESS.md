@@ -1,6 +1,6 @@
 # 卡哆里｜開發交接
 
-**alpha.99｜大門與售票亭改版，出口兩側的藍綠矮牆移除，程式完成，未部署，真機待驗。**　模型在 `entrance.py`（`counter`、`window`、`office`、`heads`、`awning`），售票亭的藍白灰泥、票價牌與窗上兩張紙在 `entrance.ts`（`ticketPlaza`、`bookingSigns`）。破棚是第 2、4 座（`awnings` 的 `torn`）。玻璃是半透明的 `glass`，保持髒污，不能讓人找倒影。入口一批下載量只剩約 16 KB 就到 4 MB 上限，再加細節前要先減面。未做的備選：屋簷、園名鐵架、鐵捲門、鐵門、旁邊高樓。
+**alpha.99｜大門與售票亭改版，出口兩側的藍綠矮牆與鐵捲門上的拆除公告移除，程式完成，未部署，真機待驗。**　模型在 `entrance.py`（`counter`、`window`、`office`、`heads`、`awning`），售票亭的藍白灰泥、票價牌與窗上兩張紙在 `entrance.ts`（`ticketPlaza`、`bookingSigns`）。破棚是第 2、4 座（`awnings` 的 `torn`）。玻璃是半透明的 `glass`，保持髒污，不能讓人找倒影。入口一批下載量只剩約 16 KB 就到 4 MB 上限，再加細節前要先減面。公告移除後小宇不知道年份，坡頂「十五年前……？」待製作人決定。未做的備選：屋簷、園名鐵架、鐵捲門、鐵門、旁邊高樓。
 
 **alpha.98｜手機繪圖連線中斷，程式完成，PR 待審，iPhone 待驗。**　手機低畫質把模型貼圖長寬減半（`pictures.ts`，由 `models.ts` 的 `reduce()` 切換），電腦不變。中斷後自動恢復並停在暫停選單（`main.ts` 的 `webglcontextlost`、`webglcontextrestored`）。在顯示卡上畫出來的東西恢復後要重畫：地面平面圖（`ground.ts` 的 `replan`）與手電筒影子（`lamp-shadows.ts` 的 `forget()`），日後新增這類繪圖要一起補。模擬中貼圖由約 288 MB 降到 134 MB，剩下多半是程式畫的招牌與布景，若 iPhone 仍中斷，下一步縮這些或卸載遠處物件。
 
