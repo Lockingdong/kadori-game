@@ -290,6 +290,7 @@ function start() {
   // The park, with nobody there to hold the light.
   ending.cut = () => {
     player.stop()
+    entrance.notice(false)
     lantern.lampLevel.value = 0
     sound?.surround({ life: 1, wind: 1 })
     sky.go('sunrise', 6)
@@ -756,6 +757,7 @@ function start() {
     inspect.close()
     showFound('')
     ending.stop()
+    entrance.notice(true)
     closeup.stop()
     camera.fov = sight()
     camera.updateProjectionMatrix()

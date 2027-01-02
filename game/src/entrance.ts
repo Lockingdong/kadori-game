@@ -87,8 +87,9 @@ export const scrapAt = { x: -4.75, z: 18.4 }
 // folding stand in the street: two plates hinged at the top, one towards the road
 // and one towards the exit. Close enough to be read through the bars, and out of
 // the way of the gate.
-function demolition({ panel, box }: Greybox) {
+function demolition({ panel, box, mark }: Greybox) {
   const x = -5.45, z = 22.3, turn = 2.9, lean = 0.16, wide = 1.6, high = 1.2
+  const plates: T.Object3D[] = []
   for (const side of [0, 1]) {
     const angle = turn + side * Math.PI, out = 0.2
     const place = (part: T.Object3D, across: number, up: number, off: number) => {
@@ -97,13 +98,18 @@ function demolition({ panel, box }: Greybox) {
       part.position.set(x + Math.sin(angle) * forward + Math.cos(angle) * across, 1.04 + up * Math.cos(lean), z + Math.cos(angle) * forward - Math.sin(angle) * across)
       part.rotation.set(-lean, angle, 0, 'YXZ')
     }
-    place(box(0, 0, 0, wide + 0.06, high + 0.06, 0.025, iron), 0, 0, -0.02)
-    for (const edge of [-1, 1]) place(box(0, 0, 0, 0.045, 1.74, 0.045, iron), edge * (wide / 2 + 0.01), -0.21, -0.03)
-    place(panel(0, 0, 0, wide, high, 0, side ? 300 : 600, (ctx, w, h) => {
+    mark('notice', () => {
+      place(box(0, 0, 0, wide + 0.06, high + 0.06, 0.025, iron), 0, 0, -0.02)
+      for (const edge of [-1, 1]) place(box(0, 0, 0, 0.045, 1.74, 0.045, iron), edge * (wide / 2 + 0.01), -0.21, -0.03)
+    })
+    const plate = panel(0, 0, 0, wide, high, 0, side ? 300 : 600, (ctx, w, h) => {
       ctx.scale(h / 600, h / 600)
       sitePlate(ctx, 47 + side)
-    }), 0, 0, 0)
+    })
+    place(plate, 0, 0, 0)
+    plates.push(plate)
   }
+  return plates
 }
 
 // 800 by 600.
@@ -295,12 +301,12 @@ function ticketPlaza(layout: Greybox) {
       loose.rotation.set(-Math.PI / 2 + 0.5 * up, 0, Math.PI + 0.3 - 2.6 * (1 - share))
     },
   }
-  demolition(layout)
+  const plates = demolition(layout)
   exitWall(layout)
   surface('concrete', () => solid(-1.25, 28.5, 0.2, 19, 0.65, stone))
   for (let z = 20; z <= 38; z++) box(-1.25, 1, z, 0.08, 1, 0.08, iron)
   box(-1.25, 1.46, 29, 0.09, 0.09, 18, iron)
-  return { scrap }
+  return { scrap, plates }
 }
 
 export function createEntrance() {
@@ -312,7 +318,7 @@ export function createEntrance() {
   const ambient = new T.HemisphereLight()
   group.add(beam, ambient)
   box(58, -0.13, -58, 236, 0.1, 196, 0x465744)
-  const { scrap } = ticketPlaza(layout)
+  const { scrap, plates } = ticketPlaza(layout)
   buildRoute(layout)
   const span = buildHillside(layout)
   buildLeftovers(group, layout.walls)
@@ -323,6 +329,18 @@ export function createEntrance() {
   buildDoorcloth(group, layout.walls)
   const sway = buildRag(group)
 
-  return { ...layout.finish(), scrap, beam, ambient, flutter, sway, span }
+  const built = layout.finish(), stand = built.marks.filter(({ name }) => name === 'notice')
+  const gone = new T.Matrix4().makeScale(0, 0, 0)
+  // Gone once he has walked out: the last view of the gate is of the gate alone.
+  function notice(on: boolean) {
+    for (const plate of plates) plate.visible = on
+    for (const part of stand) {
+      part.hidden = !on
+      part.mesh.setMatrixAt(part.index, on ? part.matrix : gone)
+      part.mesh.instanceMatrix.needsUpdate = true
+    }
+  }
+
+  return { ...built, notice, scrap, beam, ambient, flutter, sway, span }
 }
 export type Scrap = ReturnType<typeof createEntrance>['scrap']
