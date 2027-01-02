@@ -157,6 +157,8 @@ export class Flashlight {
     return false
   }
 
+  restored() { this.shadow.forget() }
+
   shadows(renderer: T.WebGLRenderer, low: boolean) {
     this.shadow.render(renderer, low)
   }

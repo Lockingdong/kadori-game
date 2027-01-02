@@ -56,6 +56,9 @@ export class LampShadows {
     this.simple = simple
   }
 
+  // Draws it again next time, wherever the light is.
+  forget() { this.last.x = Infinity }
+
   render(renderer: T.WebGLRenderer, low: boolean) {
     const { lampAt: { value: at }, lampTo: { value: dir }, shadowStep } = lantern
     if (!lantern.lampLevel.value || at.x < 32 || at.x > 69 || at.z < 11 || at.z > 27.5) {

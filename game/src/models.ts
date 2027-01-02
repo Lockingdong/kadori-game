@@ -15,6 +15,7 @@ import { climbZ, deck } from './coaster'
 import { hang, hub, loose, type Octopus } from './octopus'
 import { cars } from './route'
 import { plant } from './garden'
+import { halve, picturesOf, replace } from './pictures'
 import { dressForest } from './forest'
 import { dressRaceway } from './raceway'
 import type { Wheel } from './wheel'
@@ -70,7 +71,10 @@ export class Models {
       if (!await this.fetch(name, share => report(i, share))) void this.again(name)
       report(i, 1)
     }))
-    addEventListener('online', () => this.retry())
+    addEventListener('online', () => {
+      this.retry()
+      void this.fit()
+    })
     this.next()
   }
 
@@ -119,6 +123,9 @@ export class Models {
     try {
       const { scene } = await new GLTFLoader().loadAsync(`assets/${name}.glb?v=${this.version}`,
         ({ loaded, total, lengthComputable }) => { if (lengthComputable) progress?.(0.95 * loaded / total) })
+      const pictures = picturesOf(scene), { small } = this
+      if (small) await halve(pictures)
+      this.pictures.set(name, { all: pictures, small })
       const blocks: T.Object3D[] = []
       // The torch is not in the park once it is picked up. The wheel also
       // stands behind the title.
@@ -132,6 +139,8 @@ export class Models {
       this.sets.push(set)
       this.show(this.wanted)
       this.ready()
+      // In case that was changed in the meantime.
+      void this.fit()
       return true
     } catch (error) {
       console.warn(`模型 ${name} 未載入，先用白模。`, error)
@@ -139,9 +148,46 @@ export class Models {
     }
   }
 
+  // Phones run out of memory with every picture at full size.
+  private small = false
+  private pictures = new Map<Name, { all: T.Texture[]; small: boolean }>()
+  private fitting = false
+  reduce(small: boolean) {
+    if (small === this.small) return
+    this.small = small
+    void this.fit()
+  }
+
+  // One model at a time. The full size has to be fetched again.
+  private async fit() {
+    if (this.fitting) return
+    this.fitting = true
+    try {
+      while (true) {
+        const next = [...this.pictures].find(([, { small }]) => small !== this.small)
+        if (!next) break
+        const [name, set] = next, { small } = this
+        if (small) await halve(set.all)
+        else replace(set.all, picturesOf((await new GLTFLoader().loadAsync(`assets/${name}.glb?v=${this.version}`)).scene))
+        set.small = small
+        this.ready()
+      }
+    } catch (error) {
+      console.warn('貼圖未更換，先用原本的。', error)
+    }
+    this.fitting = false
+  }
+
+  // What was drawn on the graphics card itself is gone after a lost connection.
+  restored() {
+    this.replan()
+  }
+  private replan = () => {}
+
   private ground(part: (name: string) => Made) {
     setWear(part('wear').material)
-    const sheet = layGround(this.renderer, this.areas, part('paving').material, part('grass').material)
+    const { sheet, replan } = layGround(this.renderer, this.areas, part('paving').material, part('grass').material)
+    this.replan = replan
     this.scene.add(sheet)
     return [sheet]
   }

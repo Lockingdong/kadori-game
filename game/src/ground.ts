@@ -78,8 +78,7 @@ function area(place: number[], edge: number[], index: number[]) {
 
 // Red, green and blue hold how far inside each kind of paving a place is, from
 // `verge` outside to three metres in.
-function drawPlan(renderer: T.WebGLRenderer, areas: Area[]) {
-  const target = new T.WebGLRenderTarget(1248, 944, { depthBuffer: false })
+function drawPlan(renderer: T.WebGLRenderer, areas: Area[], target: T.WebGLRenderTarget) {
   const from = new T.OrthographicCamera(-plan.width / 2, plan.width / 2, plan.depth / 2, -plan.depth / 2, 0, 10)
   from.position.set(plan.x + plan.width / 2, 5, plan.z + plan.depth / 2)
   from.rotation.x = -Math.PI / 2
@@ -106,7 +105,6 @@ function drawPlan(renderer: T.WebGLRenderer, areas: Area[]) {
   renderer.setRenderTarget(null)
   renderer.setClearColor(before, alpha)
   for (const ink of inks) ink.dispose()
-  return target.texture
 }
 
 type Look = T.MeshStandardMaterial
@@ -121,8 +119,11 @@ export function layGround(renderer: T.WebGLRenderer, areas: Area[], stone: Look,
     picture.anisotropy = 8
   }
   const material = litByLamp(new T.MeshLambertMaterial({ map: stone.map, normalMap: stone.normalMap, normalScale: stone.normalScale }))
+  const target = new T.WebGLRenderTarget(1248, 944, { depthBuffer: false })
+  const replan = () => drawPlan(renderer, areas, target)
+  replan()
   const uniforms = {
-    plan: { value: drawPlan(renderer, areas) },
+    plan: { value: target.texture },
     planAt: { value: new T.Vector4(plan.x, plan.z + plan.depth, 1 / plan.width, -1 / plan.depth) },
     weeds: { value: weeds.map }, weedsRelief: { value: weeds.normalMap },
   }
@@ -160,7 +161,7 @@ export function layGround(renderer: T.WebGLRenderer, areas: Area[], stone: Look,
         outgoingLight = mix(outgoingLight, mistColor * 0.75, 0.7 * pool * glance);`)
   }
   material.customProgramCacheKey = () => 'ground'
-  return new T.Mesh(sheet, material)
+  return { sheet: new T.Mesh(sheet, material), replan }
 }
 
 // Laid over whatever has no picture of its own, from three sides.
